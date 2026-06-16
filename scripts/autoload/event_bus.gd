@@ -1,0 +1,15 @@
+extends Node
+
+signal wave_started(player_id: int, wave_number: int)
+signal base_health_changed(player_id: int, current_health: int, max_health: int)
+signal base_destroyed(player_id: int)
+signal gold_changed(player_id: int, new_gold: int)
+signal hero_xp_changed(player_id: int, current_xp: float, xp_required: float, level: int)
+signal hero_leveled_up(player_id: int, new_level: int)
+signal hero_health_changed(player_id: int, current: float, max: float)
+signal wave_countdown(player_id: int, seconds_left: float)
+signal families_chosen(player_id: int, families: Array[StringName])
+signal spells_changed(player_id: int)
+signal spell_equipped(player_id: int, slot_index: int, spell: SpellData)
+signal spell_cooldown_updated(slot_index: int, remaining: float, total: float)
+signal damage_dealt(world_pos: Vector2, amount: float)

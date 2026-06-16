@@ -1,0 +1,57 @@
+extends Node
+
+const SPELLS_DIR: String = "res://resources/spells/"
+
+# Scaling par rang : seul endroit à modifier pour changer la courbe de progression.
+const SCALING_PER_LEVEL: float = 0.15
+
+var spells: Array[SpellData] = []
+
+func _ready() -> void:
+	_load_spells()
+
+func _load_spells() -> void:
+	var dir := DirAccess.open(SPELLS_DIR)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+			var resource := load(SPELLS_DIR + file_name)
+			if resource is SpellData:
+				spells.append(resource)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+func get_spells_by_family(family: StringName) -> Array[SpellData]:
+	var result: Array[SpellData] = []
+	for spell in spells:
+		if spell.family == family and not spell.is_ulti:
+			result.append(spell)
+	return result
+
+func get_ultis() -> Array[SpellData]:
+	var result: Array[SpellData] = []
+	for spell in spells:
+		if spell.is_ulti:
+			result.append(spell)
+	return result
+
+func get_value(spell: SpellData, key: String, at_level: int = -1) -> float:
+	var level: int = spell.level if at_level < 0 else at_level
+	return spell.base_values[key] * (1 + SCALING_PER_LEVEL * (level - 1))
+
+## Remplace {value} dans spell.description par la valeur (au rang at_level,
+## ou au rang actuel par défaut) de la première clé de base_values.
+func format_description(spell: SpellData, at_level: int = -1) -> String:
+	if spell.base_values.is_empty():
+		return spell.description
+	var key: String = spell.base_values.keys()[0]
+	var value := get_value(spell, key, at_level)
+	return spell.description.replace("{value}", _format_value(value))
+
+func _format_value(value: float) -> String:
+	if absf(value) < 1.0:
+		return "%d" % roundi(value * 100.0)
+	return "%.1f" % value

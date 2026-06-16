@@ -1,0 +1,56 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/hero/hero.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="2"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hero"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_attack"]
+radius = 120.0
+
+[node name="Hero" type="CharacterBody2D" groups=["hero"]]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hero")
+
+[node name="Visual" type="ColorRect" parent="."]
+offset_left = -16.0
+offset_top = -16.0
+offset_right = 16.0
+offset_bottom = 16.0
+pivot_offset = Vector2(16, 16)
+color = Color(0.2, 0.6, 1, 1)
+mouse_filter = 2
+
+[node name="FrontIndicator" type="ColorRect" parent="Visual"]
+offset_left = 22.0
+offset_top = 12.0
+offset_right = 32.0
+offset_bottom = 20.0
+color = Color(1, 1, 1, 0.9)
+mouse_filter = 2
+
+[node name="AttackArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 6
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackArea"]
+shape = SubResource("CircleShape2D_attack")
+
+[node name="AttackTimer" type="Timer" parent="."]
+wait_time = 0.5
+autostart = true
+
+[node name="RespawnTimer" type="Timer" parent="."]
+wait_time = 5.0
+one_shot = true
+
+[node name="SpellTimer" type="Timer" parent="."]
+one_shot = true
+
+[node name="HealthBar" parent="." instance=ExtResource("2")]
+position = Vector2(0, -28)

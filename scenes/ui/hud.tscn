@@ -1,0 +1,104 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="WaveLabel" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 380.0
+offset_bottom = 40.0
+theme_override_font_sizes/font_size = 22
+text = "Wave 0"
+
+[node name="WaveTimerLabel" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 42.0
+offset_right = 380.0
+offset_bottom = 62.0
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1.0)
+theme_override_font_sizes/font_size = 14
+text = ""
+
+[node name="BaseHealthLabel" type="Label" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 12.0
+offset_right = 200.0
+offset_bottom = 40.0
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+text = "Base : 20 / 20"
+
+[node name="GoldLabel" type="Label" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 34.0
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
+text = "Or : 0"
+
+[node name="HeroLevelLabel" type="Label" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 36.0
+offset_right = -16.0
+offset_bottom = 58.0
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
+text = "Héros · Lvl 1"
+
+[node name="FamiliesContainer" type="HBoxContainer" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -182.0
+offset_top = 62.0
+offset_right = -16.0
+offset_bottom = 112.0
+theme_override_constants/separation = 8
+
+[node name="Chip1" type="ColorRect" parent="FamiliesContainer"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(50, 50)
+color = Color(0.25, 0.25, 0.25, 1)
+
+[node name="Label" type="Label" parent="FamiliesContainer/Chip1"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 14
+
+[node name="Chip2" type="ColorRect" parent="FamiliesContainer"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(50, 50)
+color = Color(0.25, 0.25, 0.25, 1)
+
+[node name="Label" type="Label" parent="FamiliesContainer/Chip2"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 14
+
+[node name="Chip3" type="ColorRect" parent="FamiliesContainer"]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(50, 50)
+color = Color(0.25, 0.25, 0.25, 1)
+
+[node name="Label" type="Label" parent="FamiliesContainer/Chip3"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 14

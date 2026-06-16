@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dps_chain_lightning"
+name = "Chain Lightning"
+description = "Frappe un ennemi pour {value} dégâts et rebondit sur les ennemis proches."
+family = &"DPS"
+base_values = {
+"damage": 15.0,
+"cooldown": 1.5,
+"chain_count": 2.0
+}
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

@@ -1,0 +1,164 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/main_menu/main_menu.gd" id="1"]
+
+[node name="MainMenu" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.051, 0.051, 0.051, 1)
+mouse_filter = 2
+
+[node name="ContentBox" type="VBoxContainer" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -140.0
+offset_top = 120.0
+offset_right = 140.0
+offset_bottom = 700.0
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="ContentBox"]
+layout_mode = 2
+text = "EPIC LINE BATTLE"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 64
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
+
+[node name="SubtitleLabel" type="Label" parent="ContentBox"]
+layout_mode = 2
+text = "alpha v0.1"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.4, 0.4, 0.4, 1)
+
+[node name="Spacer" type="Control" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 24)
+
+[node name="ButtonSolo" type="Button" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 52)
+text = "Solo"
+theme_override_font_sizes/font_size = 22
+
+[node name="ButtonSplit" type="Button" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 52)
+disabled = true
+text = "Split Screen  (bientôt)"
+theme_override_font_sizes/font_size = 22
+
+[node name="ButtonMulti" type="Button" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 52)
+disabled = true
+text = "Multijoueur  (en construction)"
+theme_override_font_sizes/font_size = 22
+
+[node name="ButtonOptions" type="Button" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 52)
+text = "Options"
+theme_override_font_sizes/font_size = 22
+
+[node name="ButtonQuit" type="Button" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 52)
+text = "Quitter"
+theme_override_font_sizes/font_size = 22
+
+[node name="OptionsOverlay" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+visible = false
+mouse_filter = 0
+
+[node name="DimRect" type="ColorRect" parent="OptionsOverlay"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.7)
+mouse_filter = 2
+
+[node name="OptionsPanel" type="Panel" parent="OptionsOverlay"]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -230.0
+offset_right = 200.0
+offset_bottom = 230.0
+
+[node name="Margin" type="MarginContainer" parent="OptionsOverlay/OptionsPanel"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="PanelVBox" type="VBoxContainer" parent="OptionsOverlay/OptionsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PanelTitle" type="Label" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+text = "Options"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.91, 0.91, 0.91, 1)
+
+[node name="Sep1" type="HSeparator" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+
+[node name="MusicLabel" type="Label" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+text = "Volume musique"
+theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
+
+[node name="MusicSlider" type="HSlider" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+max_value = 100.0
+value = 80.0
+step = 1.0
+
+[node name="SFXLabel" type="Label" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+text = "Volume effets"
+theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
+
+[node name="SFXSlider" type="HSlider" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+max_value = 100.0
+value = 100.0
+step = 1.0
+
+[node name="Sep2" type="HSeparator" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+
+[node name="ControlsLabel" type="Label" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+text = "Contrôles — Joueur 1"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.65, 0.65, 0.65, 1)
+
+[node name="ControlsText" type="Label" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+text = "Déplacement : Z Q S D  /  Flèches
+Sorts : 1  2  3  4"
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.55, 0.55, 0.55, 1)
+
+[node name="Sep3" type="HSeparator" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+
+[node name="CloseButton" type="Button" parent="OptionsOverlay/OptionsPanel/Margin/PanelVBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+text = "Fermer"
+theme_override_font_sizes/font_size = 18

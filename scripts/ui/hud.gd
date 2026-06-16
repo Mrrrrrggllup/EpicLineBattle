@@ -1,0 +1,77 @@
+extends CanvasLayer
+
+const FAMILY_COLORS: Dictionary = {
+	&"DPS": Color(0.85, 0.2, 0.2),
+	&"Tank": Color(0.2, 0.4, 0.85),
+	&"Heal": Color(0.2, 0.75, 0.35),
+	&"Assist": Color(0.85, 0.75, 0.2),
+	&"Fortify": Color(0.5, 0.5, 0.55),
+}
+
+var player_id: int = 0
+
+@onready var wave_label: Label = $WaveLabel
+@onready var wave_timer_label: Label = $WaveTimerLabel
+@onready var base_health_label: Label = $BaseHealthLabel
+@onready var gold_label: Label = $GoldLabel
+@onready var hero_level_label: Label = $HeroLevelLabel
+@onready var family_chips: Array[ColorRect] = [
+	$FamiliesContainer/Chip1,
+	$FamiliesContainer/Chip2,
+	$FamiliesContainer/Chip3,
+]
+
+func _ready() -> void:
+	EventBus.wave_started.connect(_on_wave_started)
+	EventBus.base_health_changed.connect(_on_base_health_changed)
+	EventBus.gold_changed.connect(_on_gold_changed)
+	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
+	EventBus.families_chosen.connect(_on_families_chosen)
+	EventBus.wave_countdown.connect(_on_wave_countdown)
+	var ps := GameManager.player(player_id)
+	_on_wave_started(player_id, ps.current_wave)
+	_on_base_health_changed(player_id, ps.base_health, PlayerState.BASE_MAX_HEALTH)
+	_on_gold_changed(player_id, ps.gold)
+	_on_hero_leveled_up(player_id, ps.hero_level)
+
+func _on_wave_started(pid: int, wave_number: int) -> void:
+	if pid != player_id:
+		return
+	wave_label.text = "Wave %d" % wave_number
+	wave_timer_label.text = ""
+
+func _on_wave_countdown(pid: int, seconds_left: float) -> void:
+	if pid != player_id:
+		return
+	if seconds_left > 0.0:
+		wave_timer_label.text = "Prochaine vague : %ds" % [int(ceil(seconds_left))]
+	else:
+		wave_timer_label.text = ""
+
+func _on_base_health_changed(pid: int, current_health: int, max_health: int) -> void:
+	if pid != player_id:
+		return
+	base_health_label.text = "Base : %d / %d" % [current_health, max_health]
+
+func _on_gold_changed(pid: int, new_gold: int) -> void:
+	if pid != player_id:
+		return
+	gold_label.text = "Or : %d" % new_gold
+
+func _on_hero_leveled_up(pid: int, new_level: int) -> void:
+	if pid != player_id:
+		return
+	hero_level_label.text = "Héros · Lvl %d" % new_level
+
+func _on_families_chosen(pid: int, families: Array[StringName]) -> void:
+	if pid != player_id:
+		return
+	for i in family_chips.size():
+		var chip := family_chips[i]
+		if i < families.size():
+			var family := families[i]
+			chip.color = FAMILY_COLORS.get(family, Color.WHITE)
+			chip.get_node("Label").text = str(family)
+			chip.visible = true
+		else:
+			chip.visible = false

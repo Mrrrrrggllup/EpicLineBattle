@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tank_taunt"
+name = "Taunt"
+description = "Force les ennemis dans un rayon de {value}px à attaquer le héros."
+family = &"Tank"
+base_values = {
+"radius": 120.0,
+"duration": 2.0,
+"cooldown": 6.0
+}
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

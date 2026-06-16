@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"heal_regeneration"
+name = "Regeneration"
+description = "Le héros régénère {value} PV par seconde."
+family = &"Heal"
+base_values = {
+"heal_per_second": 1.0
+}
+level = 1
+is_passive = true
+is_ulti = false
+modifiers = []

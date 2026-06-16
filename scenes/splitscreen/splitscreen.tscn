@@ -1,0 +1,34 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/game/lane.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/splitscreen/splitscreen.gd" id="2"]
+
+[node name="Splitscreen" type="HBoxContainer"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("2")
+
+[node name="VP0Container" type="SubViewportContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+process_mode = 3
+stretch = true
+
+[node name="VP0" type="SubViewport" parent="VP0Container"]
+size = Vector2i(640, 720)
+render_target_update_mode = 4
+
+[node name="Lane0" parent="VP0Container/VP0" instance=ExtResource("1")]
+
+[node name="VP1Container" type="SubViewportContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+process_mode = 3
+stretch = true
+
+[node name="VP1" type="SubViewport" parent="VP1Container"]
+size = Vector2i(640, 720)
+render_target_update_mode = 4
+
+[node name="Lane1" parent="VP1Container/VP1" instance=ExtResource("1")]
+player_id = 1
