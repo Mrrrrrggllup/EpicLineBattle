@@ -19,8 +19,10 @@ librement sur le terrain pour les intercepter.
   par appels directs entre noeuds. Tous les signaux per-joueur ont `player_id`
   en premier paramètre ; les receivers filtrent sur leur propre `player_id`.
   - `wave_started(player_id: int, wave_number: int)`
-  - `base_health_changed(player_id: int, current_health: int, max_health: int)`
-  - `base_destroyed(player_id: int)`
+  - `base_health_changed(team_id: int, current_health: int, max_health: int)`
+  - `base_destroyed(team_id: int)`
+  - `match_ended(winning_team_id: int)` : émis par GameManager quand une base
+    atteint 0. En 1v1, winner = 1 − loser.
   - `gold_changed(player_id: int, new_gold: int)`
   - `hero_xp_changed(player_id: int, current_xp: float, xp_required: float, level: int)`
   - `hero_leveled_up(player_id: int, new_level: int)`
@@ -35,39 +37,77 @@ librement sur le terrain pour les intercepter.
   - `spell_equipped(slot_index: int, spell: SpellData)` : émis par
     `SpellBook._do_apply_choice()` quand un nouveau spell est placé dans un
     slot actif (pas les rank-up) — `SpellBar` l'écoute pour afficher le nom.
+  - `damage_dealt(world_pos: Vector2, amount: float, source_player_id: int)` :
+    émis par `take_damage()` dans `enemy.gd`, `unit.gd`, `hero.gd`. Chaque
+    entité passe son propre `player_id`. Les deux lanes filtrent sur
+    `source_player_id == player_id` pour n'afficher les chiffres de dégâts que
+    dans le bon SubViewport.
   - `spell_cooldown_updated(slot_index: int, remaining: float, total: float)` :
-    déclaré pour usage futur (multi-slot cooldowns) ; le cooldown du slot 0
-    est actuellement lu directement depuis `hero.SpellTimer` dans
-    `SpellBar._process()`.
+    déclaré pour usage futur ; le cooldown est actuellement lu directement
+    depuis `hero._spell_timers` dans `SpellBar._process()`.
 - **GameManager** (`scripts/autoload/game_manager.gd`) : coordinateur léger.
   - `game_mode: String` ("solo" / "splitscreen") — settable avant le chargement.
+  - `teams: Array[TeamState]` — instancie **2** `TeamState` dans `_ready()`.
   - `players: Array[PlayerState]` — instancie **2** `PlayerState` dans `_ready()`
     (player_id 0 et 1) même en solo (player 1 reste inactif, aucune UI n'écoute ses signaux).
-  - `player(id: int) -> PlayerState` : raccourci d'accès.
-  - `reset()` : délègue à chaque `PlayerState.reset()`.
-  - Ne contient plus aucun état de jeu directement.
+  - `player(id: int) -> PlayerState` / `team(id: int) -> TeamState` : raccourcis.
+  - `team_of(player_id: int) -> TeamState` : retrouve la TeamState à laquelle
+    appartient un joueur (via `team.player_ids`). En 1v1, team_id == player_id.
+  - `get_winning_team() -> int` : retourne le `team_id` de l'unique équipe non
+    éliminée, ou -1 si la partie n'est pas terminée.
+  - Écoute `EventBus.base_destroyed` → appelle `get_winning_team()` → émet
+    `EventBus.match_ended(winner)` si winner >= 0.
+  - `reset()` : délègue à chaque `TeamState.reset()` et `PlayerState.reset()`.
+- **TeamState** (`scripts/core/team_state.gd`, `class_name TeamState`, Node) :
+  état per-équipe. Instancié et géré par `GameManager`.
+  - Champs : `team_id`, `player_ids: Array[int]`, `base_health`, `base_max_health`
+    (`BASE_MAX_HEALTH = 20`), `is_eliminated`.
+  - `damage_base(amount)` : retire des PV à la base, émet
+    `EventBus.base_health_changed(team_id, ...)`, puis `base_destroyed(team_id)`
+    à 0 PV. Guard `is_eliminated` pour idempotence.
+  - `reset()` : restaure `base_health`, remet `is_eliminated = false`, émet
+    `base_health_changed`.
+  - En 1v1 : `team_id == player_id` — comportement identique à l'ancienne
+    implémentation base dans PlayerState.
 - **PlayerState** (`scripts/core/player_state.gd`, `class_name PlayerState`, Node) :
   état per-joueur. Instancié et géré par `GameManager`.
-  - Champs : `player_id`, `gold`, `base_health`, `hero_level`, `hero_xp`,
-    `current_wave`, `is_game_over`.
-  - Constantes : `BASE_MAX_HEALTH` (20), `PASSIVE_INCOME_AMOUNT/INTERVAL`,
-    `BASE_XP` (20), `XP_LEVEL_EXPONENT` (1.5).
-  - Méthodes : `add_gold()`, `spend_gold()`, `add_xp()`, `damage_base()`,
-    `start_next_wave()`, `xp_required_for_level()`, `reset()`.
+  - Champs : `player_id`, `gold`, `hero_level`, `hero_xp`, `current_wave`,
+    `spell_book: SpellBook`, `stats: MatchStats`.
+  - Constantes : `PASSIVE_INCOME_AMOUNT/INTERVAL`, `BASE_XP` (20),
+    `XP_LEVEL_EXPONENT` (1.5).
+  - Méthodes : `add_gold()`, `spend_gold()`, `add_xp()`, `start_next_wave()`,
+    `xp_required_for_level()`, `reset()`.
+  - `reset()` recrée `stats = MatchStats.new()` (remise à zéro des statistiques).
   - Émet tous les signaux per-joueur via EventBus avec `player_id` en premier.
   - Income passif géré par un Timer interne créé dans `_ready()`.
+  - La santé de la base a été migrée dans `TeamState` (Phase 8.0).
+- **MatchStats** (`scripts/core/match_stats.gd`, `class_name MatchStats`,
+  `extends RefCounted`) : statistiques de match par joueur.
+  - Champs : `damage_dealt`, `damage_taken`, `healing_done`, `kills`, `units_sent`,
+    `start_ticks` (initialisé à `Time.get_ticks_msec()` dans `_init()`).
+  - Méthodes : `record_damage(amount)`, `record_damage_taken(amount)`,
+    `record_kill()`, `record_unit_sent()`, `get_duration_seconds()`,
+    `format_duration() -> String` ("Xm Ys").
+  - Instanciée dans `PlayerState._ready()` et recrée dans `reset()`.
+  - Alimentée par : `enemy.gd` (dégâts reçus + kill), `hero.gd` (dégâts subis),
+    `fireball.gd` (dégâts via `caster_player_id`), `spawn_panel.gd` (unités envoyées).
 - **SpellLibrary** (`scripts/autoload/spell_library.gd`) : source de vérité
   pour les données et le scaling des spells (voir "Spells").
+- **HeroLibrary** (`scripts/autoload/hero_library.gd`) : source de vérité pour
+  les archétypes de héros. Même pattern que SpellLibrary : charge automatiquement
+  tous les `.tres` de `resources/heroes/` au démarrage, dans `heroes: Array[HeroArchetype]`.
+  Expose `get_all() -> Array[HeroArchetype]` et `get_by_id(id) -> HeroArchetype`.
+  Ajouter un archétype = créer un `.tres`, aucun code à modifier.
 - **PassiveHandler** (`scripts/spells/passive_handler.gd`, autoload) : écoute
-  `EventBus.spells_changed` et recalcule les effets passifs du héros.
-  - À chaque signal : remet toutes les stats passives du héros à zéro, puis
-    itère sur `SpellBook.active_spells` et ré-applique chaque passif via
-    `match spell.id`. Structure extensible : ajouter un passif = ajouter un
-    `match` case.
-  - Accède au héros via `get_tree().get_first_node_in_group("hero_" + str(player_id))`
-    (groupe per-joueur, retour null-safe si le héros n'existe pas encore).
-  - Cas implémentés : `tank_iron_skin` → `hero.damage_reduction =
-    SpellLibrary.get_value(spell, "damage_reduction")`.
+  `EventBus.spells_changed` et déclenche un recalcul complet des stats du héros.
+  - À chaque signal : récupère le héros via `get_first_node_in_group("hero_N")`
+    (null-safe) et appelle `hero._recalculate_base_stats()`.
+  - La logique passive est entièrement dans `hero._apply_passive_bonuses()`,
+    appelée en fin de `_recalculate_base_stats()`. Ajouter un passif = ajouter
+    une méthode `_passive_xxx(spell)` dans `hero.gd` + une entrée dans
+    `_passive_handlers` (dict initialisé dans `_ready()`), pas dans PassiveHandler.
+  - L'ordre est garanti : reset base → reset armor/stats → puis passifs. Jamais
+    d'accumulation entre deux recalculs.
 - **SpellBook** (`scripts/autoload/spell_book.gd`) : état de progression du
   joueur en spells.
   - `chosen_families: Array[StringName]` : les 3 familles choisies au draft
@@ -123,8 +163,8 @@ librement sur le terrain pour les intercepter.
     - `@export var player_id: int = 0` : propagé à tous les enfants dans
       `_ready()`.
     - Ajoute `Hero` au groupe `hero_{player_id}`, `Base` au groupe
-      `base_{player_id}`, et lui-même au groupe `lane_{player_id}` pour les
-      lookups cross-viewport.
+      `base_team_{player_id}`, et lui-même au groupe `lane_{player_id}` pour
+      les lookups cross-viewport.
     - Positionne les éléments de jeu dynamiquement via
       `_reposition_for_viewport()` (call_deferred) en lisant
       `get_viewport_rect().size` — s'adapte à 1280×720 (solo) ou 640×720
@@ -166,6 +206,9 @@ librement sur le terrain pour les intercepter.
     Écoute `EventBus.spell_equipped` pour afficher le nom une fois équipé.
   - **Barre d'XP** (8px de haut, toute la largeur) : `XPBarFill` `offset_right
     = 424 * ratio`. Écoute `EventBus.hero_xp_changed`.
+  - **StatsLabel** (entre slots et barre XP, 10px gris) : affiche
+    `ATK X.X | DEF X% | SPD X`. Mis à jour dans `_on_hero_health_changed`
+    (appelé après chaque `_recalculate_base_stats()` — level up, archétype, spell change).
   - En `_process` : lit `hero.SpellTimer.time_left` pour mettre à jour le
     `CooldownOverlay` du slot 0 (la Fireball).
 - `scenes/ui/health_bar.tscn` + `scripts/ui/health_bar.gd` : petite barre de
@@ -176,6 +219,24 @@ librement sur le terrain pour les intercepter.
 ## Scripts
 - `scripts/hero/hero.gd` : déplacement clavier (joueur 1) ou manette (joueur 2),
   clampé aux limites du viewport. Groupes `hero` + `hero_{player_id}`.
+  - **Stats pilotées par archétype** : `max_health`, `speed`, `attack_damage`,
+    `attack_cooldown`, `attack_range`, `armor` ne sont plus des `@export` —
+    ils sont calculés par `_recalculate_base_stats()` depuis `archetype: HeroArchetype`.
+  - `var archetype: HeroArchetype` : setter appelle `_recalculate_base_stats()`
+    dès que le nœud est prêt. Injecté par `lane.gd` (provisoirement bruiser ;
+    sera remplacé par le résultat du HeroSelectScreen en 9.4).
+  - `_recalculate_base_stats()` : calcule les stats pour `hero_level` courant
+    (`archetype.base_X + archetype.X_per_level * (level - 1)`), garde `health`
+    proportionnel à `max_health` (ratio conservé), met à jour `attack_timer.wait_time`
+    et le rayon du `CircleShape2D` de l'`AttackArea`, puis appelle
+    `_apply_passive_bonuses()` et émet `hero_health_changed`.
+  - `_apply_passive_bonuses()` : itère sur `spell_book.active_spells`, appelle
+    `_passive_handlers[spell.id].call(spell)` si présent. Initialise `_passive_handlers`
+    dans `_ready()` (dict `StringName → Callable`). Extensible : ajouter une
+    méthode `_passive_xxx()` + une entrée dans le dict. Appelée EN FIN de
+    `_recalculate_base_stats()` — jamais avant le reset.
+  - Connecte `EventBus.hero_leveled_up` → `_recalculate_base_stats()` pour
+    recalculer stats + passifs à chaque niveau.
   - **Input per-joueur** : préfixe `"p2_"` utilisé si `player_id == 1`,
     sinon `""`. `Input.get_vector(prefix+"move_left", ...)` pour le mouvement ;
     `event.is_action_pressed(prefix+"spell_N")` dans `_unhandled_input`.
@@ -185,7 +246,9 @@ librement sur le terrain pour les intercepter.
   - **Joueur 2** : stick gauche manette device 0 (`p2_move_*`, axes 0/1) ;
     boutons A/B/X/Y (`p2_spell_1/2/3/4`) ; stick droit pour l'orientation
     (`p2_aim_*`, axes 2/3) — `visual.rotation = aim.angle()` si
-    `aim.length_squared() > 0.01`, sinon rotation figée.
+    `aim.length_squared() > 0.01`, sinon rotation figée. L1 (`JOY_BUTTON_LEFT_SHOULDER`)
+    = dézoom caméra, R1 (`JOY_BUTTON_RIGHT_SHOULDER`) = zoom, ×1.1 par pression
+    (détection de front montant dans `_process`, clamp 0.5–4.0).
   - **Rotation** : `$Visual` (ColorRect 32×32, `pivot_offset = (16,16)`) tourne
     en temps réel pour faire face à la cible (souris ou stick droit).
     Un `FrontIndicator` (ColorRect blanc, côté droit du Visual) matérialise
@@ -195,44 +258,57 @@ librement sur le terrain pour les intercepter.
     `collision_mask = 6`) appartenant au groupe `enemies` ou `player_units`,
     **dans le demi-espace avant** du héros (`facing.dot(to_body) >= 0`).
   - Spells : direction = `Vector2.from_angle(visual.rotation)` (suit le regard).
-  - HP (`max_health`/`health`) : `take_damage(amount)` applique d'abord
-    `amount *= (1.0 - damage_reduction)` avant de déduire les PV.
+  - HP (`max_health`/`health`) : `take_damage(amount)` applique `armor`
+    (`amount = maxf(amount * (1.0 - armor), 0.0)`) avant de déduire les PV.
     À 0, `_die()` cache le héros, désactive sa `CollisionShape2D` et son
     `AttackTimer`, puis lance `RespawnTimer` (`respawn_time`). À la fin du
-    timer, le héros réapparaît à sa position de spawn avec ses PV au max.
-  - `damage_reduction: float` (0.0 par défaut) : mis à jour par
-    `PassiveHandler` via `EventBus.spells_changed`.
-  - `_unhandled_input` : détecte `[p2_]spell_1/2/3/4` → `_try_cast_slot(i)` —
-    vérifie slot non null/non passif/cooldown libre, dispatch par `spell.id`.
+    timer, le héros réapparaît à `spawn_position` avec ses PV au max.
+  - `armor: float` : réduction de dégâts (0.0–1.0), remplace `damage_reduction`.
+    Réinitialisé à la valeur archétype + niveau à chaque recalcul, puis
+    incrémenté par les passifs.
+  - `_unhandled_input` : guard `KEY_CTRL` (joueur 0) et `p2_modifier OR p2_wheel_open`
+    (joueur 1) bloquent le cast en mode rank-up/roue. Sinon : `[p2_]spell_1/2/3/4`
+    → `_try_cast_slot(i)` — vérifie slot non null/non passif/cooldown libre/cible
+    dans cast_range (si spell non zone).
+  - `_find_nearest_in_range(range: float) -> Node2D` : cherche dans les groupes
+    `enemies` et `player_units`, retourne le plus proche dans `range`, ou `null`.
+  - `_zone_spell_ids: Array[StringName]` : ids des sorts de zone posée qui bypass
+    le check de cible (`assist_slow_field`, `dps_fire_pit`). Initialisé dans `_ready()`.
   - `HealthBar` (instance de `health_bar.tscn`) au-dessus du héros, mise à
     jour via `health_bar.set_ratio(health / max_health)`.
+- `scripts/spells/chain_lightning.gd` (`class_name ChainLightning extends Node2D`) :
+  - `static func cast(parent, caster, spell)` : trouve la cible initiale dans `cast_range`,
+    construit la chaîne de rebonds (`chain_count` max, chacun dans `chain_range` du précédent,
+    sans répétition), applique `take_damage(damage * falloff^i, caster_pid)`. Instancie un nœud
+    visuel dans `parent` : segments bleu-électrique `draw_line` 3px + cercles aux cibles,
+    alpha 1→0 en 0.3s via Tween.
+  - `damage_falloff` et `chain_count` lus depuis `spell.base_values` directement (pas via
+    `get_value`) car ils ne scalent pas.
+- `scripts/ui/zone_indicator.gd` (Node2D standalone) : `radius`, `color`. `_draw()` :
+  `draw_circle` + `draw_arc` avec alpha x3 clampé. Utilisé par le système smartcast dans hero.gd.
 - `scripts/spells/fireball.gd` (`Area2D`, `collision_mask = 2`) :
-  - Propriété `spell_data: SpellData` définie avant l'ajout à la scène.
+  - Propriétés : `spell_data: SpellData`, `caster_player_id: int = -1` (injecté
+    par `hero.gd._cast_fireball()` avant ajout à la scène).
   - `_ready()` : lit `_speed` et `_damage` via `SpellLibrary.get_value()`.
-  - `_process()` : avance `Vector2.UP * _speed * delta`, se détruit si hors
-    écran (`position.y < -50`).
-  - `body_entered` : si groupe `enemies`, appelle `take_damage(_damage)` sur
-    l'ennemi puis `queue_free()` sur lui-même (frappe le premier touché).
-- `scripts/enemy/enemy.gd` : avance vers la base par défaut (`speed`,
-  `max_health`/`health`), `take_damage()` appelé par le héros (et plus tard
-  les tours). Groupe `enemies`. `@export var player_id: int = 0` settable par
-  WaveSpawner. À 0 PV, crédite `gold_reward` et `xp_reward` via
-  `GameManager.player(player_id).add_gold/add_xp()` avant `queue_free()`.
-  - Aggro : à chaque frame, si le héros (groupe `hero`, vivant) est dans
-    `AggroArea` (rayon `aggro_range = 150`, détecte la layer `hero`),
-    l'ennemi se dirige vers lui. Sinon il se dirige vers la `Base` (groupe
-    `base_{player_id}`, récupérée une fois dans `_ready()`), pas juste
-    "tout droit" — ça lui permet de revenir sur la base même après avoir été
-    attiré hors de la lane par le héros.
-  - Attaque de contact : toutes les `attack_cooldown` secondes, infuge
-    `attack_damage` (5.0) au héros si celui-ci est dans `AttackArea` (rayon
-    de contact, détecte la layer `hero`).
-  - `HealthBar` (instance de `health_bar.tscn`) au-dessus de l'ennemi, mise
-    à jour via `health_bar.set_ratio(health / max_health)`.
-- `scripts/base/base.gd` : Area2D (`collision_mask = 6`, détecte les layers
-  `enemy` et `player_unit`), détecte les ennemis et les unités du joueur
-  arrivés (groupes `enemies` et `player_units`), les détruit et appelle
-  `GameManager.damage_base()`.
+  - `_process()` : avance `direction * _speed * delta`, se détruit si hors écran.
+  - `body_entered` : si groupe `enemies` ou `player_units`, appelle
+    `take_damage(_damage, caster_player_id)` — le stat tracking se fait dans
+    `enemy.gd.take_damage()` via `caster_player_id`.
+- `scripts/enemy/enemy.gd` (`extends BaseUnit`) : logique spécifique aux ennemis
+  de vague. Groupe `enemies`, ajouté à `"lane_enemies_{player_id}"` dans `_ready()`
+  (utilisé par la minimap). `@export var gold_reward`, `xp_reward`.
+  - Surcharge `take_damage` : enregistre `record_damage()` sur l'attaquant via
+    `_last_attacker_id`, puis appelle `super()`.
+  - Surcharge `_on_death` : crédite `gold_reward`/`xp_reward` et `record_kill()`
+    sur le dernier attaquant.
+  - Toute la logique de mouvement (formation en cercle, aggro, base) est héritée
+    de `BaseUnit` (voir ci-dessous).
+- `scripts/base/base.gd` : Area2D (`collision_mask = 7`, détecte les layers
+  `hero`, `enemy` et `player_unit`). Si le corps entrant est le héros allié
+  (`"hero_{team_id}"`) : active `body._on_base = true` (regen HP). Sinon si
+  `enemies` ou `player_units` : `queue_free()` + `GameManager.team(team_id).damage_base(1)`.
+  `body_exited` reset `_on_base = false` pour le héros. `@export var team_id: int = 0`
+  injecté par `lane.gd`.
 - `scripts/wave_spawner/wave_spawner.gd` : boucle de vagues. Chaque vague
   spawn `enemies_per_wave_base + wave_number` ennemis, espacés de
   `time_between_spawns`, puis attend `time_between_waves` avant la suivante.
@@ -241,20 +317,24 @@ librement sur le terrain pour les intercepter.
   de la base, l'or, le niveau du héros et une barre d'XP (`XPBarBackground`
   / `XPBarFill`, ColorRects en Control, remplissage proportionnel via
   `hero_xp_changed`).
+  - Filtre `base_health_changed` sur `team_id` (via `GameManager.team_of(player_id).team_id`)
+    plutôt que `player_id` directement (Phase 8.0).
   - `FamiliesContainer` (3 "chips" `ColorRect` + `Label`, en haut à droite) :
     rappelle les 3 familles choisies au draft. Mis à jour via
     `EventBus.families_chosen`, couleur par famille définie dans
     `FAMILY_COLORS` (placeholder en attendant des icônes/`SpellData.icon`).
-- `scripts/ui/draft_screen.gd` (`scenes/ui/draft_screen.tscn`,
-  `process_mode = PROCESS_MODE_WHEN_PAUSED` pour rester interactif pendant
-  la pause) : 5 boutons "carte" (toggle) pour DPS/Tank/Heal/Assist/Fortify.
-  Le joueur en sélectionne exactement 3 (les clics supplémentaires sont
-  ignorés/dé-togglés), le bouton "Confirmer" s'active alors et émet
-  `families_confirmed(families)`.
-- `scripts/ui/level_up_screen.gd` (`scenes/ui/level_up_screen.tscn`,
-  `process_mode = PROCESS_MODE_WHEN_PAUSED`) : affiche jusqu'à 4 boutons
-  "carte" (`Card1`-`Card4`) pour les choix retournés par
-  `SpellBook.get_level_up_choices(level)`.
+- `scripts/ui/draft_screen.gd` (`scenes/ui/draft_screen.tscn`) : 5 boutons
+  "carte" (toggle) pour DPS/Tank/Heal/Assist/Fortify. Le joueur en sélectionne
+  exactement 3, le bouton "Confirmer" s'active et émet `families_confirmed(families)`.
+  `var player_id: int` injecté par `lane.gd`. Si `player_id == 1` :
+  `_setup_gamepad_focus()` configure `focus_neighbor_left/right` sur les 5 cartes
+  (navigation circulaire) + `focus_neighbor_bottom` vers Confirmer, et `grab_focus()`
+  sur la première carte. D-pad/stick + A (`ui_accept`) pour naviguer et sélectionner.
+- `scripts/ui/level_up_screen.gd` (`scenes/ui/level_up_screen.tscn`) : affiche
+  jusqu'à 4 boutons "carte" (`Card1`-`Card4`) pour les choix retournés par
+  `SpellBook.get_level_up_choices(level)`. `var player_id: int` injecté par `lane.gd`.
+  `show_choices()` configure `focus_neighbor` sur les cartes visibles et `grab_focus()`
+  si `player_id == 1`.
   - `show_choices(level, choices)` : titre adapté ("Ultime débloqué !" pour
     un niveau ulti, sinon "Niveau N !"), remplit/cache les cartes.
   - `_format_card_text(spell)` : si le spell est déjà équipé (recherche dans
@@ -265,6 +345,31 @@ librement sur le terrain pour les intercepter.
   - Au clic sur une carte, cache l'écran et émet
     `spell_chosen(level, spell)`.
 
+## Héros et archétypes
+- `resources/heroes/hero_archetype.gd` (`class_name HeroArchetype`, `Resource`) :
+  définit un archétype de héros.
+  - Identité : `id: StringName`, `name: String`, `description: String`, `icon: Texture2D`.
+  - Stats de base (niveau 1) : `base_health`, `base_armor` (0.0–1.0, réduction de dégâts),
+    `base_attack_damage`, `base_attack_speed` (attaques/s), `base_move_speed`, `base_attack_range`.
+  - Scaling par niveau : `health_per_level`, `armor_per_level`, `attack_damage_per_level`,
+    `attack_speed_per_level`, `move_speed_per_level`, `attack_range_per_level`.
+  - Bonus de famille de spell : `primary_spell_family: StringName` (ex: `&"DPS"`, `&"Tank"`),
+    `primary_family_bonus: float` (multiplicateur, défaut 1.0). Appliqué par
+    `SpellLibrary.get_value()` quand `hero` est passé en paramètre.
+- Archétypes disponibles (3 `.tres` dans `resources/heroes/`) :
+  - **Tank** (`hero_tank`) : PV 80 (+8/niv), armor 20% (+1%/niv),
+    ATK 4 (+0.5/niv), portée 60 — résistant, soutien de ligne.
+  - **Bruiser** (`hero_bruiser`) : PV 50 (+4/niv), armor 10% (+0.5%/niv),
+    ATK 6 (+0.9/niv), portée 60 — équilibré DPS/résistance.
+  - **Distance** (`hero_ranged`) : PV 35 (+3/niv), armor 0%,
+    ATK 8 (+1/niv), portée 150 — fragile, très offensif à distance.
+- `move_speed_per_level` et `attack_range_per_level` sont `0.0` pour tous les
+  archétypes — vitesse et portée ne scalent pas au niveau (cf. `docs/STATS.md`).
+- **Invariant critique** : `hero.gd._recalculate_base_stats()` est l'unique source
+  de vérité des stats. Il réinitialise TOUJOURS les stats aux valeurs archétype +
+  niveau AVANT d'appliquer les bonus passifs (`_apply_passive_bonuses()`). Ne jamais
+  accumuler de bonus entre deux recalculs — sinon les effets passifs s'empilent à l'infini.
+
 ## Spells
 - `resources/spells/spell_data.gd` (`class_name SpellData`, `Resource`) :
   définit un spell.
@@ -273,6 +378,8 @@ librement sur le terrain pour les intercepter.
   - `family: StringName` (`DPS` / `Tank` / `Heal` / `Assist` / `Fortify`).
   - `icon: Texture2D` (nullable, placeholder pour l'instant).
   - `base_values: Dictionary` (ex: `{ "damage": 25.0, "cooldown": 2.0 }`).
+  - `cast_range: float` (défaut `0.0` = pas de limite). `> 0` = portée max en px.
+    `_try_cast_slot` bloque le cast si aucune cible dans ce rayon (sauf zones posées).
   - `level: int` (rang actuel, commence à 1), `is_passive: bool`,
     `is_ulti: bool`, `modifiers: Array[SpellModifier]` (vide pour l'instant).
 - `resources/spells/spell_modifier.gd` (`class_name SpellModifier`,
@@ -285,18 +392,20 @@ librement sur le terrain pour les intercepter.
   - `get_spells_by_family(family) -> Array[SpellData]` : spells non-ulti
     d'une famille donnée.
   - `get_ultis() -> Array[SpellData]` : spells du pool commun d'ultimates.
-  - `get_value(spell, key, at_level := -1) -> float` : `base_values[key] *
-    (1 + 0.15 * (level - 1))` (avec `level = spell.level` si `at_level` non
-    précisé) — **seul endroit à modifier** pour changer le scaling par rang.
+  - `get_value(spell, key, at_level := -1, hero = null) -> float` :
+    `base_values[key] * (1 + 0.15 * (level - 1))`, puis multiplie par
+    `hero.archetype.primary_family_bonus` si `hero` fourni et que
+    `hero.archetype.primary_spell_family == spell.family`.
+    Rétrocompatible : `hero = null` → comportement identique à avant.
     Aucun spell ne calcule ses propres valeurs.
   - `format_description(spell, at_level := -1) -> String` : remplace
     `{value}` dans `spell.description` par `get_value()` de la première clé
     de `base_values`, formatée (pourcentage si < 1, sinon nombre à 1
     décimale). `at_level` permet de prévisualiser la valeur au rang
     suivant (utilisé par `LevelUpScreen` pour les rank-up).
-- 12 ressources `.tres` dans `resources/spells/` (valeurs placeholder, 2 par
-  famille + 2 ultis dans le pool commun) :
-  - DPS : `dps_fireball` (actif, implémenté en Phase 3.5), `dps_chain_lightning`.
+- 15 ressources `.tres` dans `resources/spells/` (2+ par famille DPS + 2 ultis + autres familles) :
+  - DPS : `dps_fireball` (actif, Phase 3.5), `dps_chain_lightning` (rebonds, Phase 13.2),
+    `dps_fire_pit` (zone posée, Phase 13.3), `dps_execute` (exécution, Phase 13.4).
   - Tank : `tank_iron_skin` (passif, implémenté en Phase 3.5), `tank_taunt`.
   - Heal : `heal_regeneration` (passif), `heal_healing_wave` (actif).
   - Assist : `assist_speed_boost` (actif), `assist_gold_rush` (passif).
@@ -305,57 +414,83 @@ librement sur le terrain pour les intercepter.
     `ulti_mass_heal`.
 
 ## Unités envoyables (bâtiment de spawn)
-- `scripts/units/unit.gd` (`CharacterBody2D`, script partagé par les deux
-  scènes d'unité, calqué sur `enemy.gd`) :
-  - Stats exportées : `max_health`, `speed`, `attack_damage`,
-    `attack_range`, `attack_cooldown`, `aggro_range`, `cost`, `direction`
-    (`1` = vers le bas / lane actuelle, `-1` = vers le haut / lane adverse
-    en multi-lane — réservé dès maintenant pour éviter un refactor en 4v4).
-  - `health` + `HealthBar` (instance de `health_bar.tscn`), `take_damage()`
-    met à jour la barre et `queue_free()` à 0 PV.
-  - Pendant cette phase de test, une unité se comporte comme un ennemi : à
-    chaque frame, elle cible le `hero` s'il est dans son `AggroArea` (rayon
-    `aggro_range`, `collision_mask = 1`, ne détecte que la layer `hero`),
-    sinon elle se dirige vers la `Base` (groupe `base`), sinon elle avance
-    tout droit (`Vector2.DOWN * direction * speed`).
-  - `AttackArea` (rayon `attack_range`, `collision_mask = 1`, ne détecte que
-    la layer `hero`) + `AttackTimer` (`attack_cooldown`) : toutes les
-    `attack_cooldown` secondes, infuge `attack_damage` au héros s'il est
-    dedans.
-  - Aucune interaction avec les `enemies` de vague (ni aggro, ni combat) :
-    seul le `hero` et la `Base` sont des cibles.
-  - En atteignant la `Base`, l'unité est détruite et infuge 1 dégât à la
-    base, comme un ennemi (voir `scripts/base/base.gd`).
-  - Groupe `player_units` (distinct du groupe `enemies`).
+
+### BaseUnit — classe de base commune
+`scripts/units/base_unit.gd` (`class_name BaseUnit`, `extends CharacterBody2D`) :
+logique partagée entre ennemis de vague et unités envoyées par le joueur.
+- **Stats exportées** : `max_health`, `speed`, `attack_damage`, `attack_range`,
+  `attack_cooldown`, `aggro_range`, `direction` (`1` = vers le bas, `-1` = vers
+  le haut, réservé pour le futur multi-lane), `player_id`.
+- **`_ready()`** : initialise `health`, connecte `AttackTimer`, trouve `base_node`
+  via `"base_team_{player_id}"`, duplique le `CircleShape2D` de l'`AttackArea`
+  (évite de modifier une ressource partagée), calcule `_slot_angle` (angle doré
+  unique par instance).
+- **Mouvement en cercle** (`_physics_process`) : si un héros est dans `AggroArea`,
+  cible `hero_pos + Vector2.from_angle(_slot_angle) * attack_range * 0.85` et
+  avance vers ce point. S'arrête quand `dist <= attack_range` (`velocity = ZERO`).
+  Sinon se dirige vers `base_node`, sinon avance `Vector2.DOWN * direction * speed`.
+  Chaque combattant a un slot angulaire unique → les groupes forment naturellement
+  un cercle autour du héros au lieu de se superposer.
+- **`apply_knockback(direction: Vector2, force: float)`** : initialise `_knockback_velocity`.
+  Dans `_physics_process`, si knockback > 10 px/s → prend la priorité sur tout mouvement (y compris
+  stun/taunt), décélère à `KNOCKBACK_FRICTION = 800 px/s²`. Hero uniquement côté émetteur.
+- **Statuts supplémentaires gérés dans BaseUnit** :
+  - `"taunt"` (`_physics_process`) : force ciblage du héros allié (`hero_{player_id}`), bypass aggro normale.
+  - `"attack_debuff"` (`_on_attack_timer_timeout`) : multiplie dégâts par `(1 - debuff_value)`.
+  - `"stun"`, `"slow"`, `"shield"` : voir Phase 11.
+- **`take_damage(amount, attacker_player_id=-1)`** : réduit `health`, met à jour
+  la `HealthBar`, émet `damage_dealt`, flash rouge. À 0 PV : appelle `_on_death()`
+  puis `queue_free()`.
+- **`_on_death(attacker_player_id)`** : virtual, implémentation vide — surcharger
+  dans les sous-classes.
+- **`_find_hero_in_aggro_range()`**, **`_flash()`**, **`_on_attack_timer_timeout()`** :
+  communs.
+
+### Scripts spécifiques
+- `scripts/enemy/enemy.gd` (`extends BaseUnit`) : `gold_reward`, `xp_reward`,
+  tracking `_last_attacker_id`. Surcharge `take_damage` (record_damage) et
+  `_on_death` (gold/xp/kill). Groupe `"lane_enemies_{player_id}"` dans `_ready()`.
+- `scripts/units/unit.gd` (`extends BaseUnit`) : ajoute `cost: int`.
+  Groupe `"lane_units_{player_id}"` dans `_ready()` (utilisé par la minimap).
+  Groupe `player_units`. Les scènes `.tscn` pointent toujours vers `enemy.gd` /
+  `unit.gd` — aucun changement de scène requis.
+
+### Scènes d'unités
 - `scenes/units/unit_melee.tscn` : `Visual` = `ColorRect` 24x24 (vert),
-  `max_health=30`, `speed=60`, `attack_damage=5`, `attack_range=20` (corps à
-  corps), `aggro_range=150`, `cost=10`.
+  `max_health=30`, `speed=60`, `attack_damage=5`, `attack_range=20`, `cost=10`.
 - `scenes/units/unit_ranged.tscn` : `Visual` = `Polygon2D` triangle 24x24
-  (cyan), `max_health=15`, `speed=80`, `attack_damage=8`, `attack_range=150`
-  (tir à distance), `aggro_range=150`, `cost=20`.
-- Anti-stacking : `collision_layer = 4` / `collision_mask = 4` (nouvelle
-  layer `player_unit`, voir "Collision layers") sur le `CharacterBody2D` des
-  unités — elles se bloquent physiquement entre elles via `move_and_slide`,
-  ce qui les sépare quand plusieurs spawnent au même endroit. `SpawnPanel`
-  ajoute en plus un petit décalage aléatoire (`spawn_offset`, ±20px en x,
-  ±10px en y) à la position de spawn pour éviter un chevauchement parfait.
-- `enemy.gd` reste inchangé par rapport au comportement d'origine : il ne
-  cible/attaque que le `hero` (`_find_hero_in_aggro_range`,
-  `AttackArea`/`AggroArea` `collision_mask = 1`) et ignore les
-  `player_units`.
+  (cyan), `max_health=15`, `speed=80`, `attack_damage=8`, `attack_range=150`, `cost=20`.
+- Anti-stacking : `collision_layer = collision_mask = 4` (layer `player_unit`) —
+  les unités se bloquent entre elles via `move_and_slide`, + décalage aléatoire
+  (±20px x, ±10px y) au spawn.
 - `scripts/ui/spawn_panel.gd` (`scenes/ui/spawn_panel.tscn`, `CanvasLayer`
   ancré bas-gauche, marge 16px) : une carte par type d'unité (visuel +
   nom + coût + bouton "Spawn" + bouton "Max").
-  - `var player_id: int` et `var spawn_point: Node2D` : injectés par `lane.gd`
-    dans `_ready()` (plus de lookup par groupe).
-  - Bouton "Spawn" : `GameManager.player(player_id).spend_gold(cost)` puis
-    cherche la lane adverse via `get_tree().get_first_node_in_group("lane_" + str(1 - player_id))`.
-    Si elle existe (splitscreen), appelle `lane_adverse.receive_unit(scene)`
-    → l'unité est instanciée dans le bon SubViewport. Sinon (solo), spawn
-    sur la lane locale (fallback).
-  - Bouton "Max" : idem en boucle jusqu'à épuisement de l'or.
-  - `_on_gold_changed(pid, new_gold)` filtre sur `player_id` et grise les
-    boutons si `gold < cost`.
+  - `var player_id: int` et `var spawn_point: Node2D` : injectés par `lane.gd`.
+  - Bouton "Spawn"/"Max" : cherche la lane adverse via `lane_{1-player_id}` et
+    appelle `receive_unit()` (SubViewport correct). Fallback solo: spawn local.
+  - `get_wheel_entries() -> Array[RadialWheelEntry]` : source de vérité pour la
+    roue radiale (Mêlée 10g vert, Distance 20g cyan). Ajouter un type d'unité
+    ici met à jour la roue automatiquement.
+  - `spawn_unit_from_entry(entry, count)` : appelé par `lane.gd` depuis la roue.
+    Appelle `GameManager.player(player_id).stats.record_unit_sent()` par unité
+    achetée avec succès (Phase 8.1).
+  - `_on_gold_changed(pid, new_gold)` filtre sur `player_id` et grise les boutons.
+- `scripts/ui/radial_wheel_entry.gd` (`class_name RadialWheelEntry extends RefCounted`) :
+  `label`, `unit_scene: PackedScene`, `cost: int`, `color: Color`.
+- `scenes/ui/radial_wheel.tscn` + `scripts/ui/radial_wheel.gd` (`CanvasLayer`,
+  `layer = 10`) : roue de sélection d'unités, rendue au-dessus de toute l'UI.
+  `open(entries)` → visible ; `close()` → caché. `_process` met à jour `_selected` :
+  joueur 0 via angle souris, joueur 1 via stick droit (`p2_aim_*`). `get_selected()`
+  retourne l'entrée courante. `_input()` consomme tous les `InputEventMouseButton`
+  quand la roue est visible — les clics ne traversent pas jusqu'au spell choice
+  screen ou aux boutons rank-up en dessous.
+  `_input()` consomme tous les `InputEventMouseButton` quand visible ; émet
+  `mouse_spawn_pressed(is_max: bool)` sur clic gauche/droit — `lane.gd` reçoit
+  le signal (player 0 uniquement) et appelle `_wheel_spawn(1)` ou `_wheel_spawn_max()`.
+  `scripts/ui/radial_wheel_control.gd` (Control enfant) : `_draw()` dessine N
+  segments avec `draw_colored_polygon` + `draw_arc` blanc pour le segment sélectionné,
+  labels unités et coût au centre.
 
 ## Collision layers
 - Layer 1 : `hero` (l'`AttackArea` et l'`AggroArea` de l'ennemi, ainsi que
@@ -371,23 +506,211 @@ librement sur le terrain pour les intercepter.
 - Les unités du joueur (`player_unit`, layer 3) ont
   `collision_layer = collision_mask = 4` : elles se bloquent physiquement
   entre elles (anti-stacking) mais pas avec le héros ou les ennemis.
-- La `Base` a `collision_mask = 6` (layers `enemy` + `player_unit`) : elle
-  détecte aussi bien les ennemis que les unités du joueur arrivés au bout de
-  la lane.
+- La `Base` a `collision_mask = 7` (layers `hero` + `enemy` + `player_unit`) :
+  elle détecte le héros allié (pour la regen HP), les ennemis et les unités
+  du joueur arrivés au bout de la lane.
 
 ## Conventions
 Voir `CLAUDE.md` à la racine pour les conventions de code (snake_case,
 PascalCase, signaux préférés aux appels directs, etc.).
 
+## Zone de jeu et caméra (Phase 10)
+
+### Espace de jeu logique
+La lane utilise un espace monde fixe, indépendant du viewport. Les constantes
+sont centralisées dans `scripts/core/lane_constants.gd` (`class_name LaneConstants`) :
+- `LANE_WIDTH = 600.0` px
+- `LANE_HEIGHT = 1200.0` px (≈ 1.7× la hauteur d'un écran)
+- `LANE_MARGIN_TOP = 100.0` px — zone de spawn ennemis
+- `LANE_MARGIN_BOTTOM = 150.0` px — zone de la base
+
+`lane.gd` expose des alias locaux (`const LANE_WIDTH: float = LaneConstants.LANE_WIDTH`, etc.)
+pour la lisibilité interne. `minimap_draw.gd` et `hero.gd` (lane_bounds default)
+utilisent directement `LaneConstants.X`.
+
+Positions en coordonnées monde :
+- `SpawnPoint` : `(300, 100)`
+- `Base` : `(300, 1050)`
+- `Hero` (spawn) : `(300, 900)`
+
+`_setup_lane_layout()` (call_deferred depuis `_ready()`) positionne tous les
+éléments et attend que le viewport soit valide avant d'injecter le zoom.
+
+`LaneBg` (ColorRect) couvre `(0,0)` à `(LANE_WIDTH, LANE_HEIGHT)` en
+coordonnées monde. `Background` est suffisamment large pour couvrir toute
+zone visible au-delà des limites.
+
+### Camera2D
+`Camera2D` ajouté comme enfant de `Hero` dans `hero.tscn` :
+- `position_smoothing_enabled = true`, `position_smoothing_speed = 5.0`
+- Limites injectées depuis `lane.gd` via `hero.setup_camera_limits()` :
+  `limit_left=0`, `limit_right=LANE_WIDTH`, `limit_top=0`,
+  `limit_bottom=LANE_HEIGHT`
+- **Zoom dynamique** : calculé dans `lane.gd._setup_lane_layout()` comme
+  `viewport_width / LANE_WIDTH` — la lane remplit toujours le viewport en
+  largeur (solo ≈ 2.13×, splitscreen ≈ 1.07×)
+- En splitscreen : chaque SubViewport a sa propre caméra active → isolation
+  garantie sans configuration supplémentaire
+
+`hero.gd` expose `var lane_bounds: Vector2` (injecté par `lane.gd`) pour
+clamper la position du héros aux limites monde (remplace l'ancien clamp
+`get_viewport_rect().size`).
+
+### Minimap
+`scenes/ui/minimap.tscn` + `scripts/ui/minimap.gd` (CanvasLayer, layer=5) +
+`scripts/ui/minimap_draw.gd` (Control enfant).
+
+- Ancrage bas-droit du viewport, taille fixe 140×280 px, marge 16 px
+- **Rendu pur `_draw()`** sur le Control enfant — zéro SubViewport imbriqué
+- Rafraîchissement throttlé à 10 FPS (timer dans `minimap.gd`, appel
+  `queue_redraw()` sur le Control)
+- Normalisation monde → minimap : `world_pos / (LANE_WIDTH, LANE_HEIGHT) * MINIMAP_SIZE`
+- Éléments dessinés :
+  - Héros : carré blanc 6×6
+  - Ennemis de vague : carré rouge 4×4 (groupe `"lane_enemies_{player_id}"`)
+  - Unités envoyées par le joueur : carré vert 4×4 (groupe `"lane_units_{player_id}"`)
+  - Base : carré jaune 8×8
+  - Spawn (ligne bleue horizontale 12px)
+  - Rectangle semi-transparent = zone caméra visible (calculé via
+    `camera.get_screen_center_position()` + `vp_rect.size / camera.zoom`,
+    clampé aux bornes de la minimap via `Rect2.intersection()`)
+- `player_id` injecté par `lane.gd` ; la minimap ne montre que les entités
+  de sa propre lane (groupes `"lane_enemies_N"` et `"lane_units_N"`)
+
+## Zones au sol génériques (Phase 12)
+
+### Zone — scène réutilisable
+`scenes/spells/zone.tscn` (Area2D, `collision_layer=0`, `collision_mask=7`) +
+`scripts/spells/zone.gd` (`class_name Zone extends Area2D`).
+
+**Deux modes :**
+- `Mode.TELEGRAPHED` : zone visible mais passive pendant `cast_time` secondes
+  (cercle rouge semi-transparent + arc de progression), puis explose une seule
+  fois (`_trigger()`), flash rouge 0.15s, `queue_free()`.
+- `Mode.PERSISTENT` : active immédiatement, tick toutes les `tick_interval`
+  secondes, se détruit après `duration` secondes. Visuel : cercle pulsant
+  dans `zone_color`.
+
+**Propriétés :**
+- `radius`, `cast_time`, `duration`, `tick_interval`, `caster_player_id`
+- `target_groups: Array[StringName]` — groupes détectés (ex. `["enemies"]`)
+- `zone_color: Color` — couleur visuelle (mode PERSISTENT uniquement)
+- `on_tick: Callable` — appelé pour chaque corps dans la zone à chaque tick.
+  Reçoit `(body: Node)`. **Aucune logique de spell ici — tout est dans le Callable.**
+- `on_visual_update: Callable` — optionnel, reçoit `(ratio: float)` 0→1
+  pendant le cast (TELEGRAPHED).
+
+**Détection :** `collision_mask = 7` (layers hero + enemy + player_unit).
+Filtrage par groupe dans `_trigger()` pour rester indépendant des layers.
+`CollisionShape2D` (CircleShape2D, rayon = `radius`) créé programmatiquement
+dans `_ready()`.
+
+**Visuel (`_draw()` sur Area2D) :**
+- TELEGRAPHED : `draw_circle` rouge 25% alpha + `draw_arc` rouge 90% alpha
+  (de -π/2 à -π/2 + 2π × progress) → telegraphe visuel classique.
+  Flash : `draw_circle` rouge 60% alpha pendant 0.15s post-trigger.
+- PERSISTENT : `draw_circle` + `draw_arc` dans `zone_color`, alpha pulsant
+  à 0.5 Hz via `sin(Time.get_ticks_msec() * 0.001 * π)`.
+- `queue_redraw()` appelé chaque frame dans `_process()`.
+
+### ZoneFactory — helpers de construction
+`scripts/spells/zone_factory.gd` (`class_name ZoneFactory extends RefCounted`) :
+- `const ZONE_SCENE` : preload de `zone.tscn`.
+- `static func spawn_persistent_zone(parent, position, radius, duration,
+  tick_interval, target_groups, caster_player_id, zone_color, on_tick)` :
+  instancie et configure une zone PERSISTENT, l'ajoute comme enfant de `parent`.
+- `static func spawn_telegraphed_zone(parent, position, radius, cast_time,
+  target_groups, caster_player_id, on_tick)` : même pattern, mode TELEGRAPHED.
+- Utilisation depuis un spell : `ZoneFactory.spawn_persistent_zone(get_parent(), global_position, ...)`
+
+**Invariant :** Zone ne connaît aucun id de spell. Tout effet (slow, dégâts, heal)
+est dans le `on_tick` Callable passé par le spell. Pattern identique à StatusEffectManager.
+
+### Slow Field (assist_slow_field) — premier usage
+`hero.gd._cast_slow_field(spell, slot_index)` :
+```gdscript
+ZoneFactory.spawn_persistent_zone(
+    get_parent(), global_position,
+    SpellLibrary.get_value(spell, "radius"),
+    SpellLibrary.get_value(spell, "duration"),
+    0.5,  # tick toutes les 0.5s
+    [&"enemies", &"player_units"],
+    player_id,
+    Color(0.3, 0.6, 1.0, 0.3),
+    func(body): body.status_manager.apply_status(&"slow", 0.6, slow_pct, pid)
+)
+```
+Slow durée 0.6s > tick_interval 0.5s → le slow reste actif sans clignoter entre
+deux ticks. Valeurs : radius 120, duration 6s, slow 40%, cooldown 12s.
+
+**Cette zone servira aussi de base** pour Sanctuary (heal), Meteor Strike (explosion
+TELEGRAPHED), et les attaques télégraphiées des mobs — même système, Callable différent.
+
+## Système de statuts temporaires (Phase 11)
+
+### StatusEffect — structure de données
+`scripts/core/status_effect.gd` (`class_name StatusEffect extends RefCounted`) :
+- Champs : `id: StringName`, `duration`, `remaining`, `value: float`,
+  `source_player_id: int = -1`, `stacks: bool = false`.
+- `_init(p_id, p_duration, p_value, p_source=-1, p_stacks=false)` : construit
+  l'effet et initialise `remaining = duration`.
+- Pur conteneur de données — aucune logique de jeu.
+
+### StatusEffectManager — gestionnaire générique
+`scripts/core/status_effect_manager.gd` (`class_name StatusEffectManager extends Node`) :
+- `active_statuses: Array[StatusEffect]` : liste des effets actifs.
+- **API** :
+  - `apply_status(id, duration, value, source_player_id=-1, stacks=false)` :
+    si `stacks=false` (défaut), rafraîchit un effet existant (remaining = max des
+    deux, value mise à jour) ou en crée un nouveau. Si `stacks=true`, empile
+    toujours un nouvel effet.
+  - `has_status(id)` → bool : vrai si au moins un effet avec cet id est actif.
+  - `get_status_value(id)` → float : valeur du premier effet non-stackable
+    (0.0 si absent).
+  - `get_total_status_value(id)` → float : somme de toutes les valeurs pour
+    cet id (pour les effets stackables).
+  - `remove_status(id)` : retire tous les effets de cet id.
+  - `consume_status_value(id, amount) -> float` : absorbe jusqu'à `amount`
+    de valeur d'un effet (typiquement le bouclier), réduit/supprime les
+    effets épuisés. Retourne la quantité effectivement absorbée.
+- `_process(delta)` : décrémente `remaining` de tous les effets actifs,
+  retire les expirés.
+- **Invariant** : aucun id de statut spécifique ("slow", "stun", "shield")
+  n'est connu du manager — seule la logique de tick/stack/refresh est ici.
+  Tout ce qui est "slow modifie la vitesse" vit dans BaseUnit/hero.gd.
+
+### Intégration dans BaseUnit et hero.gd
+Les deux exposent `var status_manager: StatusEffectManager` (créé dans
+`_ready()` via `StatusEffectManager.new(); add_child(status_manager)`).
+
+Logique câblée dans `_physics_process` :
+- **Stun** : si `has_status("stun")` → `velocity = ZERO`, move_and_slide, return.
+- **Slow** : `effective_speed = speed * (1.0 - get_status_value("slow"))`.
+  Appliqué à tous les déplacements (vers hero, base, ou input joueur).
+
+Logique câblée dans `take_damage` :
+- **Shield** : `absorbed = consume_status_value("shield", amount)`,
+  `amount -= absorbed`. Si `amount <= 0`, return (dégât entièrement absorbé).
+  Pour le héros : l'armor s'applique sur le montant résiduel après shield.
+
+Logique câblée dans `hero._unhandled_input` :
+- Stun bloque le cast de spells (guard `has_status("stun")` après le guard
+  `is_dead`, avant les casts). Le zoom molette/L1R1 n'est pas bloqué.
+
+### Indicateurs visuels
+Méthode `_update_status_visuals()` appelée dans `_process()` des deux classes :
+- **Shield actif** → modulate doré `Color(1.0, 0.85, 0.2)`.
+- **Slow actif** (sans shield) → modulate bleu `Color(0.7, 0.8, 1.0)`.
+- **Aucun statut** → modulate blanc (`Color.WHITE`).
+- **Stun actif** → `_stun_label` (Label "💫", créé dans `_ready()`) devient
+  visible au-dessus de l'entité. Ne change pas le modulate (priorité shield/slow
+  conservée).
+
+Note : `_flash()` (rouge 0.15–0.2s) et `_update_status_visuals()` coexistent ;
+le flash l'emporte brièvement puis le modulate de statut est restauré au tick
+suivant de `_process()`.
+
 ## Notes pour les phases futures
-- **Navigation manette complète** (phase 7.5) : joueur 2 ne peut pas encore
-  naviguer dans les menus (draft, level up, spawn panel) à la manette. Pistes :
-  `FocusMode` Godot sur les boutons + `ui_*` actions manette, ou overlay de
-  sélection custom. Affichage des touches manette sur les slots de la SpellBar
-  (icônes A/B/X/Y au lieu de "1/2/3/4" pour player 2).
-- **Confinement souris** : en splitscreen, la souris du joueur 1 peut sortir de
-  sa moitié d'écran. À implémenter via `Input.mouse_mode = MOUSE_MODE_CONFINED`
-  ou clippage côté SubViewportContainer.
 - **Icône héros dans SpellBar** : à gauche du globe HP, avec le niveau en
   overlay.
 - **Multi-lignes / 4v4** : la structure `lane.tscn` + `PlayerState` est

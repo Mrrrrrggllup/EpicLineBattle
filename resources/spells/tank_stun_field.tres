@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tank_stun_field"
+name = "Champ de Stun"
+description = "Zone qui paralyse les ennemis pendant {value}s."
+family = &"Tank"
+base_values = {
+"stun_duration": 1.5,
+"radius": 100.0,
+"cooldown": 14.0
+}
+cast_range = 250.0
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

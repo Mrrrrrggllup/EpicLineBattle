@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="HeroArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/heroes/hero_archetype.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hero_bruiser"
+name = "Bruiser"
+description = "Équilibré entre attaque et résistance. S'adapte à toutes les situations."
+base_health = 50.0
+base_armor = 0.1
+base_attack_damage = 6.0
+base_attack_speed = 1.0
+base_move_speed = 105.0
+base_attack_range = 60.0
+primary_spell_family = &"DPS"
+primary_family_bonus = 1.1
+health_per_level = 4.0
+armor_per_level = 0.005
+attack_damage_per_level = 0.9
+attack_speed_per_level = 0.03
+move_speed_per_level = 0.0
+attack_range_per_level = 0.0

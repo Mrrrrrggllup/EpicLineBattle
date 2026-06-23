@@ -1,7 +1,6 @@
 class_name PlayerState
 extends Node
 
-const BASE_MAX_HEALTH: int = 20
 const PASSIVE_INCOME_AMOUNT: int = 1
 const PASSIVE_INCOME_INTERVAL: float = 5.0
 const BASE_XP: float = 20.0
@@ -9,14 +8,14 @@ const XP_LEVEL_EXPONENT: float = 1.5
 
 var player_id: int = 0
 var current_wave: int = 0
-var base_health: int = BASE_MAX_HEALTH
-var is_game_over: bool = false
 var gold: int = 0
 var hero_level: int = 1
 var hero_xp: float = 0.0
 var spell_book: SpellBook
+var stats: MatchStats
 
 func _ready() -> void:
+	stats = MatchStats.new()
 	spell_book = SpellBook.new()
 	spell_book.player_id = player_id
 	spell_book.name = "SpellBook"
@@ -57,22 +56,12 @@ func start_next_wave() -> int:
 	EventBus.wave_started.emit(player_id, current_wave)
 	return current_wave
 
-func damage_base(amount: int) -> void:
-	if is_game_over:
-		return
-	base_health = max(base_health - amount, 0)
-	EventBus.base_health_changed.emit(player_id, base_health, BASE_MAX_HEALTH)
-	if base_health == 0:
-		is_game_over = true
-		EventBus.base_destroyed.emit(player_id)
-
 func reset() -> void:
 	current_wave = 0
-	base_health = BASE_MAX_HEALTH
-	is_game_over = false
 	gold = 0
 	hero_level = 1
 	hero_xp = 0.0
+	stats = MatchStats.new()
 	spell_book.reset()
 
 func _on_passive_income() -> void:

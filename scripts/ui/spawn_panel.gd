@@ -15,6 +15,7 @@ var spawn_point: Node2D  # set by lane.gd
 @onready var ranged_max_button: Button = $CardsContainer/RangedCard/MaxButton
 
 func _ready() -> void:
+	visible = false
 	melee_spawn_button.pressed.connect(_on_spawn_pressed.bind(MELEE_SCENE, MELEE_COST))
 	melee_max_button.pressed.connect(_on_max_pressed.bind(MELEE_SCENE, MELEE_COST))
 	ranged_spawn_button.pressed.connect(_on_spawn_pressed.bind(RANGED_SCENE, RANGED_COST))
@@ -39,6 +40,28 @@ func _on_max_pressed(scene: PackedScene, cost: int) -> void:
 	for i in count:
 		if GameManager.player(player_id).spend_gold(cost):
 			_spawn_unit(scene)
+
+func get_wheel_entries() -> Array:
+	var entries: Array = []
+	var e1 := RadialWheelEntry.new()
+	e1.label = "Mêlée"
+	e1.unit_scene = MELEE_SCENE
+	e1.cost = MELEE_COST
+	e1.color = Color(0.2, 0.75, 0.2)
+	entries.append(e1)
+	var e2 := RadialWheelEntry.new()
+	e2.label = "Distance"
+	e2.unit_scene = RANGED_SCENE
+	e2.cost = RANGED_COST
+	e2.color = Color(0.2, 0.7, 0.85)
+	entries.append(e2)
+	return entries
+
+func spawn_unit_from_entry(entry: RadialWheelEntry, count: int) -> void:
+	for i in count:
+		if GameManager.player(player_id).spend_gold(entry.cost):
+			GameManager.player(player_id).stats.record_unit_sent()
+			_spawn_unit(entry.unit_scene)
 
 func _spawn_unit(scene: PackedScene) -> void:
 	var opponent_id := 1 - player_id

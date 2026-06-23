@@ -29,8 +29,9 @@ func _ready() -> void:
 	EventBus.families_chosen.connect(_on_families_chosen)
 	EventBus.wave_countdown.connect(_on_wave_countdown)
 	var ps := GameManager.player(player_id)
+	var ts := GameManager.team_of(player_id)
 	_on_wave_started(player_id, ps.current_wave)
-	_on_base_health_changed(player_id, ps.base_health, PlayerState.BASE_MAX_HEALTH)
+	_on_base_health_changed(ts.team_id, ts.base_health, TeamState.BASE_MAX_HEALTH)
 	_on_gold_changed(player_id, ps.gold)
 	_on_hero_leveled_up(player_id, ps.hero_level)
 
@@ -48,8 +49,8 @@ func _on_wave_countdown(pid: int, seconds_left: float) -> void:
 	else:
 		wave_timer_label.text = ""
 
-func _on_base_health_changed(pid: int, current_health: int, max_health: int) -> void:
-	if pid != player_id:
+func _on_base_health_changed(tid: int, current_health: int, max_health: int) -> void:
+	if tid != GameManager.team_of(player_id).team_id:
 		return
 	base_health_label.text = "Base : %d / %d" % [current_health, max_health]
 

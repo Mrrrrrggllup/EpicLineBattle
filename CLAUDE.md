@@ -21,3 +21,30 @@
 
 ## Commandes utiles
 - Lancer le jeu : F5 dans Godot
+
+## Sources de vérité — Spells & Stats
+
+`docs/SPELLBOOK.md` et `docs/STATS.md` sont les SOURCES DE VÉRITÉ pour les
+valeurs de spells et de stats de héros. Ne jamais éditer un .tres
+directement pour une valeur qui existe dans ces fichiers.
+
+Workflow : l'utilisateur édite le .md → demande une resynchronisation →
+Claude Code met à jour les .tres correspondants pour matcher exactement.
+
+Si l'utilisateur demande d'ajuster une valeur de spell ou de stat
+directement "en dur", rediriger vers ces fichiers d'abord.
+
+## Règles de scaling des spells dans hero.gd
+
+Lors de l'implémentation d'un nouveau sort dans hero.gd :
+
+- **Dégâts directs (DPS actif)** :
+  `var dmg = SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3`
+- **Soin actif (Heal actif)** :
+  `var heal = SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05`
+- **Tout le reste** (utilitaires, passifs, zones DoT, buffs) :
+  `SpellLibrary.get_value(spell, key, -1, self)` — bonus famille uniquement, pas de stat bonus
+
+Le paramètre `hero = self` applique le multiplicateur `primary_family_bonus` de l'archétype.
+Les descriptions UI (`LevelUpScreen`, `SpellBar`) n'incluent **pas** `hero` — elles affichent
+la valeur pure du spell. C'est intentionnel.

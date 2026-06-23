@@ -1,0 +1,66 @@
+class_name ChainLightning
+extends Node2D
+
+var caster_player_id: int = -1
+var _positions: PackedVector2Array = []
+var _alpha: float = 1.0
+
+static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
+	var base_damage: float = SpellLibrary.get_value(spell, "damage", -1, caster) + float(caster.attack_damage) * 0.3
+	var chain_count := int(spell.base_values["chain_count"])
+	var chain_range: float = spell.base_values["chain_range"]
+	var falloff: float = spell.base_values["damage_falloff"]
+	var cast_range_val: float = spell.cast_range
+	var caster_pid: int = caster.player_id
+
+	var first := _find_nearest(caster.global_position, cast_range_val, [], caster.get_tree())
+	if not first:
+		return
+
+	var targets: Array[Node] = [first]
+	for _i in chain_count:
+		var prev := targets.back() as Node2D
+		var next := _find_nearest(prev.global_position, chain_range, targets, caster.get_tree())
+		if not next:
+			break
+		targets.append(next)
+
+	for i in targets.size():
+		var dmg := base_damage * pow(falloff, i)
+		(targets[i] as Node2D).take_damage(dmg, caster_pid)
+
+	var node := ChainLightning.new()
+	node.caster_player_id = caster_pid
+	for t in targets:
+		node._positions.append((t as Node2D).global_position)
+	node._positions.insert(0, caster.global_position)
+	parent.add_child(node)
+	node.queue_redraw()
+
+	var tween := node.create_tween()
+	tween.tween_property(node, "_alpha", 0.0, 0.3)
+	tween.tween_callback(node.queue_free)
+
+static func _find_nearest(from: Vector2, max_dist: float, exclude: Array, tree: SceneTree) -> Node2D:
+	var nearest: Node2D = null
+	var nearest_dist := INF
+	for body in tree.get_nodes_in_group(&"enemies") + tree.get_nodes_in_group(&"player_units"):
+		if not is_instance_valid(body) or body in exclude:
+			continue
+		var d := from.distance_to((body as Node2D).global_position)
+		if d <= max_dist and d < nearest_dist:
+			nearest_dist = d
+			nearest = body
+	return nearest
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+func _draw() -> void:
+	if _positions.size() < 2:
+		return
+	var col := Color(0.4, 0.7, 1.0, _alpha)
+	for i in _positions.size() - 1:
+		draw_line(_positions[i] - global_position, _positions[i + 1] - global_position, col, 3.0)
+		var dot_pos := _positions[i + 1] - global_position
+		draw_circle(dot_pos, 4.0, col)

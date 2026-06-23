@@ -12,6 +12,9 @@ const MUSIC_BUS: int = 0
 @onready var music_slider: HSlider = $OptionsOverlay/OptionsPanel/Margin/PanelVBox/MusicSlider
 @onready var sfx_slider: HSlider = $OptionsOverlay/OptionsPanel/Margin/PanelVBox/SFXSlider
 @onready var close_button: Button = $OptionsOverlay/OptionsPanel/Margin/PanelVBox/CloseButton
+@onready var _options_vbox: VBoxContainer = $OptionsOverlay/OptionsPanel/Margin/PanelVBox
+
+var _smartcast_checkbox: CheckBox
 
 func _ready() -> void:
 	_style_active_button(button_solo)
@@ -29,6 +32,13 @@ func _ready() -> void:
 	music_slider.value_changed.connect(_on_music_changed)
 	sfx_slider.value_changed.connect(_on_sfx_changed)
 	close_button.pressed.connect(_on_close_pressed)
+
+	_smartcast_checkbox = CheckBox.new()
+	_smartcast_checkbox.text = "Smartcast (sorts de zone posés directement)"
+	_smartcast_checkbox.button_pressed = GameSettings.smartcast
+	_smartcast_checkbox.toggled.connect(_on_smartcast_toggled)
+	_options_vbox.add_child(_smartcast_checkbox)
+	_options_vbox.move_child(_smartcast_checkbox, close_button.get_index())
 
 	_load_settings()
 
@@ -54,6 +64,9 @@ func _on_music_changed(value: float) -> void:
 
 func _on_sfx_changed(_value: float) -> void:
 	pass
+
+func _on_smartcast_toggled(toggled_on: bool) -> void:
+	GameSettings.save_smartcast(toggled_on)
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()

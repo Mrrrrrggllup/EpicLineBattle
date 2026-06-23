@@ -422,21 +422,21 @@ confirmer que tout fonctionne ensemble sans régression.
   signal `spell_ranked_up` émis, main.gd continue la queue.
 
 ### 5.4 Chiffres de dégâts + flash (fait)
-- Signal `EventBus.damage_dealt(world_pos, amount)` émis par `take_damage()`
-  dans `enemy.gd`, `unit.gd` et `hero.gd` (après réduction passives).
+- Signal `EventBus.damage_dealt(world_pos, amount, source_player_id)` émis par
+  `take_damage()` dans `enemy.gd`, `unit.gd` et `hero.gd` (chacun passe son
+  propre `player_id` comme `source_player_id`).
 - Flash rouge : `modulate = Color(1.5, 0.5, 0.5)` → retour Color.WHITE en
   0.15s (Tween). Sur le root node pour ennemis/unités, sur `$Visual` pour
   le héros.
 - `scenes/fx/damage_number.tscn` + `scripts/fx/damage_number.gd` : Node2D
-  spawné par `main.gd` à la position du hit (+jitter aléatoire), Label rouge
-  "−N", monte de 40px et fade sur 0.7s via Tween.
+  spawné par `lane.gd._on_damage_dealt` à la position du hit (+jitter aléatoire),
+  Label rouge "−N", monte de 40px et fade sur 0.7s via Tween.
+- Les deux lanes connectent `damage_dealt` et filtrent sur `source_player_id ==
+  player_id` — chaque SubViewport n'affiche que ses propres chiffres.
 
-### 5.5 Écran Game Over (fait)
-- `scenes/ui/game_over_screen.tscn` / `scripts/ui/game_over_screen.gd`
-  (CanvasLayer, process_mode=WHEN_PAUSED) : s'affiche sur `base_destroyed`,
-  met le jeu en pause, affiche "PARTIE TERMINÉE" + vagues survivées.
-- Bouton "Recommencer" : `GameManager.reset()` + `SpellBook.reset()` +
-  `reload_current_scene()`.
+### 5.5 Écran Game Over (fait, refactoré en Phase 8.3/8.4)
+- Voir Phase 8.3 et 8.4 pour l'état actuel (VICTOIRE/DÉFAITE, stats, 2 boutons,
+  délai 3s, effets visuels).
 
 ## Phase 6 — Landing Screen (en cours)
 
@@ -609,14 +609,576 @@ confirmer que tout fonctionne ensemble sans régression.
 - À tester : lancer en solo → tout fonctionne comme avant (or, XP, level up,
   base health, game over, restart). Aucune régression.
 
+### 7.5a — Rank-up clavier & manette + labels SpellBar (fait)
+
+#### Refactor visuel des "+"
+- `RankUpButton` conservé comme Button mais stylé en doré via code dans
+  `spell_bar.gd._ready()` (StyleBoxFlat `bg_color = (0.55, 0.4, 0.0, 0.9)`,
+  `font_color = (1.0, 0.85, 0.1)`). Tween pulsant golden↔white en 0.5s en
+  boucle dans `show_rank_up_buttons()`, tué dans `hide_rank_up_buttons()`.
+
+#### Rank-up clavier — Ctrl + 1/2/3/4
+- `lane.gd._unhandled_input` (joueur 0) : si `KEY_CTRL` tenu + touche 1/2/3/4
+  pressée → `spell_bar.try_rank_up_slot(i)`.
+- `hero.gd._unhandled_input` : guard `if KEY_CTRL pressed: return` pour ne pas
+  caster de spell pendant le rank-up.
+- `try_rank_up_slot(i)` dans `spell_bar.gd` : vérifie `_pending_rank_up_level > 0`,
+  slot non null, applique le choix et émet `spell_ranked_up`.
+
+#### Rank-up manette — RT + A/B/X/Y (joueur 2)
+- `p2_modifier` ajouté dans `project.godot` → axis 5 (RT/R2), deadzone 0.5.
+- `lane.gd._unhandled_input` (joueur 1) : si `p2_modifier` tenu + `p2_spell_N`
+  pressé → `spell_bar.try_rank_up_slot(N-1)`.
+- `hero.gd._unhandled_input` : guard `if p2_modifier OR p2_wheel_open pressed: return`.
+
+#### Labels manette sur SpellBar
+- `spell_bar.gd` : setter `player_id` appelle `_update_key_labels()` si le nœud
+  est prêt. Labels = `["1","2","3","4","U"]` joueur 0, `["A","B","X","Y","R1"]`
+  joueur 1.
+
+### 7.5b — Roue radiale + navigation manette + confinement souris (fait)
+
+#### Roue radiale d'unités
+- `scripts/ui/radial_wheel_entry.gd` (`class_name RadialWheelEntry extends RefCounted`) :
+  `label`, `unit_scene`, `cost`, `color`.
+- `spawn_panel.gd` : `get_wheel_entries() -> Array` retourne les types d'unités
+  disponibles ; `spawn_unit_from_entry(entry, count)` pour spawner depuis la roue.
+- `scenes/ui/radial_wheel.tscn` : `CanvasLayer` + `WheelControl` (Control).
+  `scripts/ui/radial_wheel.gd` : `open(entries)` → visible + `Engine.time_scale=0.4` ;
+  `close()` → caché + time_scale reset 1.0. `_process` met à jour `_selected` via
+  angle souris (joueur 0) ou stick droit (joueur 1). `get_selected() -> RadialWheelEntry`.
+  `scripts/ui/radial_wheel_control.gd` : `_draw()` dessine N segments colorés avec
+  `draw_colored_polygon` + `draw_arc` (segment sélectionné en blanc), label de l'unité
+  et coût au centre.
+- `lane.tscn` : `RadialWheel` ajouté comme enfant.
+- `lane.gd` : `radial_wheel.player_id = player_id` + `process_mode = ALWAYS`.
+  Lane elle-même en `PROCESS_MODE_PAUSABLE` pour que la pause reste effective en
+  splitscreen (SubViewportContainer est ALWAYS — sans ça tout héritait ALWAYS).
+  `_unhandled_input` joueur 0 : Tab → `open/close`, clic gauche → spawn 1,
+  clic droit → spawn max. Joueur 1 : `p2_wheel_open` (LT, axis 4) → `open` ; relâcher
+  LT → `close`. A → spawn 1, Y → spawn max **sans fermer la roue** (`auto_close=false`).
+  Wheel et rank-up mutuellement exclusifs (`radial_wheel.visible`).
+- `spawn_panel.gd` : UI masquée (`visible = false` dans `_ready`) ; logique conservée
+  pour la roue (`get_wheel_entries`, `spawn_unit_from_entry`).
+- `p2_wheel_open` ajouté dans `project.godot` → axis 4 (LT/L2), deadzone 0.5.
+- `radial_wheel.gd` : `Engine.time_scale` retiré (incompatible multi-joueur).
+- `wave_spawner.gd` : `time_between_waves` 4s → 15s (respiration entre les vagues).
+
+#### Navigation manette dans DraftScreen (robuste)
+- `draft_screen.gd` : `player_id` setter → `_setup_gamepad_nav()` (appel après
+  `_ready()`, timing correct). Navigation entièrement manuelle : `_gamepad_idx` +
+  `_gamepad_btns` (5 familles + Confirmer). `ui_left/right` → déplace l'index,
+  highlight jaune sur le bouton courant. `ui_accept` ou `p2_spell_1` (A) → toggle
+  famille / confirme. Immunisé contre le vol de focus Godot (pas de grab_focus).
+- Draft en splitscreen : `lane.gd._on_families_confirmed` attend que les DEUX joueurs
+  aient confirmé (`draft_screen = null` puis vérifie l'autre lane) avant de dépauser.
+
+#### Navigation manette dans LevelUpScreen (robuste)
+- `level_up_screen.gd` : même approche que draft — `_gamepad_idx` + `_gamepad_cards`.
+  `show_choices()` initialise l'index et le highlight. `_unhandled_input` gère
+  `ui_left/right` (navigation) et `ui_accept`/`p2_spell_1` (validation directe
+  via `_on_card_pressed`). Focus Godot non utilisé : pas de perte de focus au clic.
+
+#### Cooldown SpellBar
+- `spell_bar.gd` setter `player_id` : remet `_hero = null` pour forcer la
+  re-recherche dans `_process`. Corrige le bug splitscreen où la spell bar du joueur
+  2 pointait sur le héros du joueur 1 (le lookup dans `_ready` s'exécutait avant que
+  `lane.gd` ne propage `player_id`).
+
+#### Confinement souris joueur 1
+- `splitscreen.gd._input` : si `InputEventMouseMotion` et `pos.x > 640` →
+  `Input.warp_mouse(Vector2(639, pos.y))`. En solo, aucun confinement.
+
+## Phase 8 — Fin de partie & statistiques
+
+### 8.0 TeamState micro-refactor (fait)
+- Nouvelle classe `TeamState` (`scripts/core/team_state.gd`, Node, géré par
+  GameManager) : santé de la base migrée depuis `PlayerState`.
+  - `BASE_MAX_HEALTH = 20`, `base_health`, `is_eliminated`, `player_ids`.
+  - `damage_base()` émet `EventBus.base_health_changed(team_id, ...)` et
+    `base_destroyed(team_id)`.
+  - `reset()` restaure la base et émet `base_health_changed`.
+- `GameManager` remanié : instancie 2 `TeamState` + 2 `PlayerState`. Ajoute
+  `team(id)`, `team_of(player_id)`, `get_winning_team()`. Écoute
+  `base_destroyed` → émet `match_ended(winning_team_id)`.
+- `PlayerState` : `base_health`, `is_game_over`, `damage_base()` supprimés.
+- `EventBus` : `base_health_changed` et `base_destroyed` passent à `team_id`
+  (au lieu de `player_id`). Nouveau signal `match_ended(winning_team_id)`.
+- `base.gd` : `@export var team_id` (ex `player_id`), appelle
+  `GameManager.team(team_id).damage_base(1)`.
+- Groupes renommés : `base_N` → `base_team_N` dans `lane.gd`, `enemy.gd`,
+  `unit.gd`.
+- `hud.gd` et `game_over_screen.gd` : filtrent sur `team_id` via
+  `GameManager.team_of(player_id).team_id`.
+- `wave_spawner.gd` : `ps.is_game_over` → `GameManager.team_of(player_id).is_eliminated`.
+- En 1v1 : `team_id == player_id` — comportement identique à avant.
+
+### 8.1 MatchStats par joueur (fait)
+- Nouvelle classe `MatchStats` (`scripts/core/match_stats.gd`, RefCounted) :
+  `damage_dealt`, `damage_taken`, `kills`, `units_sent`, `start_ticks`.
+  Méthodes : `record_damage/damage_taken/kill/unit_sent()`, `format_duration()`.
+- `PlayerState` : `var stats: MatchStats`, instancié dans `_ready()` et
+  recrée dans `reset()`.
+- Branchements :
+  - `enemy.gd` : `take_damage(amount, attacker_player_id=-1)` → `record_damage()`
+    sur l'attaquant ; `record_kill()` à la mort via `_last_attacker_id`.
+  - `hero.gd` : passe `player_id` à `target.take_damage()` (auto-attack) ;
+    `record_damage_taken()` dans sa propre `take_damage()` ; set
+    `fireball.caster_player_id = player_id` dans `_cast_fireball()`.
+  - `fireball.gd` : `var caster_player_id: int = -1`, passé à
+    `body.take_damage(_damage, caster_player_id)`.
+  - `spawn_panel.gd` : `record_unit_sent()` par unité achetée avec succès.
+  - `unit.gd` : signature `take_damage(amount, _attacker_player_id=-1)`
+    (param ignoré, nécessaire pour compatibilité d'appel).
+
+### 8.2 Vérification condition de victoire (fait)
+- `lane.gd` : connecte `EventBus.match_ended` → `_on_match_ended(winning_team_id)`.
+  En 8.2, simple print console. Remplacé en 8.3 par le shake d'écran.
+
+### 8.3 Délai + effets visuels (fait)
+- `lane.gd._on_match_ended(winning_team_id)` : shake de l'écran (Tween sur
+  `position`, 7 offsets décroissants ~12px → 0 en 50ms chacun) + flash de la
+  base locale uniquement si `winning_team_id != my_team_id` (perdant). Flash :
+  `base.modulate = Color(3.0, 0.2, 0.2)` → fondu vers rouge sombre sur 1s.
+  La vérification est faite ici (pas dans `base.gd`) pour éviter toute
+  ambiguïté sur le `team_id` en splitscreen.
+- `game_over_screen.gd` : écoute `match_ended` (plus `base_destroyed`) ; 3s
+  de délai via `get_tree().create_timer(3.0)` avant d'afficher l'écran.
+
+### 8.4 Écran de fin complet (fait)
+- `game_over_screen.tscn` refaite : titre 52px VICTOIRE/DÉFAITE, `GridContainer`
+  (2 colonnes) pour les stats, `HBoxContainer` avec 2 boutons "Rejouer" et
+  "Menu principal".
+- `game_over_screen.gd._show_result(winning_team_id)` :
+  - Compare `winning_team_id` avec `GameManager.team_of(player_id).team_id`
+    pour afficher VICTOIRE (vert) ou DÉFAITE (rouge).
+  - Remplit les labels depuis `GameManager.player(player_id).stats` :
+    dégâts infligés, dégâts subis, kills, unités envoyées, durée.
+  - Pause uniquement sur `player_id == 0` (comme avant).
+- Bouton "Rejouer" : `GameManager.reset()` + `SceneManager.reload()`.
+- Bouton "Menu principal" : `GameManager.reset()` + `SceneManager.goto("main_menu")`.
+- En splitscreen : chaque lane affiche son propre écran (VICTOIRE côté gagnant,
+  DÉFAITE côté perdant).
+
+## Phase 9 — Archétypes héros & stats dérivées (en cours)
+
+### 9.1 HeroArchetype + HeroLibrary (fait)
+- `resources/heroes/hero_archetype.gd` (`class_name HeroArchetype`, Resource) :
+  stats de base (health, armor 0–1, attack_damage, attack_speed, move_speed, attack_range)
+  + scaling par niveau pour chaque stat.
+- `scripts/autoload/hero_library.gd` : charge tous les `.tres` de
+  `resources/heroes/` au démarrage via DirAccess, expose `get_all()` et `get_by_id(id)`.
+  Pattern identique à SpellLibrary.
+- `HeroLibrary` ajouté aux autoloads dans `project.godot`.
+- 3 archétypes créés :
+  - Tank (`hero_tank`) : PV 80 (+8/niv), armor 20% (+1%/niv), ATK 4, portée 30.
+  - Bruiser (`hero_bruiser`) : PV 50 (+4/niv), armor 10% (+0.5%/niv), ATK 6, portée 30.
+  - Distance (`hero_ranged`) : PV 35 (+3/niv), armor 0%, ATK 8, portée 150 (+2/niv).
+- À tester en jeu (F5) : le jeu se lance sans erreur. Pas encore d'effet visible —
+  vérifier dans la console Godot qu'aucun warning/erreur n'apparaît.
+
+### 9.2 Refactor hero.gd — stats dérivées de l'archétype (fait)
+- `@export` retirés de `speed`, `max_health`, `attack_damage`, `attack_cooldown`,
+  `attack_range` — remplacés par des `var` ordinaires mis à jour par
+  `_recalculate_base_stats()`.
+- `damage_reduction` remplacé par `armor: float` (même sémantique, nom unifié
+  avec l'archétype).
+- `var archetype: HeroArchetype` avec setter → appelle `_recalculate_base_stats()`
+  dès que le nœud est prêt. Injecté par `lane.gd` (bruiser par défaut provisoire).
+- `_recalculate_base_stats()` : reset base + niveau → appelle `_apply_passive_bonuses()`.
+  Garde `health` proportionnel : `new_health = new_max * (old_health / old_max)`.
+  Met à jour `attack_timer.wait_time` et le rayon du `CircleShape2D` de l'AttackArea.
+- `_apply_passive_bonuses()` : logique passive intégrée dans hero.gd (iron_skin → armor +=).
+  Toujours appelée EN FIN de recalcul — jamais avant le reset des stats de base.
+- `hero_leveled_up` → `_recalculate_base_stats()` : stats et passifs recalculés à chaque
+  niveau même sans changement de spell.
+- `lane.gd` : `hero.spawn_position` corrigé après repositionnement deferred.
+- À tester en jeu : PV du héros = 50 au démarrage (bruiser), barre de vie correcte.
+  Level up → PV max augmentent (+4/niv), barre reste proportionnelle. Prendre des
+  dégâts → armor 10% réduit bien les dégâts si Iron Skin équipé.
+
+### 9.5 Stats display dans SpellBar (fait)
+- `StatsLabel` (Label, 10px, gris clair) ajouté entre la Row de slots et la barre XP.
+- Hauteur du `MainContainer` ajustée : `offset_top` -88 → -104 (16px supplémentaires).
+- Format : `ATK X.X  |  DEF X%  |  SPD X`, mis à jour à chaque `hero_health_changed`
+  (qui est émis après tout `_recalculate_base_stats()` — level up, archétype set, spell change).
+- À tester : les stats affichées correspondent à l'archétype choisi. Iron Skin équipé →
+  DEF augmente. Level up → ATK et SPD augmentent.
+
+### 9.4 Hero Select Screen (fait)
+- `scenes/ui/hero_select_screen.tscn` + `scripts/ui/hero_select_screen.gd` : CanvasLayer
+  affiché avant le DraftScreen. Cartes créées dynamiquement depuis `HeroLibrary.get_all()` —
+  ajouter un archétype = nouvelle carte automatique.
+- Chaque carte : nom, description, tableau de stats (PV / Armure / ATK / Portée / Vitesse).
+- Souris : clic "Choisir" → sélection (jaune), clic "Confirmer" → `hero_chosen(archetype)`.
+- Manette (joueur 2) : D-pad gauche/droite navigue, A confirme immédiatement.
+- `lane.tscn` : HeroSelectScreen ajouté avant DraftScreen.
+- `lane.gd` : flow HeroSelect → Draft séquencé. `_on_hero_chosen` → `hero.archetype` injecté
+  → `hero_select_screen.queue_free()` → `_setup_draft_screen()`. `_on_families_confirmed`
+  vérifie `hero_select_screen` et `draft_screen` de l'autre lane avant de dépauser.
+- À tester : F5 → écran "Choisissez votre héros" → choisir Tank/Bruiser/Distance → draft →
+  vérifier que les stats du héros correspondent à l'archétype choisi.
+
+### 9.3 PassiveHandler simplifié (fait, intégré avec 9.2)
+- `passive_handler.gd` réduit à une seule responsabilité : écouter `spells_changed`
+  et appeler `hero._recalculate_base_stats()`.
+- La logique passive (iron_skin, etc.) vit désormais dans `hero._apply_passive_bonuses()`,
+  appelée en fin de chaque recalcul. L'ordre reset → passifs est garanti de manière
+  structurelle — accumulation impossible.
+- À tester : Iron Skin équipé → armor = 10% (base bruiser) + DR passive. Rank up Iron
+  Skin → armor remontée correctement (pas d'accumulation à chaque changement de spell).
+
+## Phase 10 — Caméra suiveuse + zone de jeu agrandie + minimap
+
+### 10.1 Zone de jeu logique découplée du viewport (fait)
+- `lane.gd` : 4 constantes `LANE_WIDTH=600`, `LANE_HEIGHT=2400`,
+  `LANE_MARGIN_TOP=100`, `LANE_MARGIN_BOTTOM=150`.
+- `_reposition_for_viewport()` remplacé par `_setup_lane_layout()` :
+  positionne `LaneBg` sur toute la hauteur monde, `SpawnPoint` à (300,100),
+  `Base` à (300,2250), `Hero` spawn à (300,2100). Garde le `call_deferred`
+  pour attendre que le viewport soit valide (nécessaire pour le zoom).
+- `hero.gd` : `var lane_bounds: Vector2` injecté par `lane.gd`, remplace
+  `get_viewport_rect().size` dans le clamp de position.
+- À tester en solo : la lane est beaucoup plus longue que l'écran (la caméra
+  suit verticalement). Déplacer le héros vers le haut → sort du viewport si
+  la caméra n'est pas encore ajoutée.
+
+### 10.2 Caméra suiveuse (fait)
+- `hero.tscn` : `Camera2D` ajouté enfant de Hero (`position_smoothing = true`,
+  `speed = 5.0`, limites provisoires 0,600,0,2400).
+- `hero.gd` : `@onready var camera: Camera2D = $Camera2D` +
+  `setup_camera_limits(width, height, vp_size)` — configure les limites et
+  le zoom (`vp_size.x / LANE_WIDTH`).
+- `lane.gd._setup_lane_layout()` appelle `$Hero.setup_camera_limits(LANE_WIDTH,
+  LANE_HEIGHT, vp_size)` après positionnement.
+- Zoom dynamique : solo ≈ 2.13× (1280/600), splitscreen ≈ 1.07× (640/600).
+  La lane remplit le viewport en largeur dans les deux modes.
+- En splitscreen : chaque Camera2D est dans son propre SubViewport — pas
+  d'interférence entre les deux caméras.
+- À tester : héros se déplace vers le haut → caméra suit (lissée). Arrêt
+  aux limites de la zone (pas de zone vide visible). Splitscreen : les deux
+  caméras suivent leur héros indépendamment.
+
+### 10.3 Adaptation des ennemis (fait)
+- `enemy.gd` : `speed` 80 → 180 px/s.
+- Traversée (100 → 2250 = 2150 px) : 2150/180 ≈ 12s — dans la fenêtre 10-15s.
+- Scaling des vagues (`+5 px/s par vague`) inchangé : vague 10 → 225 px/s ≈
+  9.6s, toujours raisonnable.
+- À tester : une vague spawn en haut, atteint la base en ~12s à vague 1.
+
+### 10.4 Minimap (fait)
+- `scenes/ui/minimap.tscn` / `scripts/ui/minimap.gd` (CanvasLayer layer=5) /
+  `scripts/ui/minimap_draw.gd` (Control, _draw()).
+- Ancrage bas-droit, 140×280 px, marge 16 px, fond noir semi-transparent,
+  bordure grise.
+- Rafraîchissement throttlé 10 FPS (0.1s timer dans `minimap.gd`).
+- Éléments : héros (blanc 6×6), ennemis du joueur (rouge 4×4), base (jaune
+  8×8), ligne spawn (bleu), rectangle zone caméra (blanc 15% alpha).
+- `lane.tscn` : `Minimap` ajouté ; `lane.gd` injecte `player_id`.
+- À tester : minimap visible en bas à droite. Héros et ennemis se déplacent
+  sur la minimap. Ennemis hors-écran visibles. Splitscreen : chaque minimap
+  montre ses propres ennemis.
+
+### 10.5 Corrections et finitions Phase 10 (fait)
+
+#### Ennemis et unités en cercle (BaseUnit)
+- Nouveau `scripts/units/base_unit.gd` (`class_name BaseUnit`) : regroupe toute
+  la logique partagée entre `enemy.gd` et `unit.gd` (`_ready`, `_physics_process`,
+  `take_damage`, `_on_death` virtual, `_flash`, `_on_attack_timer_timeout`).
+- `enemy.gd` et `unit.gd` étendent désormais `BaseUnit`. Les scènes `.tscn`
+  sont inchangées — elles pointent toujours vers leurs scripts respectifs.
+- **Formation en cercle** : chaque combattant calcule `_slot_angle` (angle
+  doré, `instance_id % 100 × 2.39996`) dans `_ready()`. Quand `dist > attack_range`,
+  il cible `hero_pos + Vector2.from_angle(_slot_angle) * attack_range * 0.85`.
+  Quand `dist <= attack_range`, `velocity = ZERO`. Les groupes forment un cercle
+  autour du héros au lieu de s'empiler dessus.
+
+#### Minimap — unités du joueur + clamp rectangle caméra
+- `unit.gd._ready()` : `add_to_group("lane_units_" + str(player_id))`.
+- `minimap_draw.gd` : affiche le groupe `"lane_units_N"` en vert clair
+  (`Color(0.2, 0.9, 0.5)`, 4×4 px), en plus des ennemis (rouge) et du héros (blanc).
+- Rectangle de vue caméra clampé aux bornes de la minimap via
+  `Rect2.intersection(Rect2(Vector2.ZERO, MINIMAP_SIZE))` avant le dessin.
+
+#### Zoom caméra manette (joueur 2)
+- `hero.gd._process()` : poll `JOY_BUTTON_LEFT_SHOULDER` (L1 = dézoom ÷1.1)
+  et `JOY_BUTTON_RIGHT_SHOULDER` (R1 = zoom ×1.1) pour `player_id == 1`.
+  Détection de front montant (`_l1_prev`/`_r1_prev`) → un incrément par pression,
+  clampé 0.5–4.0. Le joueur 0 conserve la molette souris.
+
+#### Roue radiale — priorité d'input
+- `radial_wheel.gd` : `layer = 10` (au-dessus de toute l'UI, y compris la
+  minimap à layer=5). `_input()` consomme tous les `InputEventMouseButton`
+  quand la roue est visible → impossible de déclencher un choix de spell ou un
+  rank-up en cliquant dans la roue.
+
+### Corrections stats archétypes (fait)
+- `move_speed_per_level` et `attack_range_per_level` : mis à `0.0` dans les 3
+  archétypes (`hero_tank.tres`, `hero_bruiser.tres`, `hero_ranged.tres`).
+  Vitesse de déplacement et portée d'attaque sont désormais fixes au niveau 1,
+  sans scaling. Source de vérité : `docs/STATS.md` (colonne "—" dans la table
+  de scaling).
+
+## Phase 12 — Zones au sol génériques
+
+### 12.1 + 12.2 Zone générique + visuels (fait)
+- Nouveau `scenes/spells/zone.tscn` (Area2D bare, `collision_mask=7`) +
+  `scripts/spells/zone.gd` (`class_name Zone`) : deux modes TELEGRAPHED et PERSISTENT.
+- `CollisionShape2D` créé programmatiquement dans `_ready()` (radius dynamique).
+- Mode TELEGRAPHED : timer `cast_time` → `_trigger()` une fois → flash 0.15s → free.
+- Mode PERSISTENT : tick Timer (`tick_interval`, répétitif) + duration Timer (one_shot).
+- `_trigger()` : `get_overlapping_bodies()` filtré par `target_groups`, appelle `on_tick(body)`.
+- `on_tick: Callable` — toute logique de spell dans le Callable, Zone est générique.
+- `_draw()` sur l'Area2D elle-même (CanvasItem) :
+  - TELEGRAPHED : cercle rouge 25% + arc de progression rouge 90% ; flash 60% post-trigger.
+  - PERSISTENT : cercle + arc dans `zone_color` avec alpha pulsant 0.5 Hz.
+  - `queue_redraw()` chaque frame dans `_process()`.
+
+### 12.3 ZoneFactory (fait)
+- `scripts/spells/zone_factory.gd` (`class_name ZoneFactory extends RefCounted`) :
+  méthodes `static func spawn_persistent_zone(...)` et `spawn_telegraphed_zone(...)`.
+- `const ZONE_SCENE = preload("res://scenes/spells/zone.tscn")` accessible en static.
+- Élimine le boilerplate de config à chaque spell : une ligne d'appel depuis hero.gd.
+
+### 12.4 Slow Field (assist_slow_field) — câblage de validation (fait)
+- `resources/spells/assist_slow_field.tres` créé : slow 40%, radius 120, duration 6s, cooldown 12s.
+- Ajouté à SPELLBOOK.md (famille Assist, 3e spell de la famille).
+- `hero.gd._cast_slow_field()` + case `&"assist_slow_field"` dans `_try_cast_slot()`.
+- Zone bleue persistante au sol, tick 0.5s, slow durée 0.6s (légèrement > tick_interval
+  pour éviter le clignotement). Cible `["enemies", "player_units"]`.
+- À tester : équiper Slow Field (famille Assist) → caster → zone bleue pulsante visible
+  6s. Ennemis dans la zone → teinte bleue + ralentissement (vitesse × 60%). Cooldown 12s.
+
+## Phase 11 — Système de statuts temporaires
+
+### 11.1 StatusEffect — structure de données (fait)
+- Nouveau `scripts/core/status_effect.gd` (`class_name StatusEffect extends RefCounted`) :
+  `id: StringName`, `duration`, `remaining`, `value`, `source_player_id=-1`, `stacks=false`.
+- `_init` initialise `remaining = duration`. Pur conteneur, aucune logique de jeu.
+
+### 11.2 StatusEffectManager — gestionnaire générique (fait)
+- Nouveau `scripts/core/status_effect_manager.gd` (`class_name StatusEffectManager extends Node`) :
+  `active_statuses: Array[StatusEffect]`.
+- API : `apply_status` (refresh ou stack), `has_status`, `get_status_value`,
+  `get_total_status_value`, `remove_status`, `consume_status_value` (absorption bouclier).
+- `_process(delta)` : tick down + suppression des effets expirés.
+- Aucun id spécifique connu du manager — générique pur.
+
+### 11.3 Intégration BaseUnit (fait)
+- `status_manager` créé dans `_ready()`, ajouté comme enfant de nœud.
+- `_physics_process` : stun → velocity ZERO + return ; slow → `effective_speed = speed * (1 - slow_value)`.
+- `take_damage` : shield absorbé en premier (`consume_status_value`), return si entièrement absorbé.
+
+### 11.4 Intégration hero.gd (fait)
+- Même pattern `status_manager` que BaseUnit.
+- `_physics_process` : stun bloque mouvement, slow modifie vitesse.
+- `_unhandled_input` : stun bloque le cast de spells (guard après `is_dead`).
+  Le zoom molette/L1R1 n'est pas bloqué par le stun.
+- `take_damage` : shield absorbé avant armor. Si `amount <= 0` après shield → return.
+
+### 11.5 Indicateurs visuels (fait)
+- `_update_status_visuals()` dans `_process()` des deux classes :
+  - Shield → modulate doré `(1.0, 0.85, 0.2)`.
+  - Slow → modulate bleu `(0.7, 0.8, 1.0)`.
+  - Aucun statut → `Color.WHITE`.
+  - Stun → label "💫" visible (créé dynamiquement dans `_ready()`).
+- Coexiste avec `_flash()` : le flash l'emporte 0.15–0.2s puis le modulate de
+  statut est restauré au tick suivant.
+- À tester : aucune régression de gameplay visible. Appeler
+  `hero.status_manager.apply_status(&"slow", 3.0, 0.5)` depuis la console
+  Remote → héros ralenti + teinté bleu 3s.
+
+## Réductions et refactorisations (en cours)
+
+### Réduction taille de map (fait)
+- `LANE_HEIGHT` réduit de 2400 → 1200 dans `lane.gd`, `minimap_draw.gd` et
+  `hero.gd`. Positions résultantes : SpawnPoint (300,100), Base (300,1050),
+  Hero spawn (300,900).
+
+### LaneConstants — centralisation (fait)
+- Nouveau `scripts/core/lane_constants.gd` (`class_name LaneConstants`) :
+  constantes `LANE_WIDTH`, `LANE_HEIGHT`, `LANE_MARGIN_TOP`, `LANE_MARGIN_BOTTOM`.
+- `lane.gd` : aliases `const LANE_X = LaneConstants.LANE_X`.
+- `minimap_draw.gd` : remplace les constantes locales par `LaneConstants.X`.
+- `hero.gd` : `lane_bounds` default → `Vector2(LaneConstants.LANE_WIDTH, LaneConstants.LANE_HEIGHT)`.
+- Bénéfice : un seul endroit à éditer pour changer la taille de la carte.
+
+### Spell dispatch par dictionnaire (fait)
+- `hero.gd` : `_cast_handlers: Dictionary` et `_passive_handlers: Dictionary`
+  initialisés dans `_ready()`. `_try_cast_slot()` utilise `_cast_handlers.has()` +
+  `.call()` au lieu de `match spell.id`. `_apply_passive_bonuses()` idem.
+- Ajouter un spell actif = une méthode `_cast_xxx` + une entrée dans `_cast_handlers`.
+- Ajouter un spell passif = une méthode `_passive_xxx` + une entrée dans `_passive_handlers`.
+
+### Regen HP sur la base (fait)
+- `base.tscn` : `collision_mask` 6 → 7 (ajoute layer 1 = hero).
+- `base.gd` : `body_entered` detect le héros allié (`"hero_{team_id}"`) →
+  `body._on_base = true` ; `body_exited` → `body._on_base = false`.
+- `hero.gd` : `var _on_base: bool = false`. Dans `_process(delta)` : si
+  `_on_base` et non mort et `health < max_health` → regen 5% de `max_health`/s.
+  `_die()` force `_on_base = false`. La regen s'affiche sur la barre de vie en temps réel.
+
+### Fix clic souris dans la roue radiale (fait)
+- Cause : `radial_wheel.gd._input()` consommait tous les `InputEventMouseButton`
+  quand la roue était visible → `lane.gd._unhandled_input` ne recevait jamais l'event.
+- Fix : `radial_wheel.gd` émet `mouse_spawn_pressed(is_max: bool)` sur clic
+  gauche/droit avant de consommer l'event. `lane.gd` connecte ce signal dans
+  `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
+  ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
+
+## Phase 15 — Famille Heal
+
+### 15.4 Bouclier de Rétribution (fait)
+- `heal_retribution_shield.tres` : shield_amount 40, explosion_radius 120, cooldown 12.
+- `hero.gd` : `_shield_accumulated: float`, `_shield_timer: Timer`, `_retribution_radius: float`.
+- `take_damage` : `_shield_accumulated += absorbed`. Si bouclier épuisé + timer actif → `_trigger_retribution_explosion()`.
+- `_cast_retribution_shield` : trigger explosion si bouclier déjà actif, pose `"shield"` 8s, démarre Timer expiration.
+- `_trigger_retribution_explosion` : retire bouclier, AoE `_shield_accumulated` dégâts dans `_retribution_radius`, `_spawn_retribution_explosion_fx`.
+- `_die()` : cleanup du timer + reset `_shield_accumulated`.
+- `scripts/fx/retribution_explosion.gd` : Node2D avec cercle + arc doré `Color(1.0, 0.9, 0.2)` animé 0→1 en 0.25s.
+
+### 15.3 Vol de Vie (fait)
+- `heal_life_drain.tres` : total_damage 30, radius 150, cooldown 8.
+- `hero.gd._cast_life_drain` : itère `enemies + player_units` dans radius. Guard `targets.is_empty() → return` avant cooldown.
+  `dmg_per = total_damage / nb_cibles`. Soin = `total_damage + max_health * 0.05`. Flash violet ennemis, vert héros.
+- `_spawn_drain_lines(targets)` : `Line2D` par ennemi de sa pos vers le héros, fade en 0.4s.
+
+### 15.2 Sanctuary (fait)
+- `heal_sanctuary.tres` : heal_per_tick 8, radius 90, duration 5, cooldown 14, cast_range 250.
+- `hero.gd._cast_sanctuary` : zone posée via smartcast. `target_groups = [&"hero"]`, filtre `player_id`
+  dans le Callable → soigne uniquement le héros allié. Soin = `heal_per_tick + max_health * 0.05`.
+- `_zone_spell_ids` + `_zone_indicator_colors` mis à jour (vert `Color(0.2, 0.9, 0.3, 0.25)`).
+
+### 15.1 Flash Heal (fait)
+- `heal_flash_heal.tres` : heal_amount 25, cooldown 5.
+- `hero.gd._cast_flash_heal` : soin = `get_value(heal_amount, -1, self) + max_health * 0.05`, clampé à `max_health`.
+  Flash vert `Color(0.3, 1.0, 0.3)` → WHITE en 0.3s. Émet `hero_health_changed`.
+
+### 15.0 Nettoyage heal_regeneration (fait)
+- `resources/spells/heal_regeneration.tres` supprimé. SpellLibrary charge dynamiquement — aucun code à modifier.
+- SPELLBOOK.md : entrée supprimée.
+
+## Phase 14 — Spells Tank
+
+### 14.3 Champ de Stun (fait)
+- SPELLBOOK.md mis à jour (stun_duration 1.5, radius 100, cooldown 14, cast_range 250). `tank_stun_field.tres` créé.
+- `hero.gd` : `_zone_spell_ids` + `_zone_indicator_colors` mis à jour (violet). `_cast_stun_field(spell, slot_index, cast_pos)` :
+  zone PERSISTENT durée 0.1s / tick 0.05s → un seul tick, applique `"stun"` pour `stun_duration`s. Entrée dans `_cast_handlers`.
+
+### 14.2 Charge (fait)
+- SPELLBOOK.md mis à jour (charge_distance 200, knockback_force 350, damage 10, radius 80, cooldown 7).
+  `tank_charge.tres` créé.
+- `hero.gd._cast_charge` : invulnérabilité `armor = 1.0` pendant 0.15s, Tween de déplacement,
+  callback : restore armor + dégâts + `apply_knockback(charge_dir, kbf)` sur tous dans radius.
+- `_spawn_charge_trail(count)` : 3 ColorRect fantômes copiés du Visual, fade en 0.2s avec délai échelonné.
+- Entrée dans `_cast_handlers`.
+
+### 14.1 Taunt amélioré (fait)
+- SPELLBOOK.md mis à jour (radius 250, duration 4, attack_debuff 0.30, cooldown 8). `tank_taunt.tres` resynchronisé.
+- `base_unit.gd` :
+  - `_physics_process` : guard `"taunt"` → cible `hero_{player_id}`, move + return (avant aggro normale).
+  - `_on_attack_timer_timeout` : `final_damage *= (1 - attack_debuff_value)` si statut actif.
+- `hero.gd._cast_taunt` : itère `enemies + player_units`, applique `"taunt"` + `"attack_debuff"` dans le rayon.
+  Flash doré `Color(1.5, 1.2, 0.3)` → WHITE en 0.4s sur visual. Entrée dans `_cast_handlers`.
+
+### Fixes post-Phase 14 (fait)
+- **Stun bloque les attaques** : `base_unit.gd._on_attack_timer_timeout()` → guard `has_status("stun")`
+  en tête. Avant : les ennemis stunned continuaient d'attaquer malgré l'immobilisation.
+- **Charge s'arrête au premier ennemi** : `_cast_charge` calcule `stop_dist` avant le Tween en
+  projetant chaque ennemi sur `charge_dir` (filtrage latéral ≤ radius). S'arrête à
+  `proj - radius * 0.5` du premier ennemi sur la trajectoire. `travel_time` proportionnel
+  à `stop_dist / charge_dist`. Sans ennemi sur la trajectoire : charge la distance complète.
+
+### 14.0 Knockback système dans BaseUnit (fait)
+- `base_unit.gd` : `_knockback_velocity: Vector2`, `KNOCKBACK_FRICTION = 800.0` px/s².
+- `_physics_process` : si `_knockback_velocity.length() > 10.0` → velocity = knockback, décélère
+  de `KNOCKBACK_FRICTION * delta` par frame, `return` (ignore mouvement normal). Sinon reset.
+- `apply_knockback(direction, force)` : méthode publique. Hero uniquement côté émetteur — BaseUnit côté récepteur.
+
+## Phase 13 — Spells DPS avancés + Smartcast + Cast Range
+
+### 13.5.3 Scaling dans les cast handlers (fait)
+- `fireball.gd` : `caster_hero = null` → `_ready()` appelle `get_value(spell, "damage", -1, caster_hero) + caster_hero.attack_damage * 0.3`.
+- `chain_lightning.gd` : `get_value(spell, "damage", -1, caster) + caster.attack_damage * 0.3`.
+- `hero.gd._cast_execute` : `get_value(spell, "damage", -1, self) + attack_damage * 0.3`.
+- `hero.gd._cast_fire_pit` : `get_value(spell, "damage_per_tick", -1, self)` (bonus famille, pas de +atk).
+- `hero.gd._cast_slow_field` : `get_value(spell, "slow_percent", -1, self)` (bonus famille si pertinent).
+- CLAUDE.md mis à jour avec les règles de scaling (dégâts directs / soin / reste).
+
+### 13.5.2 SpellLibrary.get_value() avec hero optionnel (fait)
+- `get_value(spell, key, at_level=-1, hero=null)` : si hero fourni et
+  `archetype.primary_spell_family == spell.family`, multiplie par `primary_family_bonus`.
+  Rétrocompatible — tous les appels existants sans hero retournent la même valeur.
+- `format_description(spell, at_level=-1, hero=null)` : passe hero à get_value.
+  Callers UI (LevelUpScreen, SpellBar) n'en passent pas → valeur pure affichée intentionnellement.
+
+### 13.5.1 HeroArchetype — bonus de famille (fait)
+- STATS.md : section "Bonus d'archétype sur les spells" ajoutée (tableau multiplicateurs,
+  règles d'implémentation, distinction famille vs stat-bonus).
+- `hero_archetype.gd` : `primary_spell_family: StringName` + `primary_family_bonus: float` (groupe "Bonus de famille de spell").
+- .tres mis à jour : Tank (Tank × 1.2), Bruiser (DPS × 1.1), Distance (DPS × 1.2).
+
+### 13.4 Execute (fait)
+- `dps_execute.tres` créé : damage 15, execute_multiplier 3 (fixe), execute_threshold 0.15 (fixe),
+  cooldown 6, cast_range 120.
+- `hero.gd._cast_execute(spell, slot_index)` : `_find_nearest_in_range(cast_range)` → null-guard,
+  dégâts × 3 si `target.health / target.max_health < threshold` (cast en BaseUnit, valeurs lues
+  depuis `spell.base_values[key]` directement — ne scalent pas). Flash rouge intense
+  `Color(2.0, 0.1, 0.1)` → WHITE en 0.2s via Tween. Entrée dans `_cast_handlers`.
+
+### 13.3 Puit de Feu (fait)
+- `dps_fire_pit.tres` créé : damage_per_tick 8, radius 70, duration 4, cooldown 10, cast_range 300.
+- `_zone_spell_ids` mis à jour : `[assist_slow_field, dps_fire_pit]`.
+- `_zone_indicator_colors` : `dps_fire_pit → Color(1.0, 0.4, 0.1, 0.25)`.
+- `hero.gd._cast_fire_pit(spell, slot_index, cast_pos)` : `ZoneFactory.spawn_persistent_zone()`
+  tick 1.0s, `take_damage(damage_per_tick, player_id)`. Visuel rouge-orangé. Zone posée via smartcast.
+  Entrée dans `_cast_handlers`.
+
+### 13.2 Chain Lightning (fait)
+- SPELLBOOK.md mis à jour (valeurs finales : damage 20, cooldown 2.5, chain_count 2, chain_range 150,
+  damage_falloff 0.65, cast_range 200). `dps_chain_lightning.tres` resynchronisé.
+- `scripts/spells/chain_lightning.gd` (`class_name ChainLightning extends Node2D`) :
+  - `static func cast(parent, caster, spell)` : trouve la cible initiale dans `cast_range`, construit
+    la liste de rebonds (ennemi le plus proche dans `chain_range`, sans répétition), applique
+    `take_damage(base_damage * falloff^i, caster_pid)` sur chaque cible.
+  - Instancie et ajoute le nœud visuel dans `parent`. Tween `_alpha` 1→0 en 0.3s → queue_free.
+  - `_draw()` : segments `draw_line` bleu électrique `(0.4, 0.7, 1.0)` 3px + cercles aux cibles.
+    Positions en world-space converties en local via `pos - global_position`.
+- `hero.gd` : `_cast_chain_lightning(spell, slot_index)` → `ChainLightning.cast()` + start cooldown.
+  Entrée dans `_cast_handlers`. `cast_range > 0` assuré par le guard dans `_try_cast_slot`.
+
+### 13.1 GameSettings + Smartcast (fait)
+- `scripts/autoload/game_settings.gd` (autoload `GameSettings`) : `smartcast: bool` (défaut `true`),
+  chargé/sauvegardé dans `user://settings.cfg [input] smartcast`. `save_smartcast(bool)` fusionne
+  avec les valeurs audio existantes (charge avant de sauver).
+- `project.godot` : `GameSettings` enregistré comme autoload.
+- `main_menu.gd` : CheckBox "Smartcast (sorts de zone posés directement)" créée programmatiquement
+  dans le VBox du panel Options (avant CloseButton). Connectée à `GameSettings.save_smartcast()`.
+- `hero.gd` : `_zone_indicator_colors: Dictionary`, `_pending_zone_slot: int`, `_zone_indicator: Node2D`.
+  - `_handle_zone_cast(spell, slot_index)` : smartcast ON → cast immédiat sous la souris (clampé à
+    cast_range). smartcast OFF ou manette → placement en deux temps : première pression → indicateur,
+    même slot → confirmer, Echap (p0) ou p2_modifier (p1) → annuler sans cooldown.
+  - `_create_zone_indicator(spell)` : Node2D avec `zone_indicator.gd` (cercle + arc), positionné dans
+    la lane (world-space). `_destroy_zone_indicator()` : queue_free + reset vars.
+  - `_clamp_to_range(target_pos, max_range)` : clamp distance hero→pos à max_range.
+  - `_process()` : met à jour `_zone_indicator.global_position` chaque frame (souris ou stick droit,
+    clampé à cast_range). Manette : indicateur centré sur le héros à la création, déplacé au stick.
+- `scripts/ui/zone_indicator.gd` : Node2D standalone avec `radius`, `color`, `_draw()` cercle + arc.
+- `_cast_slow_field(spell, slot_index, cast_pos)` : signature mise à jour (plus `global_position`).
+
+### 13.0 cast_range dans SpellData (fait)
+- `spell_data.gd` : nouveau champ `@export var cast_range: float = 0.0`.
+  `0.0` = pas de limite (projectiles, passifs, sorts sur soi). `> 0` = portée en px.
+- SPELLBOOK.md mis à jour : `cast_range` documenté pour chaque spell. Nouvelles entrées
+  `dps_fire_pit` et `dps_execute` ajoutées (non implémentés encore).
+- `.tres` mis à jour avec `cast_range` ≠ 0 : `dps_chain_lightning` (200), `assist_slow_field` (300),
+  `ulti_meteor_strike` (400). Les autres à 0.0 utilisent la valeur défaut.
+- `hero.gd` : `_zone_spell_ids: Array[StringName]` pour les sorts de zone posée (bypass check cible).
+  `_find_nearest_in_range(range) -> Node2D` : cherche dans `enemies + player_units`.
+  Guard dans `_try_cast_slot` : si `cast_range > 0` et sort non zone → vérifie cible → annule
+  sans cooldown si absente.
+
 ## Pistes futures
-- **Phase 7.5 — Navigation manette complète** :
-  - Draft familles jouable à la manette (naviguer + confirmer sans souris).
-  - Level up screen navigable à la manette.
-  - Spawn panel jouable à la manette (sélection unité + spawn/max).
-  - Affichage icônes touches manette (A/B/X/Y) sur les slots SpellBar du joueur 2
-    au lieu des labels "1/2/3/4".
-  - Confinement de la souris joueur 1 dans sa moitié d'écran (splitscreen).
 - Icône héro à gauche du globe HP dans la SpellBar, avec le niveau dessus.
 - Tours (construction, ciblage, upgrades).
 - Multi-lignes / `PlayerState` (cf. "Notes pour les phases futures" dans

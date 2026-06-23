@@ -38,17 +38,23 @@ func get_ultis() -> Array[SpellData]:
 			result.append(spell)
 	return result
 
-func get_value(spell: SpellData, key: String, at_level: int = -1) -> float:
+func get_value(spell: SpellData, key: String, at_level: int = -1, hero = null) -> float:
 	var level: int = spell.level if at_level < 0 else at_level
-	return spell.base_values[key] * (1 + SCALING_PER_LEVEL * (level - 1))
+	var base: float = spell.base_values[key] * (1 + SCALING_PER_LEVEL * (level - 1))
+	if hero and hero.archetype and not hero.archetype.primary_spell_family.is_empty():
+		if hero.archetype.primary_spell_family == spell.family:
+			base *= hero.archetype.primary_family_bonus
+	return base
 
 ## Remplace {value} dans spell.description par la valeur (au rang at_level,
 ## ou au rang actuel par défaut) de la première clé de base_values.
-func format_description(spell: SpellData, at_level: int = -1) -> String:
+## hero optionnel : si fourni, applique le bonus de famille de l'archétype.
+## Les appels UI (LevelUpScreen, SpellBar) n'en passent pas — valeur "pure" affichée intentionnellement.
+func format_description(spell: SpellData, at_level: int = -1, hero = null) -> String:
 	if spell.base_values.is_empty():
 		return spell.description
 	var key: String = spell.base_values.keys()[0]
-	var value := get_value(spell, key, at_level)
+	var value := get_value(spell, key, at_level, hero)
 	return spell.description.replace("{value}", _format_value(value))
 
 func _format_value(value: float) -> String:

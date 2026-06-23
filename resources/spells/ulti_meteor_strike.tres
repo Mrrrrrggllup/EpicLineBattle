@@ -13,6 +13,7 @@ base_values = {
 "radius": 200.0,
 "cooldown": 30.0
 }
+cast_range = 400.0
 level = 1
 is_passive = false
 is_ulti = true

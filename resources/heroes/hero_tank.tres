@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="HeroArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/heroes/hero_archetype.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hero_tank"
+name = "Tank"
+description = "Résistant et durable. Encaisse les vagues pour protéger la base."
+base_health = 80.0
+base_armor = 0.2
+base_attack_damage = 4.0
+base_attack_speed = 0.8
+base_move_speed = 90.0
+base_attack_range = 60.0
+primary_spell_family = &"Tank"
+primary_family_bonus = 1.2
+health_per_level = 8.0
+armor_per_level = 0.01
+attack_damage_per_level = 0.5
+attack_speed_per_level = 0.02
+move_speed_per_level = 0.0
+attack_range_per_level = 0.0

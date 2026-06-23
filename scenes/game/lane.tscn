@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://lane"]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/minimap.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://scenes/hero/hero.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/base/base.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3"]
@@ -11,6 +12,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/spawn_panel.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://scenes/ui/spell_bar.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over_screen.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/ui/radial_wheel.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hero_select_screen.tscn" id="13"]
 
 [node name="Lane" type="Node2D"]
 script = ExtResource("6")
@@ -48,6 +51,8 @@ one_shot = true
 
 [node name="HUD" parent="." instance=ExtResource("3")]
 
+[node name="HeroSelectScreen" parent="." instance=ExtResource("13")]
+
 [node name="DraftScreen" parent="." instance=ExtResource("7")]
 
 [node name="LevelUpScreen" parent="." instance=ExtResource("8")]
@@ -57,3 +62,7 @@ one_shot = true
 [node name="SpellBar" parent="." instance=ExtResource("10")]
 
 [node name="GameOverScreen" parent="." instance=ExtResource("11")]
+
+[node name="RadialWheel" parent="." instance=ExtResource("12")]
+
+[node name="Minimap" parent="." instance=ExtResource("14")]

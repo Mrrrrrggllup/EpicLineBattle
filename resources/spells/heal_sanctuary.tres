@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"heal_sanctuary"
+name = "Sanctuary"
+description = "Zone qui soigne le héros de {value} PV/s pendant 5s."
+family = &"Heal"
+base_values = {
+"heal_per_tick": 8.0,
+"radius": 90.0,
+"duration": 5.0,
+"cooldown": 14.0
+}
+cast_range = 250.0
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

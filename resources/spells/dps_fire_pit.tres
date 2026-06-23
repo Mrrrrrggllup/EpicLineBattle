@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dps_fire_pit"
+name = "Puit de Feu"
+description = "Zone de feu infligeant {value} dégâts/s pendant 4s."
+family = &"DPS"
+base_values = {
+"damage_per_tick": 8.0,
+"radius": 70.0,
+"duration": 4.0,
+"cooldown": 10.0
+}
+cast_range = 300.0
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

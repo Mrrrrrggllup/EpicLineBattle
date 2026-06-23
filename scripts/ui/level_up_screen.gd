@@ -3,6 +3,7 @@ extends CanvasLayer
 signal spell_chosen(level: int, spell: SpellData)
 
 var spell_book: SpellBook
+var player_id: int = 0
 
 @onready var title_label: Label = $VBoxContainer/TitleLabel
 @onready var vbox: VBoxContainer = $VBoxContainer
@@ -17,6 +18,8 @@ var spell_book: SpellBook
 
 var current_level: int = 0
 var current_choices: Array[SpellData] = []
+var _gamepad_idx: int = 0
+var _gamepad_cards: Array = []
 
 func _ready() -> void:
 	visible = false
@@ -28,15 +31,46 @@ func show_choices(level: int, choices: Array[SpellData]) -> void:
 	current_level = level
 	current_choices = choices
 	title_label.text = "Ultime débloqué ! (Niveau %d)" % level if spell_book.is_ulti_level(level) else "Niveau %d !" % level
+	var visible_cards: Array[Button] = []
 	for i in cards.size():
 		if i < choices.size():
 			cards[i].visible = true
 			cards[i].text = _format_card_text(choices[i])
+			visible_cards.append(cards[i])
 		else:
 			cards[i].visible = false
 	vbox.visible = true
 	hide_button.text = "[ Masquer ]"
 	visible = true
+	_gamepad_cards.clear()
+	if player_id == 1 and not visible_cards.is_empty():
+		for card in visible_cards:
+			_gamepad_cards.append(card)
+		_gamepad_idx = 0
+		_update_highlight()
+
+func _update_highlight() -> void:
+	for i in _gamepad_cards.size():
+		var btn: Button = _gamepad_cards[i]
+		if i == _gamepad_idx:
+			btn.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
+		else:
+			btn.remove_theme_color_override("font_color")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if player_id != 1 or not visible or _gamepad_cards.is_empty():
+		return
+	if event.is_action_pressed("ui_left"):
+		_gamepad_idx = (_gamepad_idx - 1 + _gamepad_cards.size()) % _gamepad_cards.size()
+		_update_highlight()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_right"):
+		_gamepad_idx = (_gamepad_idx + 1) % _gamepad_cards.size()
+		_update_highlight()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("p2_spell_1"):
+		_on_card_pressed(_gamepad_idx)
+		get_viewport().set_input_as_handled()
 
 func _format_card_text(spell: SpellData) -> String:
 	var equipped := _find_equipped(spell.id)
@@ -59,5 +93,6 @@ func _on_hide_button_pressed() -> void:
 
 func _on_card_pressed(index: int) -> void:
 	var spell := current_choices[index]
+	_gamepad_cards.clear()
 	visible = false
 	spell_chosen.emit(current_level, spell)

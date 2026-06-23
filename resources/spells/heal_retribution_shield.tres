@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"heal_retribution_shield"
+name = "Bouclier de Rétribution"
+description = "Absorbe jusqu'à {value} dégâts, puis explose en AoE."
+family = &"Heal"
+base_values = {
+"shield_amount": 40.0,
+"explosion_radius": 120.0,
+"cooldown": 12.0
+}
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

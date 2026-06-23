@@ -31,7 +31,7 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = -212.0
 offset_right = 212.0
-offset_top = -88.0
+offset_top = -104.0
 offset_bottom = -16.0
 theme_override_constants/separation = 0
 
@@ -358,6 +358,13 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 theme_override_font_sizes/font_size = 18
 text = "+"
+
+[node name="StatsLabel" type="Label" parent="MainContainer"]
+layout_mode = 2
+text = "ATK — | DEF — | SPD —"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.65, 0.65, 0.65, 1)
 
 [node name="XPBarContainer" type="Control" parent="MainContainer"]
 custom_minimum_size = Vector2(424, 8)

@@ -10,4 +10,5 @@ class_name SpellData
 @export var level: int = 1
 @export var is_passive: bool = false
 @export var is_ulti: bool = false
+@export var cast_range: float = 0.0
 @export var modifiers: Array[SpellModifier] = []

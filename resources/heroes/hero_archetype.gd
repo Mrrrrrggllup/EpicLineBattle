@@ -1,0 +1,27 @@
+class_name HeroArchetype
+extends Resource
+
+@export var id: StringName
+@export var name: String
+@export var description: String
+@export var icon: Texture2D
+
+@export_group("Stats de base (niveau 1)")
+@export var base_health: float = 50.0
+@export var base_armor: float = 0.0
+@export var base_attack_damage: float = 5.0
+@export var base_attack_speed: float = 1.0
+@export var base_move_speed: float = 90.0
+@export var base_attack_range: float = 120.0
+
+@export_group("Bonus de famille de spell")
+@export var primary_spell_family: StringName = &""
+@export var primary_family_bonus: float = 1.0
+
+@export_group("Scaling par niveau")
+@export var health_per_level: float = 4.0
+@export var armor_per_level: float = 0.005
+@export var attack_damage_per_level: float = 0.5
+@export var attack_speed_per_level: float = 0.02
+@export var move_speed_per_level: float = 0.5
+@export var attack_range_per_level: float = 1.0

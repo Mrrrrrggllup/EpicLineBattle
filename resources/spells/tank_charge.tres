@@ -4,13 +4,16 @@
 
 [resource]
 script = ExtResource("1")
-id = &"heal_healing_wave"
-name = "Healing Wave"
-description = "Soigne immédiatement le héros de {value} PV."
-family = &"Heal"
+id = &"tank_charge"
+name = "Charge"
+description = "Fonce en avant sur {value}px, repousse les ennemis touchés."
+family = &"Tank"
 base_values = {
-"heal_amount": 20.0,
-"cooldown": 5.0
+"charge_distance": 200.0,
+"knockback_force": 350.0,
+"damage": 10.0,
+"radius": 80.0,
+"cooldown": 7.0
 }
 level = 1
 is_passive = false

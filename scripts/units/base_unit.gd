@@ -1,0 +1,129 @@
+class_name BaseUnit
+extends CharacterBody2D
+
+@export var max_health: float = 10.0
+@export var speed: float = 80.0
+@export var attack_damage: float = 3.0
+@export var attack_range: float = 40.0
+@export var attack_cooldown: float = 1.0
+@export var aggro_range: float = 150.0
+@export var direction: int = 1
+@export var player_id: int = 0
+
+@onready var attack_area: Area2D = $AttackArea
+@onready var aggro_area: Area2D = $AggroArea
+@onready var attack_timer: Timer = $AttackTimer
+@onready var health_bar: Node2D = $HealthBar
+
+var health: float
+var base_node: Node2D
+var status_manager: StatusEffectManager
+var _slot_angle: float = 0.0
+var _stun_label: Label
+var _knockback_velocity: Vector2 = Vector2.ZERO
+const KNOCKBACK_FRICTION: float = 800.0
+
+func _ready() -> void:
+	health = max_health
+	health_bar.set_ratio(1.0)
+	attack_timer.wait_time = attack_cooldown
+	attack_timer.timeout.connect(_on_attack_timer_timeout)
+	base_node = get_tree().get_first_node_in_group("base_team_" + str(player_id))
+	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
+	if cs and cs.shape is CircleShape2D:
+		var shape := cs.shape.duplicate() as CircleShape2D
+		shape.radius = attack_range
+		cs.shape = shape
+	_slot_angle = fmod(float(get_instance_id() % 100) * 2.39996, TAU)
+	status_manager = StatusEffectManager.new()
+	add_child(status_manager)
+	_stun_label = Label.new()
+	_stun_label.text = "💫"
+	_stun_label.position = Vector2(-8.0, -44.0)
+	_stun_label.visible = false
+	add_child(_stun_label)
+
+func _process(_delta: float) -> void:
+	_update_status_visuals()
+
+func apply_knockback(direction: Vector2, force: float) -> void:
+	_knockback_velocity = direction.normalized() * force
+
+func _physics_process(delta: float) -> void:
+	if _knockback_velocity.length() > 10.0:
+		velocity = _knockback_velocity
+		_knockback_velocity = _knockback_velocity.move_toward(Vector2.ZERO, KNOCKBACK_FRICTION * delta)
+		move_and_slide()
+		return
+	else:
+		_knockback_velocity = Vector2.ZERO
+	if status_manager.has_status(&"stun"):
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+	var effective_speed := speed * (1.0 - status_manager.get_status_value(&"slow"))
+	if status_manager.has_status(&"taunt"):
+		var taunt_target := get_tree().get_first_node_in_group("hero_" + str(player_id))
+		if taunt_target and not taunt_target.is_dead:
+			velocity = global_position.direction_to(taunt_target.global_position) * effective_speed
+			move_and_slide()
+			return
+	var hero := _find_hero_in_aggro_range()
+	if hero:
+		var dist := global_position.distance_to(hero.global_position)
+		if dist > attack_range:
+			var target := hero.global_position + Vector2.from_angle(_slot_angle) * attack_range * 0.85
+			velocity = global_position.direction_to(target) * effective_speed
+		else:
+			velocity = Vector2.ZERO
+	elif base_node:
+		velocity = global_position.direction_to(base_node.global_position) * effective_speed
+	else:
+		velocity = Vector2.DOWN * direction * effective_speed
+	move_and_slide()
+
+func _find_hero_in_aggro_range() -> Node2D:
+	for body in aggro_area.get_overlapping_bodies():
+		if body.is_in_group("hero") and not body.is_dead:
+			return body
+	return null
+
+func take_damage(amount: float, attacker_player_id: int = -1) -> void:
+	var absorbed := status_manager.consume_status_value(&"shield", amount)
+	amount -= absorbed
+	if amount <= 0.0:
+		return
+	health -= amount
+	health_bar.set_ratio(health / max_health)
+	EventBus.damage_dealt.emit(global_position, amount, player_id)
+	_flash()
+	if health <= 0.0:
+		_on_death(attacker_player_id)
+		queue_free()
+
+func _on_death(_attacker_player_id: int) -> void:
+	pass
+
+func _flash() -> void:
+	modulate = Color(1.5, 0.5, 0.5, 1.0)
+	var tween := create_tween()
+	tween.tween_property(self, "modulate", Color.WHITE, 0.15)
+
+func _update_status_visuals() -> void:
+	if status_manager.has_status(&"shield"):
+		modulate = Color(1.0, 0.85, 0.2, 1.0)
+	elif status_manager.has_status(&"slow"):
+		modulate = Color(0.7, 0.8, 1.0, 1.0)
+	else:
+		modulate = Color.WHITE
+	_stun_label.visible = status_manager.has_status(&"stun")
+
+func _on_attack_timer_timeout() -> void:
+	if status_manager.has_status(&"stun"):
+		return
+	var final_damage := attack_damage
+	if status_manager.has_status(&"attack_debuff"):
+		final_damage *= (1.0 - status_manager.get_status_value(&"attack_debuff"))
+	for body in attack_area.get_overlapping_bodies():
+		if body.is_in_group("hero"):
+			body.take_damage(final_damage)

@@ -1,11 +1,19 @@
 extends Area2D
 
-@export var player_id: int = 0
+@export var team_id: int = 0
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	body_exited.connect(_on_body_exited)
 
 func _on_body_entered(body: Node2D) -> void:
+	if body.is_in_group("hero_" + str(team_id)):
+		body._on_base = true
+		return
 	if body.is_in_group("enemies") or body.is_in_group("player_units"):
 		body.queue_free()
-		GameManager.player(player_id).damage_base(1)
+		GameManager.team(team_id).damage_base(1)
+
+func _on_body_exited(body: Node2D) -> void:
+	if body.is_in_group("hero_" + str(team_id)):
+		body._on_base = false

@@ -2,11 +2,6 @@ extends CharacterBody2D
 
 const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
 
-@export var speed: float = 300.0
-@export var max_health: float = 50.0
-@export var attack_damage: float = 10.0
-@export var attack_cooldown: float = 0.5
-@export var attack_range: float = 120.0
 @export var respawn_time: float = 5.0
 
 @onready var attack_area: Area2D = $AttackArea
@@ -15,43 +10,170 @@ const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
 @onready var visual: ColorRect = $Visual
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var health_bar: Node2D = $HealthBar
+@onready var camera: Camera2D = $Camera2D
 
 var player_id: int = 0
-var health: float
+var health: float = 50.0
+var max_health: float = 50.0
+var speed: float = 90.0
+var attack_damage: float = 5.0
+var attack_cooldown: float = 1.0
+var attack_range: float = 120.0
+var armor: float = 0.0
 var is_dead: bool = false
 var spawn_position: Vector2
-var damage_reduction: float = 0.0
+var lane_bounds: Vector2 = Vector2(LaneConstants.LANE_WIDTH, LaneConstants.LANE_HEIGHT)
+var archetype: HeroArchetype:
+	set(v):
+		archetype = v
+		if is_node_ready():
+			_recalculate_base_stats()
 
+var status_manager: StatusEffectManager
 var _spell_timers: Array[Timer] = []
+var _cast_handlers: Dictionary = {}
+var _passive_handlers: Dictionary = {}
+var _zone_spell_ids: Array[StringName] = []
+var _zone_indicator_colors: Dictionary = {}
+var _pending_zone_slot: int = -1
+var _zone_indicator: Node2D = null
+var _on_base: bool = false
+var _shield_accumulated: float = 0.0
+var _shield_timer: Timer = null
+var _retribution_radius: float = 0.0
+var _attack_shape: CircleShape2D
+var _l1_prev: bool = false
+var _r1_prev: bool = false
+var _stun_label: Label
 
 func _ready() -> void:
-	health = max_health
+	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
+	if cs and cs.shape is CircleShape2D:
+		_attack_shape = cs.shape as CircleShape2D
 	spawn_position = global_position
 	health_bar.set_ratio(1.0)
-	attack_timer.wait_time = attack_cooldown
 	attack_timer.timeout.connect(_on_attack_timer_timeout)
 	respawn_timer.wait_time = respawn_time
 	respawn_timer.timeout.connect(_on_respawn_timer_timeout)
-	for i in SpellBook.ACTIVE_SLOT_COUNT:  # class constant, accessible sans instance
+	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
+	status_manager = StatusEffectManager.new()
+	add_child(status_manager)
+	_stun_label = Label.new()
+	_stun_label.text = "💫"
+	_stun_label.position = Vector2(-8.0, -50.0)
+	_stun_label.visible = false
+	add_child(_stun_label)
+	for i in SpellBook.ACTIVE_SLOT_COUNT:
 		var t := Timer.new()
 		t.one_shot = true
 		add_child(t)
 		_spell_timers.append(t)
+	_cast_handlers = {
+		&"dps_fireball": _cast_fireball,
+		&"dps_chain_lightning": _cast_chain_lightning,
+		&"dps_fire_pit": _cast_fire_pit,
+		&"dps_execute": _cast_execute,
+		&"tank_taunt": _cast_taunt,
+		&"tank_charge": _cast_charge,
+		&"tank_stun_field": _cast_stun_field,
+		&"heal_flash_heal": _cast_flash_heal,
+		&"heal_sanctuary": _cast_sanctuary,
+		&"heal_life_drain": _cast_life_drain,
+		&"heal_retribution_shield": _cast_retribution_shield,
+		&"assist_slow_field": _cast_slow_field,
+	}
+	_passive_handlers = {
+		&"tank_iron_skin": _passive_iron_skin,
+	}
+	_zone_spell_ids = [&"assist_slow_field", &"dps_fire_pit", &"tank_stun_field", &"heal_sanctuary"]
+	_zone_indicator_colors = {
+		&"assist_slow_field": Color(0.3, 0.6, 1.0, 0.25),
+		&"dps_fire_pit": Color(1.0, 0.4, 0.1, 0.25),
+		&"tank_stun_field": Color(0.6, 0.2, 1.0, 0.25),
+		&"heal_sanctuary": Color(0.2, 0.9, 0.3, 0.25),
+	}
+
+func _on_hero_leveled_up(pid: int, _new_level: int) -> void:
+	if pid == player_id:
+		_recalculate_base_stats()
+
+func _recalculate_base_stats() -> void:
+	if archetype == null:
+		return
+	var lvl_bonus := GameManager.player(player_id).hero_level - 1
+	var new_max_health := archetype.base_health + archetype.health_per_level * lvl_bonus
+	var ratio := health / max_health if max_health > 0.0 else 1.0
+	max_health = new_max_health
+	health = clamp(new_max_health * ratio, 1.0, new_max_health)
+	armor = archetype.base_armor + archetype.armor_per_level * lvl_bonus
+	attack_damage = archetype.base_attack_damage + archetype.attack_damage_per_level * lvl_bonus
+	var attack_speed := archetype.base_attack_speed + archetype.attack_speed_per_level * lvl_bonus
+	attack_cooldown = 1.0 / maxf(attack_speed, 0.01)
+	speed = archetype.base_move_speed + archetype.move_speed_per_level * lvl_bonus
+	attack_range = archetype.base_attack_range + archetype.attack_range_per_level * lvl_bonus
+	attack_timer.wait_time = attack_cooldown
+	if _attack_shape:
+		_attack_shape.radius = attack_range
+	_apply_passive_bonuses()
+	health_bar.set_ratio(health / max_health)
+	EventBus.hero_health_changed.emit(player_id, health, max_health)
+
+func _apply_passive_bonuses() -> void:
+	for spell in GameManager.player(player_id).spell_book.active_spells:
+		if spell == null or not spell.is_passive:
+			continue
+		if _passive_handlers.has(spell.id):
+			_passive_handlers[spell.id].call(spell)
+
+func _process(delta: float) -> void:
+	_update_status_visuals()
+	if _on_base and not is_dead and health < max_health:
+		health = minf(health + max_health * 0.05 * delta, max_health)
+		health_bar.set_ratio(health / max_health)
+		EventBus.hero_health_changed.emit(player_id, health, max_health)
+	if _pending_zone_slot >= 0 and is_instance_valid(_zone_indicator):
+		var sb := GameManager.player(player_id).spell_book
+		var spell: SpellData = sb.active_spells[_pending_zone_slot]
+		var target_pos: Vector2
+		if player_id == 0:
+			target_pos = get_global_mouse_position()
+		else:
+			var aim := Input.get_vector("p2_aim_left", "p2_aim_right", "p2_aim_up", "p2_aim_down")
+			if aim.length_squared() > 0.01:
+				var range_limit := spell.cast_range if spell.cast_range > 0.0 else 200.0
+				target_pos = global_position + aim * range_limit
+			else:
+				target_pos = _zone_indicator.global_position
+		_zone_indicator.global_position = _clamp_to_range(target_pos, spell.cast_range)
+	if player_id != 1:
+		return
+	var l1 := Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)
+	var r1 := Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)
+	if l1 and not _l1_prev:
+		camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
+	elif r1 and not _r1_prev:
+		camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
+	_l1_prev = l1
+	_r1_prev = r1
 
 func _physics_process(_delta: float) -> void:
 	if is_dead:
 		velocity = Vector2.ZERO
 		return
+	if status_manager.has_status(&"stun"):
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+	var effective_speed := speed * (1.0 - status_manager.get_status_value(&"slow"))
 	var prefix := "p2_" if player_id == 1 else ""
 	var input_vector := Input.get_vector(
 		prefix + "move_left", prefix + "move_right",
 		prefix + "move_up", prefix + "move_down"
 	)
-	velocity = input_vector * speed
+	velocity = input_vector * effective_speed
 	move_and_slide()
-	var viewport_size := get_viewport_rect().size
-	position.x = clamp(position.x, 0.0, viewport_size.x)
-	position.y = clamp(position.y, 0.0, viewport_size.y)
+	position.x = clamp(position.x, 0.0, lane_bounds.x)
+	position.y = clamp(position.y, 0.0, lane_bounds.y)
 	if player_id == 1:
 		var aim := Input.get_vector("p2_aim_left", "p2_aim_right", "p2_aim_up", "p2_aim_down")
 		if aim.length_squared() > 0.01:
@@ -60,7 +182,30 @@ func _physics_process(_delta: float) -> void:
 		visual.rotation = global_position.direction_to(get_global_mouse_position()).angle()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if player_id == 0 and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
+			get_viewport().set_input_as_handled()
+			return
+	if _pending_zone_slot >= 0:
+		if player_id == 0 and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+			_destroy_zone_indicator()
+			get_viewport().set_input_as_handled()
+			return
+		if player_id == 1 and event.is_action_pressed("p2_modifier"):
+			_destroy_zone_indicator()
+			return
 	if is_dead:
+		return
+	if status_manager.has_status(&"stun"):
+		return
+	if player_id == 0 and event is InputEventKey and Input.is_key_pressed(KEY_CTRL):
+		return
+	if player_id == 1 and (Input.is_action_pressed("p2_modifier") or Input.is_action_pressed("p2_wheel_open")):
 		return
 	var prefix := "p2_" if player_id == 1 else ""
 	if event.is_action_pressed(prefix + "spell_1"):
@@ -79,17 +224,134 @@ func _try_cast_slot(slot_index: int) -> void:
 	var spell: SpellData = sb.active_spells[slot_index]
 	if spell == null or spell.is_passive:
 		return
+	if _zone_spell_ids.has(spell.id):
+		_handle_zone_cast(spell, slot_index)
+		return
+	# Non-zone: cancel any pending indicator if changing slot
+	if _pending_zone_slot >= 0:
+		_destroy_zone_indicator()
 	if not _spell_timers[slot_index].is_stopped():
 		return
-	match spell.id:
-		&"dps_fireball":
-			_cast_fireball(spell, slot_index)
+	if spell.cast_range > 0.0:
+		if not _find_nearest_in_range(spell.cast_range):
+			return
+	if _cast_handlers.has(spell.id):
+		_cast_handlers[spell.id].call(spell, slot_index)
+
+func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
+	if not _spell_timers[slot_index].is_stopped():
+		return
+	var use_smartcast := player_id == 0 and GameSettings.smartcast
+	if use_smartcast:
+		var cast_pos := _clamp_to_range(get_global_mouse_position(), spell.cast_range)
+		if _cast_handlers.has(spell.id):
+			_cast_handlers[spell.id].call(spell, slot_index, cast_pos)
+	elif _pending_zone_slot == slot_index:
+		var cast_pos := _zone_indicator.global_position if is_instance_valid(_zone_indicator) else global_position
+		_destroy_zone_indicator()
+		if _cast_handlers.has(spell.id):
+			_cast_handlers[spell.id].call(spell, slot_index, cast_pos)
+	else:
+		_destroy_zone_indicator()
+		_pending_zone_slot = slot_index
+		_create_zone_indicator(spell)
+
+func _create_zone_indicator(spell: SpellData) -> void:
+	var ind: Node2D = preload("res://scripts/ui/zone_indicator.gd").new()
+	ind.radius = spell.base_values.get("radius", 60.0)
+	ind.color = _zone_indicator_colors.get(spell.id, Color(1.0, 1.0, 1.0, 0.25))
+	ind.global_position = _clamp_to_range(
+		get_global_mouse_position() if player_id == 0 else global_position,
+		spell.cast_range
+	)
+	get_parent().add_child(ind)
+	_zone_indicator = ind
+
+func _destroy_zone_indicator() -> void:
+	if is_instance_valid(_zone_indicator):
+		_zone_indicator.queue_free()
+	_zone_indicator = null
+	_pending_zone_slot = -1
+
+func _clamp_to_range(target_pos: Vector2, max_range: float) -> Vector2:
+	if max_range <= 0.0:
+		return target_pos
+	var d := global_position.distance_to(target_pos)
+	if d > max_range:
+		return global_position + global_position.direction_to(target_pos) * max_range
+	return target_pos
+
+func _find_nearest_in_range(range: float) -> Node2D:
+	var nearest: Node2D = null
+	var nearest_dist := INF
+	for body in get_tree().get_nodes_in_group(&"enemies") + get_tree().get_nodes_in_group(&"player_units"):
+		if not is_instance_valid(body):
+			continue
+		var d := global_position.distance_to(body.global_position)
+		if d <= range and d < nearest_dist:
+			nearest_dist = d
+			nearest = body
+	return nearest
+
+func _cast_slow_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var slow_pct := SpellLibrary.get_value(spell, "slow_percent", -1, self)
+	var pid := player_id
+	ZoneFactory.spawn_persistent_zone(
+		get_parent(), cast_pos,
+		SpellLibrary.get_value(spell, "radius"),
+		SpellLibrary.get_value(spell, "duration"),
+		0.5,
+		[&"enemies", &"player_units"],
+		player_id,
+		Color(0.3, 0.6, 1.0, 0.3),
+		func(body: Node) -> void:
+			body.status_manager.apply_status(&"slow", 0.6, slow_pct, pid)
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_execute(spell: SpellData, slot_index: int) -> void:
+	var target := _find_nearest_in_range(spell.cast_range)
+	if not target:
+		return
+	var dmg := SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
+	var threshold: float = spell.base_values["execute_threshold"]
+	var multiplier: float = spell.base_values["execute_multiplier"]
+	var unit := target as BaseUnit
+	if unit and unit.health / unit.max_health < threshold:
+		dmg *= multiplier
+	target.take_damage(dmg, player_id)
+	var tween := target.create_tween()
+	tween.tween_property(target, "modulate", Color(2.0, 0.1, 0.1, 1.0), 0.0)
+	tween.tween_property(target, "modulate", Color.WHITE, 0.2)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_fire_pit(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var dmg := SpellLibrary.get_value(spell, "damage_per_tick", -1, self)
+	var pid := player_id
+	ZoneFactory.spawn_persistent_zone(
+		get_parent(), cast_pos,
+		SpellLibrary.get_value(spell, "radius"),
+		SpellLibrary.get_value(spell, "duration"),
+		1.0,
+		[&"enemies", &"player_units"],
+		player_id,
+		Color(1.0, 0.4, 0.1, 0.35),
+		func(body: Node) -> void:
+			body.take_damage(dmg, pid)
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_chain_lightning(spell: SpellData, slot_index: int) -> void:
+	ChainLightning.cast(get_parent(), self, spell)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown", -1, self))
 
 func _cast_fireball(spell: SpellData, slot_index: int) -> void:
 	var dir := Vector2.from_angle(visual.rotation)
 	var fireball := FIREBALL_SCENE.instantiate()
 	fireball.spell_data = spell
+	fireball.caster_hero = self
 	fireball.direction = dir
+	fireball.caster_player_id = player_id
 	fireball.global_position = global_position
 	get_parent().add_child(fireball)
 	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
@@ -106,14 +368,31 @@ func get_spell_cooldown_ratio(slot_index: int) -> float:
 func take_damage(amount: float) -> void:
 	if is_dead:
 		return
-	amount *= (1.0 - damage_reduction)
+	var absorbed := status_manager.consume_status_value(&"shield", amount)
+	_shield_accumulated += absorbed
+	amount -= absorbed
+	if absorbed > 0.0 and not status_manager.has_status(&"shield") and _shield_timer != null:
+		_trigger_retribution_explosion()
+	if amount <= 0.0:
+		return
+	amount = maxf(amount * (1.0 - armor), 0.0)
+	GameManager.player(player_id).stats.record_damage_taken(amount)
 	health = maxf(health - amount, 0.0)
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
-	EventBus.damage_dealt.emit(global_position, amount)
+	EventBus.damage_dealt.emit(global_position, amount, player_id)
 	_flash()
 	if health <= 0.0:
 		_die()
+
+func _update_status_visuals() -> void:
+	if status_manager.has_status(&"shield"):
+		visual.modulate = Color(1.0, 0.85, 0.2, 1.0)
+	elif status_manager.has_status(&"slow"):
+		visual.modulate = Color(0.7, 0.8, 1.0, 1.0)
+	else:
+		visual.modulate = Color.WHITE
+	_stun_label.visible = status_manager.has_status(&"stun")
 
 func _flash() -> void:
 	visual.modulate = Color(1.5, 0.5, 0.5, 1.0)
@@ -125,7 +404,7 @@ func _on_attack_timer_timeout() -> void:
 		return
 	var target := _find_nearest_enemy()
 	if target:
-		target.take_damage(attack_damage)
+		target.take_damage(attack_damage, player_id)
 
 func _find_nearest_enemy() -> Node2D:
 	var facing := Vector2.from_angle(visual.rotation)
@@ -142,8 +421,22 @@ func _find_nearest_enemy() -> Node2D:
 				nearest = body
 	return nearest
 
+func setup_camera_limits(width: float, height: float, vp_size: Vector2) -> void:
+	camera.limit_left = 0
+	camera.limit_right = int(width)
+	camera.limit_top = 0
+	camera.limit_bottom = int(height)
+	if vp_size.x > 0.0:
+		var zoom_factor := vp_size.x / width
+		camera.zoom = Vector2(zoom_factor, zoom_factor)
+
 func _die() -> void:
 	is_dead = true
+	_on_base = false
+	if _shield_timer != null:
+		_shield_timer.queue_free()
+		_shield_timer = null
+	_shield_accumulated = 0.0
 	health = 0.0
 	visual.visible = false
 	health_bar.visible = false
@@ -161,3 +454,195 @@ func _on_respawn_timer_timeout() -> void:
 	EventBus.hero_health_changed.emit(player_id, max_health, max_health)
 	collision_shape.set_deferred("disabled", false)
 	attack_timer.start()
+
+func _cast_stun_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var stun_dur := SpellLibrary.get_value(spell, "stun_duration", -1, self)
+	var pid := player_id
+	ZoneFactory.spawn_persistent_zone(
+		get_parent(), cast_pos,
+		spell.base_values["radius"],
+		0.1,
+		0.05,
+		[&"enemies", &"player_units"],
+		player_id,
+		Color(0.6, 0.2, 1.0, 0.4),
+		func(body: Node) -> void:
+			body.status_manager.apply_status(&"stun", stun_dur, 1.0, pid)
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_charge(spell: SpellData, slot_index: int) -> void:
+	var charge_dir := Vector2.from_angle(visual.rotation)
+	var charge_dist: float = spell.base_values["charge_distance"]
+	var radius: float = spell.base_values["radius"]
+	var dmg := SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
+	var kbf := SpellLibrary.get_value(spell, "knockback_force", -1, self)
+
+	# Trouve la distance d'arrêt : s'arrête au premier ennemi sur la trajectoire
+	var stop_dist := charge_dist
+	for grp in [&"enemies", &"player_units"]:
+		for body in get_tree().get_nodes_in_group(grp):
+			var to_body := (body as Node2D).global_position - global_position
+			var proj := to_body.dot(charge_dir)
+			if proj < 0.0 or proj > charge_dist + radius:
+				continue
+			var lateral := (to_body - charge_dir * proj).length()
+			if lateral <= radius:
+				stop_dist = minf(stop_dist, maxf(0.0, proj - radius * 0.5))
+
+	var target_pos := (global_position + charge_dir * stop_dist).clamp(Vector2.ZERO, lane_bounds)
+	var travel_time := maxf(0.04, 0.15 * stop_dist / maxf(charge_dist, 1.0))
+
+	var prev_armor := armor
+	armor = 1.0
+	_spawn_charge_trail(3)
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", target_pos, travel_time)
+	tween.tween_callback(func() -> void:
+		armor = prev_armor
+		for grp2 in [&"enemies", &"player_units"]:
+			for body in get_tree().get_nodes_in_group(grp2):
+				if global_position.distance_to((body as Node2D).global_position) <= radius:
+					body.take_damage(dmg, player_id)
+					body.apply_knockback(charge_dir, kbf)
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _spawn_charge_trail(count: int) -> void:
+	for i in count:
+		var ghost := ColorRect.new()
+		ghost.size = visual.size
+		ghost.color = Color(visual.color.r, visual.color.g, visual.color.b, 0.4)
+		ghost.pivot_offset = visual.pivot_offset
+		ghost.rotation = visual.rotation
+		ghost.global_position = visual.global_position
+		get_parent().add_child(ghost)
+		var t := ghost.create_tween()
+		t.tween_interval(i * 0.05)
+		t.tween_property(ghost, "modulate:a", 0.0, 0.2)
+		t.tween_callback(ghost.queue_free)
+
+func _cast_taunt(spell: SpellData, slot_index: int) -> void:
+	var radius: float = spell.base_values["radius"]
+	var duration: float = spell.base_values["duration"]
+	var debuff := SpellLibrary.get_value(spell, "attack_debuff", -1, self)
+	for group in [&"enemies", &"player_units"]:
+		for body in get_tree().get_nodes_in_group(group):
+			if global_position.distance_to((body as Node2D).global_position) <= radius:
+				body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
+				body.status_manager.apply_status(&"attack_debuff", duration, debuff, player_id)
+	visual.modulate = Color(1.5, 1.2, 0.3, 1.0)
+	var tween := create_tween()
+	tween.tween_property(visual, "modulate", Color.WHITE, 0.4)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_flash_heal(spell: SpellData, slot_index: int) -> void:
+	var amount := SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05
+	health = minf(health + amount, max_health)
+	health_bar.set_ratio(health / max_health)
+	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	visual.modulate = Color(0.3, 1.0, 0.3, 1.0)
+	var tween := create_tween()
+	tween.tween_property(visual, "modulate", Color.WHITE, 0.3)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var heal := SpellLibrary.get_value(spell, "heal_per_tick", -1, self) + max_health * 0.05
+	var pid := player_id
+	ZoneFactory.spawn_persistent_zone(
+		get_parent(), cast_pos,
+		spell.base_values["radius"],
+		SpellLibrary.get_value(spell, "duration"),
+		1.0,
+		[&"hero"],
+		player_id,
+		Color(0.2, 0.9, 0.3, 0.3),
+		func(body: Node) -> void:
+			if body.get("player_id") == pid and not body.get("is_dead"):
+				body.health = minf(body.health + heal, body.max_health)
+				body.health_bar.set_ratio(body.health / body.max_health)
+				EventBus.hero_health_changed.emit(pid, body.health, body.max_health)
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
+	var radius: float = spell.base_values["radius"]
+	var targets: Array = []
+	for grp in [&"enemies", &"player_units"]:
+		for body in get_tree().get_nodes_in_group(grp):
+			if global_position.distance_to((body as Node2D).global_position) <= radius:
+				targets.append(body)
+	if targets.is_empty():
+		return
+	var total_dmg := SpellLibrary.get_value(spell, "total_damage", -1, self)
+	var dmg_per := total_dmg / targets.size()
+	for body in targets:
+		body.take_damage(dmg_per, player_id)
+		body.modulate = Color(0.8, 0.2, 1.0, 1.0)
+		var bt: Tween = body.create_tween()
+		bt.tween_property(body, "modulate", Color.WHITE, 0.3)
+	var heal := total_dmg + max_health * 0.05
+	health = minf(health + heal, max_health)
+	health_bar.set_ratio(health / max_health)
+	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	visual.modulate = Color(0.3, 1.0, 0.3, 1.0)
+	var tween := create_tween()
+	tween.tween_property(visual, "modulate", Color.WHITE, 0.3)
+	_spawn_drain_lines(targets)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _spawn_drain_lines(targets: Array) -> void:
+	for target in targets:
+		var line := Line2D.new()
+		line.width = 2.0
+		line.default_color = Color(0.8, 0.2, 1.0, 1.0)
+		line.add_point(global_position)
+		line.add_point((target as Node2D).global_position)
+		get_parent().add_child(line)
+		var t := line.create_tween()
+		t.tween_property(line, "modulate:a", 0.0, 0.4)
+		t.tween_callback(line.queue_free)
+
+func _cast_retribution_shield(spell: SpellData, slot_index: int) -> void:
+	if status_manager.has_status(&"shield") and _shield_accumulated > 0.0:
+		_trigger_retribution_explosion()
+	var shield_val := SpellLibrary.get_value(spell, "shield_amount", -1, self)
+	_retribution_radius = spell.base_values["explosion_radius"]
+	_shield_accumulated = 0.0
+	status_manager.apply_status(&"shield", 4.0, shield_val, player_id)
+	if _shield_timer != null:
+		_shield_timer.queue_free()
+	_shield_timer = Timer.new()
+	_shield_timer.wait_time = 4.0
+	_shield_timer.one_shot = true
+	add_child(_shield_timer)
+	_shield_timer.timeout.connect(_trigger_retribution_explosion)
+	_shield_timer.start()
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _trigger_retribution_explosion() -> void:
+	if _shield_timer != null:
+		_shield_timer.queue_free()
+		_shield_timer = null
+	status_manager.remove_status(&"shield")
+	if _shield_accumulated <= 0.0:
+		_shield_accumulated = 0.0
+		return
+	for grp in [&"enemies", &"player_units"]:
+		for body in get_tree().get_nodes_in_group(grp):
+			if global_position.distance_to((body as Node2D).global_position) <= _retribution_radius:
+				body.take_damage(_shield_accumulated, player_id)
+	_spawn_retribution_explosion_fx(_retribution_radius)
+	_shield_accumulated = 0.0
+
+func _spawn_retribution_explosion_fx(radius: float) -> void:
+	var fx: Node2D = preload("res://scripts/fx/retribution_explosion.gd").new()
+	fx.set("radius", radius)
+	get_parent().add_child(fx)
+	fx.global_position = global_position
+	var tween := fx.create_tween()
+	tween.tween_property(fx, "_progress", 1.0, 0.25)
+	tween.tween_callback(fx.queue_free)
+
+func _passive_iron_skin(spell: SpellData) -> void:
+	armor += SpellLibrary.get_value(spell, "damage_reduction")

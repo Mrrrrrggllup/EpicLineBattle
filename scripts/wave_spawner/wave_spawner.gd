@@ -3,7 +3,7 @@ extends Node2D
 @export var enemy_scene: PackedScene
 @export var enemies_per_wave_base: int = 3
 @export var time_between_spawns: float = 0.6
-@export var time_between_waves: float = 4.0
+@export var time_between_waves: float = 15.0
 @export var speed_increase_per_wave: float = 5.0
 @export var player_id: int = 0
 
@@ -32,9 +32,9 @@ func _process(_delta: float) -> void:
 		EventBus.wave_countdown.emit(player_id, 0.0)
 
 func _start_wave() -> void:
-	var ps := GameManager.player(player_id)
-	if ps.is_game_over:
+	if GameManager.team_of(player_id).is_eliminated:
 		return
+	var ps := GameManager.player(player_id)
 	var wave_number := ps.start_next_wave()
 	enemies_to_spawn = enemies_per_wave_base + wave_number
 	spawn_timer.start()

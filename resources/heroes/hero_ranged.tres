@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="HeroArchetype" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/heroes/hero_archetype.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hero_ranged"
+name = "Distance"
+description = "Fragile mais puissant à distance. Kite les ennemis depuis l'arrière."
+base_health = 35.0
+base_armor = 0.0
+base_attack_damage = 8.0
+base_attack_speed = 1.3
+base_move_speed = 115.0
+base_attack_range = 150.0
+primary_spell_family = &"DPS"
+primary_family_bonus = 1.2
+health_per_level = 3.0
+armor_per_level = 0.005
+attack_damage_per_level = 1.0
+attack_speed_per_level = 0.04
+move_speed_per_level = 0.0
+attack_range_per_level = 0.0

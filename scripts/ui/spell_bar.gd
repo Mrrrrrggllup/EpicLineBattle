@@ -4,24 +4,56 @@ signal spell_ranked_up()
 
 const GLOBE_SIZE: float = 64.0
 const BAR_TOTAL_WIDTH: float = 424.0
+const KEYBOARD_LABELS: Array[String] = ["1", "2", "3", "4", "U"]
+const GAMEPAD_LABELS: Array[String] = ["A", "B", "X", "Y", "R1"]
 
-var player_id: int = 0
+var player_id: int = 0:
+	set(v):
+		player_id = v
+		_hero = null
+		if is_node_ready():
+			_update_key_labels()
+
 var spell_book: SpellBook
 
 @onready var hp_fill: ColorRect = $MainContainer/Row/Globe/HPFill
 @onready var hp_label: Label = $MainContainer/Row/Globe/HPLabel
 @onready var xp_fill: ColorRect = $MainContainer/XPBarContainer/XPBarFill
+@onready var stats_label: Label = $MainContainer/StatsLabel
 
 var _cooldown_overlays: Array[ColorRect] = []
 var _spell_labels: Array[Label] = []
 var _level_labels: Array[Label] = []
 var _passive_icons: Array[Label] = []
 var _rank_buttons: Array[Button] = []
+var _key_labels: Array[Label] = []
+var _rank_tweens: Array = []
 var _pending_rank_up_level: int = 0
 var _hero: Node = null
+var _shield_bar: ColorRect = null
 
 func _ready() -> void:
 	_hero = get_tree().get_first_node_in_group("hero_" + str(player_id))
+	# Chaque instance a son propre ShaderMaterial — évite la contamination en splitscreen
+	hp_fill.material = hp_fill.material.duplicate()
+	# Barre bouclier grise dans le globe HP (superposée, depuis le haut)
+	var globe := hp_fill.get_parent().get_parent()
+	_shield_bar = ColorRect.new()
+	_shield_bar.color = Color(0.65, 0.65, 0.7, 0.55)
+	_shield_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shield_bar.offset_left = 0.0
+	_shield_bar.offset_top = 0.0
+	_shield_bar.offset_right = GLOBE_SIZE
+	_shield_bar.offset_bottom = 0.0
+	_shield_bar.visible = false
+	globe.add_child(_shield_bar)
+
+	var rank_style := StyleBoxFlat.new()
+	rank_style.bg_color = Color(0.55, 0.4, 0.0, 0.9)
+	rank_style.corner_radius_top_left = 4
+	rank_style.corner_radius_top_right = 4
+	rank_style.corner_radius_bottom_right = 4
+	rank_style.corner_radius_bottom_left = 4
 
 	var slot_names: Array[String] = ["Slot1", "Slot2", "Slot3", "Slot4", "SlotUlti"]
 	var row := $MainContainer/Row
@@ -31,9 +63,15 @@ func _ready() -> void:
 		_spell_labels.append(panel.get_node("SpellLabel") as Label)
 		_level_labels.append(panel.get_node("LevelLabel") as Label)
 		_passive_icons.append(panel.get_node("PassiveIcon") as Label)
+		_key_labels.append(panel.get_node("KeyLabel") as Label)
 		var btn := panel.get_node("RankUpButton") as Button
 		_rank_buttons.append(btn)
-		btn.pressed.connect(_on_rank_up_button_pressed.bind(i))
+		btn.pressed.connect(try_rank_up_slot.bind(i))
+		btn.add_theme_stylebox_override("normal", rank_style)
+		btn.add_theme_stylebox_override("hover", rank_style)
+		btn.add_theme_stylebox_override("pressed", rank_style)
+		btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.1))
+		btn.add_theme_font_size_override("font_size", 24)
 
 	EventBus.hero_health_changed.connect(_on_hero_health_changed)
 	EventBus.hero_xp_changed.connect(_on_hero_xp_changed)
@@ -45,10 +83,34 @@ func _ready() -> void:
 	var ps := GameManager.player(player_id)
 	_on_hero_xp_changed(player_id, ps.hero_xp, ps.xp_required_for_level(ps.hero_level), ps.hero_level)
 
+	_update_key_labels()
+
 func _process(_delta: float) -> void:
 	if _hero == null:
 		_hero = get_tree().get_first_node_in_group("hero_" + str(player_id))
+		if _hero != null:
+			_update_stats_label()
 	_update_cooldown_overlay()
+	_update_shield_bar()
+
+func _update_key_labels() -> void:
+	if _key_labels.is_empty():
+		return
+	var labels := GAMEPAD_LABELS if player_id == 1 else KEYBOARD_LABELS
+	for i in _key_labels.size():
+		_key_labels[i].text = labels[i]
+
+func _update_shield_bar() -> void:
+	if _shield_bar == null or _hero == null:
+		return
+	var sm = _hero.get("status_manager")
+	if sm and sm.has_status(&"shield"):
+		var remaining: float = sm.get_status_value(&"shield")
+		var ratio: float = clamp(remaining / maxf(_hero.max_health, 1.0), 0.0, 1.0)
+		_shield_bar.offset_bottom = GLOBE_SIZE * ratio
+		_shield_bar.visible = true
+	else:
+		_shield_bar.visible = false
 
 func _update_cooldown_overlay() -> void:
 	if _hero == null or spell_book == null:
@@ -63,6 +125,16 @@ func _on_hero_health_changed(pid: int, current: float, max_hp: float) -> void:
 	var ratio: float = clamp(current / max_hp, 0.0, 1.0) if max_hp > 0.0 else 0.0
 	(hp_fill.material as ShaderMaterial).set_shader_parameter("fill_ratio", ratio)
 	hp_label.text = "%d/%d" % [ceili(current), int(max_hp)]
+	_update_stats_label()
+
+func _update_stats_label() -> void:
+	if _hero == null:
+		return
+	stats_label.text = "ATK %.1f  |  DEF %d%%  |  SPD %d" % [
+		_hero.attack_damage,
+		int(_hero.armor * 100),
+		int(_hero.speed)
+	]
 
 func _on_hero_xp_changed(pid: int, current_xp: float, xp_required: float, _level: int) -> void:
 	if pid != player_id:
@@ -98,18 +170,32 @@ func show_rank_up_buttons(level: int) -> void:
 	if spell_book == null:
 		return
 	_pending_rank_up_level = level
+	for t in _rank_tweens:
+		t.kill()
+	_rank_tweens.clear()
 	for i in spell_book.active_spells.size():
 		if spell_book.active_spells[i] != null:
 			_rank_buttons[i].visible = true
+			var tween := create_tween().set_loops()
+			tween.tween_property(_rank_buttons[i], "modulate", Color(1.5, 1.2, 0.1), 0.5)
+			tween.tween_property(_rank_buttons[i], "modulate", Color.WHITE, 0.5)
+			_rank_tweens.append(tween)
 
 func hide_rank_up_buttons() -> void:
+	for t in _rank_tweens:
+		t.kill()
+	_rank_tweens.clear()
+	_pending_rank_up_level = 0
 	for btn in _rank_buttons:
 		btn.visible = false
+		btn.modulate = Color.WHITE
 
-func _on_rank_up_button_pressed(slot_index: int) -> void:
-	if spell_book == null:
+func try_rank_up_slot(slot_index: int) -> void:
+	if _pending_rank_up_level == 0 or spell_book == null:
 		return
-	var spell: SpellData = spell_book.active_spells[slot_index] if slot_index < spell_book.active_spells.size() else null
+	if slot_index >= spell_book.active_spells.size():
+		return
+	var spell: SpellData = spell_book.active_spells[slot_index]
 	if spell == null:
 		return
 	spell_book.apply_choice(_pending_rank_up_level, spell)
