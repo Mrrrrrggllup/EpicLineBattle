@@ -18,6 +18,15 @@ extends Resource
 @export var primary_spell_family: StringName = &""
 @export var primary_family_bonus: float = 1.0
 
+@export_group("Sprites")
+@export var sprite_idle: Texture2D
+@export var sprite_run: Texture2D
+@export var sprite_attack: Texture2D
+@export var sprite_hurt: Texture2D
+@export var sprite_death: Texture2D
+@export var sprite_frame_width: int = 96
+@export var sprite_frame_height: int = 96
+
 @export_group("Scaling par niveau")
 @export var health_per_level: float = 4.0
 @export var armor_per_level: float = 0.005

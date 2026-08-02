@@ -303,6 +303,13 @@ librement sur le terrain pour les intercepter.
     sur le dernier attaquant.
   - Toute la logique de mouvement (formation en cercle, aggro, base) est héritée
     de `BaseUnit` (voir ci-dessous).
+- `scripts/enemy/enemy_animated.gd` (`extends enemy.gd`) : variante animée.
+  Exports `tex_idle/walk/attack/hurt/death: Texture2D`. `_setup_frames()` construit
+  `SpriteFrames` à runtime (auto-détection count = `tex.get_width() / FRAME_SIZE`).
+  Override `_on_attack_timer_timeout`, `take_damage`, `_on_start_death_sequence`.
+  `AnimatedSprite2D` enfant, flip_h selon `velocity.x`.
+- `scenes/enemy/enemy_demon.tscn` / `enemy_blood_monster.tscn` : utilisent
+  `enemy_animated.gd`, sprites 100×100px depuis `assets/sprites/enemies/`.
 - `scripts/base/base.gd` : Area2D (`collision_mask = 7`, détecte les layers
   `hero`, `enemy` et `player_unit`). Si le corps entrant est le héros allié
   (`"hero_{team_id}"`) : active `body._on_base = true` (regen HP). Sinon si
@@ -407,7 +414,8 @@ librement sur le terrain pour les intercepter.
   - DPS : `dps_fireball` (actif, Phase 3.5), `dps_chain_lightning` (rebonds, Phase 13.2),
     `dps_fire_pit` (zone posée, Phase 13.3), `dps_execute` (exécution, Phase 13.4).
   - Tank : `tank_iron_skin` (passif, implémenté en Phase 3.5), `tank_taunt`.
-  - Heal : `heal_regeneration` (passif), `heal_healing_wave` (actif).
+  - Heal : `heal_flash_heal` (actif, Phase 15.1), `heal_sanctuary` (zone, Phase 15.2),
+    `heal_life_drain` (drain, Phase 15.3), `heal_retribution_shield` (bouclier, Phase 15.4).
   - Assist : `assist_speed_boost` (actif), `assist_gold_rush` (passif).
   - Fortify : `fortify_base_shield` (passif), `fortify_reinforced_walls` (passif).
   - Ultis (pool commun, `is_ulti = true`) : `ulti_meteor_strike`,
@@ -440,9 +448,10 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   - `"stun"`, `"slow"`, `"shield"` : voir Phase 11.
 - **`take_damage(amount, attacker_player_id=-1)`** : réduit `health`, met à jour
   la `HealthBar`, émet `damage_dealt`, flash rouge. À 0 PV : appelle `_on_death()`
-  puis `queue_free()`.
-- **`_on_death(attacker_player_id)`** : virtual, implémentation vide — surcharger
-  dans les sous-classes.
+  puis `_on_start_death_sequence()`.
+- **`_on_death(attacker_player_id)`** : virtual, implémentation vide — surcharger dans les sous-classes.
+- **`_on_start_death_sequence()`** : virtual, implémentation par défaut = `queue_free()`.
+  `enemy_animated.gd` surcharge pour jouer l'animation de mort avant de libérer le nœud.
 - **`_find_hero_in_aggro_range()`**, **`_flash()`**, **`_on_attack_timer_timeout()`** :
   communs.
 

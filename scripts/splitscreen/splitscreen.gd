@@ -1,4 +1,4 @@
-extends HBoxContainer
+extends VBoxContainer
 
 func _ready() -> void:
 	pass
@@ -6,5 +6,5 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var pos := get_viewport().get_mouse_position()
-		if pos.x > 640.0:
-			Input.warp_mouse(Vector2(639.0, pos.y))
+		if pos.y > 360.0:
+			Input.warp_mouse(Vector2(pos.x, 359.0))

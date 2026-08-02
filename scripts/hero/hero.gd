@@ -1,5 +1,9 @@
 extends CharacterBody2D
 
+signal archetype_loaded(arch: HeroArchetype)
+signal hero_attacked
+signal hero_took_damage
+
 const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
 
 @export var respawn_time: float = 5.0
@@ -26,6 +30,7 @@ var lane_bounds: Vector2 = Vector2(LaneConstants.LANE_WIDTH, LaneConstants.LANE_
 var archetype: HeroArchetype:
 	set(v):
 		archetype = v
+		archetype_loaded.emit(v)
 		if is_node_ready():
 			_recalculate_base_stats()
 
@@ -382,6 +387,7 @@ func take_damage(amount: float) -> void:
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
 	EventBus.damage_dealt.emit(global_position, amount, player_id)
 	_flash()
+	hero_took_damage.emit()
 	if health <= 0.0:
 		_die()
 
@@ -405,6 +411,7 @@ func _on_attack_timer_timeout() -> void:
 	var target := _find_nearest_enemy()
 	if target:
 		target.take_damage(attack_damage, player_id)
+		hero_attacked.emit()
 
 func _find_nearest_enemy() -> Node2D:
 	var facing := Vector2.from_angle(visual.rotation)

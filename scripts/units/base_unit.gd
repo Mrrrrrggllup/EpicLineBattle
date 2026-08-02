@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	elif base_node:
 		velocity = global_position.direction_to(base_node.global_position) * effective_speed
 	else:
-		velocity = Vector2.DOWN * direction * effective_speed
+		velocity = Vector2.RIGHT * direction * effective_speed
 	move_and_slide()
 
 func _find_hero_in_aggro_range() -> Node2D:
@@ -99,10 +99,13 @@ func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 	_flash()
 	if health <= 0.0:
 		_on_death(attacker_player_id)
-		queue_free()
+		_on_start_death_sequence()
 
 func _on_death(_attacker_player_id: int) -> void:
 	pass
+
+func _on_start_death_sequence() -> void:
+	queue_free()
 
 func _flash() -> void:
 	modulate = Color(1.5, 0.5, 0.5, 1.0)

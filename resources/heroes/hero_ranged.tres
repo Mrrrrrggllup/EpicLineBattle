@@ -1,6 +1,9 @@
-[gd_resource type="Resource" script_class="HeroArchetype" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="HeroArchetype" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://resources/heroes/hero_archetype.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/heroes/kobold/idle.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/heroes/kobold/run.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/sprites/heroes/kobold/attack.png" id="4"]
 
 [resource]
 script = ExtResource("1")
@@ -15,6 +18,11 @@ base_move_speed = 115.0
 base_attack_range = 150.0
 primary_spell_family = &"DPS"
 primary_family_bonus = 1.2
+sprite_idle = ExtResource("2")
+sprite_run = ExtResource("3")
+sprite_attack = ExtResource("4")
+sprite_frame_width = 148
+sprite_frame_height = 96
 health_per_level = 3.0
 armor_per_level = 0.005
 attack_damage_per_level = 1.0

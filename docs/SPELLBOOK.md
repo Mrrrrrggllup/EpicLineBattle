@@ -199,13 +199,10 @@ directement pour une valeur listée ici.
   - `explosion_radius` : 120.0
   - `cooldown` : 12.0
 - **Scaling :** `shield_amount` scale avec le rang. `explosion_radius` fixe.
-- **Notes (implémenté Phase 15.4) :** Applique `"shield"` via status_manager (8s max).
-  `_shield_accumulated` track les dégâts absorbés. Explosion sur bouclier épuisé ou timer 8s :
+- **Notes (implémenté Phase 15.4) :** Applique `"shield"` via status_manager (4s max).
+  `_shield_accumulated` track les dégâts absorbés. Explosion sur bouclier épuisé ou timer 4s :
   AoE `_shield_accumulated` dégâts dans `explosion_radius`. Re-caster pendant qu'actif → explosion
   immédiate puis nouveau bouclier. `_retribution_radius` stocké au cast (pas au rang actuel).
-
----
-
 
 ---
 

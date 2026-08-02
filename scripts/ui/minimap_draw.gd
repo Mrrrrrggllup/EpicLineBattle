@@ -1,6 +1,6 @@
 extends Control
 
-const MINIMAP_SIZE: Vector2 = Vector2(140.0, 280.0)
+const MINIMAP_SIZE: Vector2 = Vector2(280.0, 80.0)
 
 var player_id: int = 0
 
@@ -8,11 +8,11 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, MINIMAP_SIZE), Color(0.05, 0.05, 0.05, 0.85))
 	draw_rect(Rect2(Vector2.ZERO, MINIMAP_SIZE), Color(0.4, 0.4, 0.4, 1.0), false, 1.0)
 
-	var base_mm := _to_mm(Vector2(LaneConstants.LANE_WIDTH / 2.0, LaneConstants.LANE_HEIGHT - LaneConstants.LANE_MARGIN_BOTTOM))
+	var base_mm := _to_mm(Vector2(LaneConstants.LANE_WIDTH - LaneConstants.LANE_MARGIN_BOTTOM, LaneConstants.LANE_HEIGHT / 2.0))
 	draw_rect(Rect2(base_mm - Vector2(4, 4), Vector2(8, 8)), Color(1.0, 0.9, 0.1, 1.0))
 
-	var spawn_mm := _to_mm(Vector2(LaneConstants.LANE_WIDTH / 2.0, LaneConstants.LANE_MARGIN_TOP))
-	draw_line(spawn_mm - Vector2(6, 0), spawn_mm + Vector2(6, 0), Color(0.4, 0.4, 0.9, 0.6), 1.0)
+	var spawn_mm := _to_mm(Vector2(LaneConstants.LANE_MARGIN_TOP, LaneConstants.LANE_HEIGHT / 2.0))
+	draw_line(spawn_mm - Vector2(0, 4), spawn_mm + Vector2(0, 4), Color(0.4, 0.4, 0.9, 0.6), 1.0)
 
 	for enemy in get_tree().get_nodes_in_group("lane_enemies_" + str(player_id)):
 		if is_instance_valid(enemy):

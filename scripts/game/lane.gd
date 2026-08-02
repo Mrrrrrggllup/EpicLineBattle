@@ -76,15 +76,16 @@ func _setup_lane_layout() -> void:
 	if vp_size == Vector2.ZERO:
 		_setup_lane_layout.call_deferred()
 		return
-	($Background as ColorRect).position = Vector2(-2000.0, -200.0)
-	($Background as ColorRect).size = Vector2(LANE_WIDTH + 4000.0, LANE_HEIGHT + 400.0)
+	var mid_y := LANE_HEIGHT / 2.0
+	($Background as ColorRect).position = Vector2(-2000.0, -1000.0)
+	($Background as ColorRect).size = Vector2(LANE_WIDTH + 4000.0, LANE_HEIGHT + 2000.0)
 	($LaneBg as ColorRect).position = Vector2.ZERO
 	($LaneBg as ColorRect).size = Vector2(LANE_WIDTH, LANE_HEIGHT)
-	$Hero.position = Vector2(LANE_WIDTH / 2.0, LANE_HEIGHT - 300.0)
+	$SpawnPoint.position = Vector2(LANE_MARGIN_TOP, mid_y)
+	$Base.position = Vector2(LANE_WIDTH - LANE_MARGIN_BOTTOM, mid_y)
+	$Hero.position = Vector2(LANE_WIDTH - 280.0, mid_y)
 	$Hero.spawn_position = $Hero.global_position
 	$Hero.lane_bounds = Vector2(LANE_WIDTH, LANE_HEIGHT)
-	$Base.position = Vector2(LANE_WIDTH / 2.0, LANE_HEIGHT - LANE_MARGIN_BOTTOM)
-	$SpawnPoint.position = Vector2(LANE_WIDTH / 2.0, LANE_MARGIN_TOP)
 	$Hero.setup_camera_limits(LANE_WIDTH, LANE_HEIGHT, vp_size)
 
 func _on_hero_chosen(archetype: HeroArchetype) -> void:

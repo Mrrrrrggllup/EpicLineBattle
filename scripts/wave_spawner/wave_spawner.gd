@@ -1,6 +1,7 @@
 extends Node2D
 
 @export var enemy_scene: PackedScene
+@export var enemy_scenes: Array[PackedScene] = []
 @export var enemies_per_wave_base: int = 3
 @export var time_between_spawns: float = 0.6
 @export var time_between_waves: float = 15.0
@@ -47,7 +48,10 @@ func _on_spawn_timer_timeout() -> void:
 		wave_timer.start()
 
 func _spawn_enemy() -> void:
-	var enemy := enemy_scene.instantiate()
+	var scene: PackedScene = enemy_scene
+	if not enemy_scenes.is_empty():
+		scene = enemy_scenes[randi() % enemy_scenes.size()]
+	var enemy := scene.instantiate()
 	enemy.global_position = spawn_point.global_position
 	enemy.player_id = player_id
 	enemy.speed += (GameManager.player(player_id).current_wave - 1) * speed_increase_per_wave

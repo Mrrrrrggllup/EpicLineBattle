@@ -1026,13 +1026,84 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 17 — Lane horizontale
+
+### 17.1 Refactor orientation lane (fait)
+- Lane passe de **verticale** (600×1200) à **horizontale** (1280×360) :
+  ennemis spawn à **gauche** (x≈80), marchent vers la **droite** (base à x≈1200).
+- `lane_constants.gd` : `LANE_WIDTH=1280`, `LANE_HEIGHT=360`,
+  `LANE_MARGIN_TOP/BOTTOM=80` (désormais marges gauche/droite).
+- `lane.gd._setup_lane_layout()` : `SpawnPoint=(80, 180)`, `Base=(1200, 180)`,
+  `Hero spawn=(1000, 180)`. Background étendu (-1000 offset vertical, +2000 hauteur).
+  Camera limits: x=[0,1280], y=[0,360]. Zoom=1.0 (viewport = largeur lane).
+  - Solo 1280×720 : camera centre la lane à y=180, 180px de fond visible au-dessus/dessous.
+  - Splitscreen 1280×360 : camera affiche exactement y=0–360.
+- `base_unit.gd` : direction de déplacement fallback `Vector2.DOWN → Vector2.RIGHT`.
+- `splitscreen.tscn` : `HBoxContainer → VBoxContainer`, VP `640×720 → 1280×360` chacun.
+- `splitscreen.gd` : `extends HBoxContainer → VBoxContainer`, confinement souris `x>640 → y>360`.
+- `minimap_draw.gd` : `MINIMAP_SIZE 140×280 → 280×80` (paysage proportionnel à 1280×360).
+  Base et SpawnPoint repositionnés pour le layout horizontal.
+- `minimap.tscn` : container offsets mis à jour pour 280×80.
+
+### À tester
+- F5 solo : lane horizontale, ennemis marchent droite vers la base.
+- Splitscreen : deux lanes empilées haut/bas (1280×360 chacune), souris confinée en haut.
+- Minimap : affichage paysage en bas à droite, base à droite, spawn à gauche.
+
+## Phase 16 — Sprites & Animations
+
+### 16.2 Sprites héros par archétype (fait)
+- `assets/sprites/heroes/knight/` (idle, run, attack, hurt, death) → Tank (96×84px/frame, 7+8+6+4+12 frames).
+- `assets/sprites/heroes/samurai/` (idle, run, attack, hurt) → Bruiser (96×96px/frame, 10+16+7+4 frames).
+- `assets/sprites/heroes/kobold/` (idle, run, attack) → Distance (148×96px/frame, 6+8+5 frames).
+- `resources/heroes/hero_archetype.gd` : 7 nouveaux exports (`sprite_idle/run/attack/hurt/death`, `sprite_frame_width/height`).
+- `resources/heroes/hero_tank/bruiser/ranged.tres` : refs textures + tailles de frame.
+- `hero.gd` : 3 signaux ajoutés (`archetype_loaded`, `hero_attacked`, `hero_took_damage`).
+  - `archetype_loaded` émis dans le setter.
+  - `hero_attacked` émis dans `_on_attack_timer_timeout()` quand une cible est touchée.
+  - `hero_took_damage` émis dans `take_damage()` quand le héros survit.
+- `scripts/hero/hero_visual.gd` (Node2D enfant du héros) : attend `archetype_loaded`,
+  construit `SpriteFrames` à runtime (auto-détection frames via `texture_width / frame_width`),
+  gère idle/run/attack/hurt, sync `modulate` depuis `$Visual` pour les flashes et statuts,
+  flip_h basé sur `velocity.x`.
+- `hero.tscn` : `$Visual` ColorRect rendu transparent (alpha=0, reste pour rotation/modulate),
+  `HeroVisual` (Node2D, position y=-8) + `AnimatedSprite2D` ajoutés.
+
+### 16.1 Sprites ennemis animés (fait)
+- `assets/sprites/enemies/demon/` et `blood_monster/` (idle, walk, attack, hurt, death, 100×100px/frame).
+  - Demon_A : idle=6, walk=8, attack=7, hurt=4, death=4 frames.
+  - Blood Monster_A : idle=6, walk=8, attack=8, hurt=4, death=4 frames.
+- `scripts/enemy/enemy_animated.gd` (extends enemy.gd) : construit `SpriteFrames` à runtime,
+  états idle/walk/attack/hurt/death. flip_h basé sur `velocity.x`.
+  - Mort : `_on_start_death_sequence()` override → joue "death", attend fin animation, puis `queue_free()`.
+  - Attaque : override `_on_attack_timer_timeout()` → joue "attack", lock `_is_attacking` jusqu'à fin.
+  - Hurt : lock 0.25s pour éviter que walk/idle écrase l'animation.
+- `scenes/enemy/enemy_demon.tscn` et `enemy_blood_monster.tscn` : mêmes exports que enemy.tscn
+  + textures pré-assignées, `AnimatedSprite2D` à la place du `ColorRect Visual`.
+- `base_unit.gd` : `_on_start_death_sequence()` virtual remplace le `queue_free()` direct.
+  Implémentation par défaut = `queue_free()` (comportement inchangé pour les unités non-animées).
+- `wave_spawner.gd` : `enemy_scenes: Array[PackedScene]` — si non vide, pioche aléatoirement.
+  Fallback sur `enemy_scene` (rétrocompatibilité). `lane.tscn` assigne `[demon, blood_monster]`.
+
 ## Phase 15 — Famille Heal
+
+### Fixes post-Phase 15 (fait)
+- **Splitscreen HP contamination** : `spell_bar.gd._ready()` → `hp_fill.material = hp_fill.material.duplicate()`.
+  Cause : le ShaderMaterial était partagé entre les deux instances de SpellBar.
+- **Shield explosion sur déplétion** : check `not has_status("shield") and _shield_timer != null` sorti
+  du `if amount <= 0.0` → l'explosion se déclenche dès que le bouclier tombe à 0, même avec du dégât résiduel.
+- **Shield durée** : 8s → 4s (status_manager + timer).
+- **Shield UI** : barre grise `_shield_bar` dans le globe HP de SpellBar (`_update_shield_bar()` chaque frame).
+  Ratio = `remaining_shield / max_health`, s'affiche depuis le haut du globe.
+- **Manette zone indicator** : `aim.normalized()` → `aim` dans `_process()` —
+  l'indicateur se déplace librement dans le cercle (pas bloqué au bord).
+- **heal_healing_wave supprimé** (doublon de Flash Heal) → `heal_flash_heal` unique soin instantané Heal.
 
 ### 15.4 Bouclier de Rétribution (fait)
 - `heal_retribution_shield.tres` : shield_amount 40, explosion_radius 120, cooldown 12.
 - `hero.gd` : `_shield_accumulated: float`, `_shield_timer: Timer`, `_retribution_radius: float`.
 - `take_damage` : `_shield_accumulated += absorbed`. Si bouclier épuisé + timer actif → `_trigger_retribution_explosion()`.
-- `_cast_retribution_shield` : trigger explosion si bouclier déjà actif, pose `"shield"` 8s, démarre Timer expiration.
+- `_cast_retribution_shield` : trigger explosion si bouclier déjà actif, pose `"shield"` 4s, démarre Timer expiration.
 - `_trigger_retribution_explosion` : retire bouclier, AoE `_shield_accumulated` dégâts dans `_retribution_radius`, `_spawn_retribution_explosion_fx`.
 - `_die()` : cleanup du timer + reset `_shield_accumulated`.
 - `scripts/fx/retribution_explosion.gd` : Node2D avec cercle + arc doré `Color(1.0, 0.9, 0.2)` animé 0→1 en 0.25s.
