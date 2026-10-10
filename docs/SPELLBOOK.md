@@ -208,15 +208,29 @@ directement pour une valeur listée ici.
 
 ## Assist
 
-### assist_speed_boost — Speed Boost
-- **Type :** Actif
-- **Description :** `Augmente la vitesse de déplacement du héros de {value} pendant un court instant.`
-- **cast_range :** `0.0` (instantané sur soi)
+Famille des **passifs d'équipe** : un sort Assist passif profite à tous les
+héros de l'équipe, pas seulement à celui qui l'a équipé. Voir la section
+« Passifs d'équipe — cumul » plus bas. (Exception : Slow Field reste un actif.)
+
+### assist_frost_strikes — Frappes Givrantes
+- **Type :** Passif d'équipe
+- **Description :** `Toutes les 5 auto-attaques, une onde de givre ralentit la cible et les ennemis proches de {value}%.`
+- **cast_range :** `0.0` (passif, pas de cast)
 - **base_values :**
-  - `speed_bonus` : 50.0
-  - `duration` : 3.0
-  - `cooldown` : 8.0
-- **Notes :** Non implémenté.
+  - `slow_percent` : 0.30 — **clé cumulée** (règle de cumul d'équipe)
+  - `slow_duration` : 2.0
+  - `radius` : 70.0
+  - `hits_required` : 5 — **fixe** (ne scale pas avec le rang)
+  - `slow_cap` : 0.60 — **fixe**, plafond du slow cumulé
+- **Notes :**
+  - Chaque héros de l'équipe compte ses propres auto-attaques **réussies**. À la
+    N-ième, onde de givre centrée sur la cible (cible incluse), puis le compteur
+    repart à 0.
+  - `slow_percent` = valeur cumulée de l'équipe, plafonnée à `slow_cap`.
+    `slow_duration` et `radius` = ceux de la meilleure copie de l'équipe.
+  - Le slow **ne s'additionne jamais** sur un même ennemi : si plusieurs ondes
+    (ou un Slow Field) le touchent, c'est le slow le plus fort qui s'applique
+    (règle générale des statuts non cumulables).
 
 ---
 
@@ -238,12 +252,16 @@ directement pour une valeur listée ici.
 ---
 
 ### assist_gold_rush — Gold Rush
-- **Type :** Passif
-- **Description :** `Augmente l'or gagné de {value}%.`
+- **Type :** Passif d'équipe
+- **Description :** `Augmente l'or gagné par l'équipe de {value}%.`
 - **cast_range :** `0.0` (passif, pas de cast)
 - **base_values :**
-  - `gold_bonus_percent` : 0.10
-- **Notes :** Non implémenté.
+  - `gold_bonus_percent` : 0.20 — **clé cumulée** (règle de cumul d'équipe)
+- **Notes :**
+  - S'applique à tout l'or **gagné** par chaque joueur de l'équipe (income passif
+    + kills), pas aux dépenses.
+  - Les fractions d'or sont conservées d'un gain à l'autre (pas de perte d'arrondi).
+  - Le HUD affiche l'income passif bonus inclus.
 
 ---
 
@@ -293,6 +311,33 @@ directement pour une valeur listée ici.
 - **Notes :** Non implémenté.
 
 ---
+
+## Passifs d'équipe — cumul
+
+Quand plusieurs joueurs d'une même équipe ont le **même** passif d'équipe, sa
+**clé cumulée** s'additionne avec décroissance : les copies sont triées de la plus
+forte à la plus faible, et chaque copie supplémentaire vaut **moitié moins** que
+la précédente.
+
+```
+total = 1re × 100% + 2e × 50% + 3e × 25% + 4e × 12.5%
+```
+
+Exemple Gold Rush à 0.20 : 1 copie → +20%, 2 → +30%, 3 → +35%, 4 → +37.5%.
+Le total ne dépasse jamais 2× la meilleure copie.
+
+- Constante : `TeamState.TEAM_STACK_DECAY = 0.5`.
+- Les autres clés (non cumulées) prennent la valeur de la meilleure copie (rang le plus haut).
+- Les passifs d'équipe utilisent la **valeur pure** du spell (pas de bonus de famille
+  d'archétype) — ils ne dépendent pas du héros qui les porte.
+- Des passifs d'équipe **différents** se cumulent normalement entre eux.
+
+## Valeurs fixes
+
+Certaines clés de `base_values` ne scalent pas avec le rang : elles sont lues
+directement (`spell.base_values[key]`) au lieu de `SpellLibrary.get_value()`.
+Elles sont marquées **fixe** dans les fiches (ex. `execute_threshold`,
+`hits_required`, `slow_cap`).
 
 ## Scaling — rappel
 

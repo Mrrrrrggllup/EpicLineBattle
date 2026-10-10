@@ -44,6 +44,9 @@ Lors de l'implémentation d'un nouveau sort dans hero.gd :
   `var heal = SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05`
 - **Tout le reste** (utilitaires, passifs, zones DoT, buffs) :
   `SpellLibrary.get_value(spell, key, -1, self)` — bonus famille uniquement, pas de stat bonus
+- **Passifs d'équipe** (famille Assist) : valeur pure via `TeamState`
+  (`get_stacked_passive_value` / `get_best_team_passive`) — ni bonus famille ni stat bonus.
+- **Valeurs fixes** (marquées "fixe" dans SPELLBOOK.md) : `spell.base_values[key]` direct, sans scaling.
 
 Le paramètre `hero = self` applique le multiplicateur `primary_family_bonus` de l'archétype.
 Les descriptions UI (`LevelUpScreen`, `SpellBar`) n'incluent **pas** `hero` — elles affichent

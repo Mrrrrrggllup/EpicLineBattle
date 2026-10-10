@@ -51,6 +51,7 @@ var _attack_shape: CircleShape2D
 var _l1_prev: bool = false
 var _r1_prev: bool = false
 var _stun_label: Label
+var _frost_hit_count: int = 0
 
 func _ready() -> void:
 	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
@@ -287,12 +288,22 @@ func _clamp_to_range(target_pos: Vector2, max_range: float) -> Vector2:
 		return global_position + global_position.direction_to(target_pos) * max_range
 	return target_pos
 
+## Ennemis de vague + unités envoyées présents dans la lane de CE héros.
+## Les groupes sont globaux au SceneTree : en splitscreen les deux lanes ont les
+## mêmes coordonnées, donc sans filtre player_id un sort toucherait l'autre lane.
+## (Zones/projectiles passent par la physique, isolée par SubViewport : non concernés.)
+func get_lane_hostiles() -> Array[Node2D]:
+	var result: Array[Node2D] = []
+	for grp in [&"enemies", &"player_units"]:
+		for body in get_tree().get_nodes_in_group(grp):
+			if is_instance_valid(body) and body.get("player_id") == player_id:
+				result.append(body)
+	return result
+
 func _find_nearest_in_range(range: float) -> Node2D:
 	var nearest: Node2D = null
 	var nearest_dist := INF
-	for body in get_tree().get_nodes_in_group(&"enemies") + get_tree().get_nodes_in_group(&"player_units"):
-		if not is_instance_valid(body):
-			continue
+	for body in get_lane_hostiles():
 		var d := global_position.distance_to(body.global_position)
 		if d <= range and d < nearest_dist:
 			nearest_dist = d
@@ -417,8 +428,33 @@ func _on_attack_timer_timeout() -> void:
 		get_tree().create_timer(ATTACK_HIT_DELAY).timeout.connect(func() -> void:
 			if is_dead or not is_instance_valid(target):
 				return
+			var hit_pos := target.global_position
 			target.take_damage(attack_damage, player_id)
+			_on_auto_attack_landed(hit_pos)
 		)
+
+# Frappes Givrantes (passif d'équipe Assist) : toutes les N auto-attaques réussies,
+# onde de givre centrée sur la cible. slow_percent cumulé sur l'équipe et plafonné ;
+# durée/rayon = meilleure copie. Le slow ne s'additionne pas sur un ennemi
+# (StatusEffectManager : le plus fort gagne).
+func _on_auto_attack_landed(hit_pos: Vector2) -> void:
+	var team := GameManager.team_of(player_id)
+	var frost := team.get_best_team_passive(&"assist_frost_strikes")
+	if frost == null:
+		_frost_hit_count = 0
+		return
+	_frost_hit_count += 1
+	if _frost_hit_count < int(frost.base_values["hits_required"]):
+		return
+	_frost_hit_count = 0
+	var cap: float = frost.base_values["slow_cap"]
+	var slow_pct := minf(team.get_stacked_passive_value(&"assist_frost_strikes", "slow_percent"), cap)
+	var duration := SpellLibrary.get_value(frost, "slow_duration")
+	var radius := SpellLibrary.get_value(frost, "radius")
+	for body in get_lane_hostiles():
+		if hit_pos.distance_to(body.global_position) <= radius:
+			body.status_manager.apply_status(&"slow", duration, slow_pct, player_id)
+	_spawn_nova_fx(hit_pos, radius, Color(0.5, 0.8, 1.0))
 
 func _find_nearest_enemy() -> Node2D:
 	var nearest: Node2D = null
@@ -490,15 +526,14 @@ func _cast_charge(spell: SpellData, slot_index: int) -> void:
 
 	# Trouve la distance d'arrêt : s'arrête au premier ennemi sur la trajectoire
 	var stop_dist := charge_dist
-	for grp in [&"enemies", &"player_units"]:
-		for body in get_tree().get_nodes_in_group(grp):
-			var to_body := (body as Node2D).global_position - global_position
-			var proj := to_body.dot(charge_dir)
-			if proj < 0.0 or proj > charge_dist + radius:
-				continue
-			var lateral := (to_body - charge_dir * proj).length()
-			if lateral <= radius:
-				stop_dist = minf(stop_dist, maxf(0.0, proj - radius * 0.5))
+	for body in get_lane_hostiles():
+		var to_body := body.global_position - global_position
+		var proj := to_body.dot(charge_dir)
+		if proj < 0.0 or proj > charge_dist + radius:
+			continue
+		var lateral := (to_body - charge_dir * proj).length()
+		if lateral <= radius:
+			stop_dist = minf(stop_dist, maxf(0.0, proj - radius * 0.5))
 
 	var target_pos := (global_position + charge_dir * stop_dist).clamp(Vector2.ZERO, lane_bounds)
 	var travel_time := maxf(0.04, 0.15 * stop_dist / maxf(charge_dist, 1.0))
@@ -510,11 +545,10 @@ func _cast_charge(spell: SpellData, slot_index: int) -> void:
 	tween.tween_property(self, "global_position", target_pos, travel_time)
 	tween.tween_callback(func() -> void:
 		armor = prev_armor
-		for grp2 in [&"enemies", &"player_units"]:
-			for body in get_tree().get_nodes_in_group(grp2):
-				if global_position.distance_to((body as Node2D).global_position) <= radius:
-					body.take_damage(dmg, player_id)
-					body.apply_knockback(charge_dir, kbf)
+		for body in get_lane_hostiles():
+			if global_position.distance_to(body.global_position) <= radius:
+				body.take_damage(dmg, player_id)
+				body.apply_knockback(charge_dir, kbf)
 	)
 	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
 
@@ -536,11 +570,10 @@ func _cast_taunt(spell: SpellData, slot_index: int) -> void:
 	var radius: float = spell.base_values["radius"]
 	var duration: float = spell.base_values["duration"]
 	var debuff := SpellLibrary.get_value(spell, "attack_debuff", -1, self)
-	for group in [&"enemies", &"player_units"]:
-		for body in get_tree().get_nodes_in_group(group):
-			if global_position.distance_to((body as Node2D).global_position) <= radius:
-				body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
-				body.status_manager.apply_status(&"attack_debuff", duration, debuff, player_id)
+	for body in get_lane_hostiles():
+		if global_position.distance_to(body.global_position) <= radius:
+			body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
+			body.status_manager.apply_status(&"attack_debuff", duration, debuff, player_id)
 	visual.modulate = Color(1.5, 1.2, 0.3, 1.0)
 	var tween := create_tween()
 	tween.tween_property(visual, "modulate", Color.WHITE, 0.4)
@@ -578,10 +611,9 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
 	var radius: float = spell.base_values["radius"]
 	var targets: Array = []
-	for grp in [&"enemies", &"player_units"]:
-		for body in get_tree().get_nodes_in_group(grp):
-			if global_position.distance_to((body as Node2D).global_position) <= radius:
-				targets.append(body)
+	for body in get_lane_hostiles():
+		if global_position.distance_to(body.global_position) <= radius:
+			targets.append(body)
 	if targets.is_empty():
 		return
 	var total_dmg := SpellLibrary.get_value(spell, "total_damage", -1, self)
@@ -638,18 +670,18 @@ func _trigger_retribution_explosion() -> void:
 	if _shield_accumulated <= 0.0:
 		_shield_accumulated = 0.0
 		return
-	for grp in [&"enemies", &"player_units"]:
-		for body in get_tree().get_nodes_in_group(grp):
-			if global_position.distance_to((body as Node2D).global_position) <= _retribution_radius:
-				body.take_damage(_shield_accumulated, player_id)
-	_spawn_retribution_explosion_fx(_retribution_radius)
+	for body in get_lane_hostiles():
+		if global_position.distance_to(body.global_position) <= _retribution_radius:
+			body.take_damage(_shield_accumulated, player_id)
+	_spawn_nova_fx(global_position, _retribution_radius, Color(1.0, 0.9, 0.2))
 	_shield_accumulated = 0.0
 
-func _spawn_retribution_explosion_fx(radius: float) -> void:
+func _spawn_nova_fx(pos: Vector2, radius: float, color: Color) -> void:
 	var fx: Node2D = preload("res://scripts/fx/retribution_explosion.gd").new()
 	fx.set("radius", radius)
+	fx.set("color", color)
 	get_parent().add_child(fx)
-	fx.global_position = global_position
+	fx.global_position = pos
 	var tween := fx.create_tween()
 	tween.tween_property(fx, "_progress", 1.0, 0.25)
 	tween.tween_callback(fx.queue_free)

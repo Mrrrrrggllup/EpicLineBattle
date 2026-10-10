@@ -32,7 +32,7 @@ func _ready() -> void:
 	EventBus.wave_countdown.connect(_on_wave_countdown)
 	var ps := GameManager.player(player_id)
 	var ts := GameManager.team_of(player_id)
-	_income_per_tick = ps.get_income_per_tick()
+	_income_per_tick = ps.get_effective_income_per_tick()
 	_on_wave_started(player_id, ps.current_wave)
 	_on_base_health_changed(ts.team_id, ts.base_health, TeamState.BASE_MAX_HEALTH)
 	_on_gold_changed(player_id, ps.gold)

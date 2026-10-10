@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = &"assist_gold_rush"
 name = "Gold Rush"
-description = "Augmente l'or gagné de {value}%."
+description = "Augmente l'or gagné par l'équipe de {value}%."
 family = &"Assist"
 base_values = {
-"gold_bonus_percent": 0.10
+"gold_bonus_percent": 0.20
 }
 level = 1
 is_passive = true

@@ -1027,6 +1027,53 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 19 — Familles de spells restantes
+
+Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles prévu).
+
+### 19.0 Fix splitscreen — sorts qui touchaient l'autre lane (fait — à valider en jeu)
+- Cause : Taunt, Charge (arrêt + impact), Vol de Vie, explosion du Bouclier de
+  Rétribution, Execute/`cast_range` (`_find_nearest_in_range`) et Chain Lightning
+  parcouraient `get_nodes_in_group("enemies"/"player_units")` — groupes globaux au
+  SceneTree. Les deux lanes ayant les mêmes coordonnées, un sort pouvait toucher les
+  ennemis de l'adversaire situés au même endroit dans son SubViewport.
+- Fix : `hero.get_lane_hostiles()` filtre sur `player_id` (= lane du héros) ; tous les
+  sorts concernés passent par elle. `ChainLightning._find_nearest()` reçoit la liste
+  de candidats au lieu du SceneTree.
+- Non concernés : zones (`Zone`), Fireball, auto-attaque — détection physique, isolée
+  par SubViewport.
+- À tester en splitscreen : les deux héros au même endroit de leur lane, lancer Taunt /
+  Vol de Vie / Chain Lightning côté J1 → aucun effet sur les ennemis de J2.
+
+### 19.1 Assist = passifs d'équipe (fait — à valider en jeu)
+- Design : les passifs Assist profitent à **toute l'équipe** (cœur du jeu = multi).
+  Slow Field reste un actif (exception assumée, à revoir plus tard).
+- **Cumul d'équipe** (`TeamState`) : copies d'un même passif triées desc, pondérées
+  1 / 0.5 / 0.25… (`TEAM_STACK_DECAY`). Total ≤ 2× la meilleure copie. Valeur pure
+  (pas de bonus de famille). API : `get_team_passive_copies`, `get_best_team_passive`,
+  `get_stacked_passive_value`.
+- **Speed Boost supprimé** (`assist_speed_boost.tres`) — jugé trop faible pour être pick.
+- **Frappes Givrantes** (`assist_frost_strikes.tres`, nouveau) : toutes les 5 auto-attaques
+  réussies d'un héros, onde de givre centrée sur la cible → slow 30% / 2s / rayon 70.
+  `slow_percent` cumulé sur l'équipe, plafonné à `slow_cap` 0.60. `hits_required` et
+  `slow_cap` fixes (pas de scaling). Compteur `_frost_hit_count` par héros dans `hero.gd`
+  (`_on_auto_attack_landed`). FX : nova bleue (réutilise `retribution_explosion.gd`,
+  désormais avec `color` paramétrable → `hero._spawn_nova_fx(pos, radius, color)`).
+  Cibles via `get_lane_hostiles()` (lane du héros uniquement).
+- **Gold Rush** (`assist_gold_rush.tres`) : 0.10 → **0.20**, passif d'équipe.
+  `PlayerState.add_gold()` multiplie l'or gagné par `get_gold_multiplier()`, fractions
+  conservées (`_gold_remainder`). HUD : income affiché bonus inclus
+  (`get_effective_income_per_tick()`), mis à jour quand un coéquipier change de sort.
+- **StatusEffectManager** : statuts non cumulables → **le plus fort gagne** (avant : le
+  dernier appliqué écrasait la valeur, un slow 30% pouvait remplacer un slow 40%).
+- À tester :
+  - Draft Assist → Gold Rush : HUD passe de "+5/20s" à "+6/20s" ; un kill (5 or) donne 6.
+  - Frappes Givrantes : la 5e auto-attaque déclenche une nova bleue, les ennemis autour
+    de la cible sont teintés bleu et ralentis ~2s. Le compteur repart à 0.
+  - Slow Field + Frappes : un ennemi dans le Slow Field (40%) touché par une nova (30%)
+    reste à 40%.
+  - Icônes SVG absentes pour `assist_frost_strikes` / `assist_gold_rush` → fallback texte.
+
 ## Phase 18 — Mode Survie & Améliorations visuelles
 
 ### 18.1 Mode Survie (fait)
@@ -1326,6 +1373,33 @@ confirmer que tout fonctionne ensemble sans régression.
   sans cooldown si absente.
 
 ## Pistes futures
+
+### Gros chantier — Roster de monstres + arbre de tiers (style Hero Line Wars)
+Objectif final : remplacer les 2 unités envoyables actuelles (Mêlée / Distance) par
+un vrai roster façon Hero Line Wars.
+- ~10 monstres de base (tier 1), chacun avec une identité propre (stats, rôle,
+  coût, income apporté, visuel animé).
+- Un **arbre de monstres** : des améliorations achetées débloquent des monstres
+  de tiers supérieurs (plus chers, plus forts, plus d'income).
+- Impacts prévisibles : `spawn_panel.get_wheel_entries()` dynamique (selon les tiers
+  débloqués), roue radiale à plus de segments ou à pages, données des monstres en
+  `Resource` `.tres` (même pattern que `SpellLibrary` / `HeroLibrary`), source de
+  vérité dédiée type `docs/MONSTERS.md`, IA de survie à adapter (achats par tier),
+  équilibrage de `PlayerState.add_income()` par monstre.
+- **Arbre de tiers par joueur** (décidé) : cohérent avec l'income, déjà par joueur
+  (`PlayerState.income_level`). Chaque joueur débloque ses propres tiers → stocké
+  dans `PlayerState`.
+- **Amélioration de la vague neutre** (décidé) : upgrade **chère, au niveau de
+  l'équipe** (`TeamState`), avec éventuellement une **cagnotte commune** où chaque
+  joueur de l'équipe contribue son or jusqu'à atteindre le prix. Elle renforce les
+  vagues neutres (`WaveSpawner` : stats, nombre, voire composition par tier).
+  **Offensive** (décidé) : elle renforce les vagues neutres qui arrivent **chez
+  l'équipe adverse**, jamais les siennes. Aujourd'hui chaque lane a ses propres
+  vagues qui attaquent son propriétaire → le `WaveSpawner` d'une lane devra lire le
+  niveau d'upgrade de l'équipe **adverse**.
+- À cadrer :
+  - Les vagues neutres puisent-elles dans le roster de monstres (par tier) ?
+  - Cagnotte : contribution libre ou parts imposées ? Remboursement si non atteinte ?
 - Icône héro à gauche du globe HP dans la SpellBar, avec le niveau dessus.
 - Tours (construction, ciblage, upgrades).
 - Multi-lignes / `PlayerState` (cf. "Notes pour les phases futures" dans

@@ -7,10 +7,15 @@ func apply_status(id: StringName, duration: float, value: float, source_player_i
 	if stacks:
 		active_statuses.append(StatusEffect.new(id, duration, value, source_player_id, true))
 		return
+	# Non cumulable : le plus fort gagne. Un statut plus faible n'écrase jamais
+	# un plus fort (ex. Frappes Givrantes 30% sur un Slow Field 40%).
 	var existing := _find(id)
 	if existing:
-		existing.remaining = maxf(existing.remaining, duration)
-		existing.value = value
+		if value > existing.value:
+			existing.value = value
+			existing.remaining = duration
+		elif is_equal_approx(value, existing.value):
+			existing.remaining = maxf(existing.remaining, duration)
 	else:
 		active_statuses.append(StatusEffect.new(id, duration, value, source_player_id, false))
 

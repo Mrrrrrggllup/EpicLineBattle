@@ -67,16 +67,30 @@ librement sur le terrain pour les intercepter.
     à 0 PV. Guard `is_eliminated` pour idempotence.
   - `reset()` : restaure `base_health`, remet `is_eliminated = false`, émet
     `base_health_changed`.
+  - **Passifs d'équipe** (famille Assist, Phase 19.1) :
+    - `get_team_passive_copies(spell_id)` : toutes les copies équipées dans l'équipe.
+    - `get_best_team_passive(spell_id)` : copie de plus haut rang (ou `null`).
+    - `get_stacked_passive_value(spell_id, key)` : cumul décroissant — copies triées
+      desc, pondérées 1, 0.5, 0.25… (`TEAM_STACK_DECAY = 0.5`). Valeur pure, sans
+      bonus de famille. Règle détaillée dans `docs/SPELLBOOK.md`.
+    - Les effets lisent ces valeurs **à la volée** (pas de cache) : aucun recalcul
+      à déclencher quand un coéquipier change de sort.
   - En 1v1 : `team_id == player_id` — comportement identique à l'ancienne
     implémentation base dans PlayerState.
 - **PlayerState** (`scripts/core/player_state.gd`, `class_name PlayerState`, Node) :
   état per-joueur. Instancié et géré par `GameManager`.
   - Champs : `player_id`, `gold`, `hero_level`, `hero_xp`, `current_wave`,
     `spell_book: SpellBook`, `stats: MatchStats`.
-  - Constantes : `PASSIVE_INCOME_AMOUNT/INTERVAL` (**20s** depuis Phase 18.2), `BASE_XP` (20),
-    `XP_LEVEL_EXPONENT` (1.5).
+  - Constantes : `PASSIVE_INCOME_BASE` (5) / `PASSIVE_INCOME_INTERVAL` (**20s** depuis Phase 18.2),
+    `BASE_XP` (20), `XP_LEVEL_EXPONENT` (1.5).
   - Méthodes : `add_gold()`, `spend_gold()`, `add_xp()`, `start_next_wave()`,
-    `xp_required_for_level()`, `reset()`.
+    `xp_required_for_level()`, `add_income()`, `reset()`.
+  - `add_gold(amount)` = or **gagné** : multiplié par `get_gold_multiplier()`
+    (1 + Gold Rush cumulé de l'équipe), fractions conservées dans `_gold_remainder`.
+    `spend_gold()` n'est pas affecté.
+  - `get_income_per_tick()` = income brut ; `get_effective_income_per_tick()` = bonus
+    inclus (affiché par le HUD via `income_changed`, ré-émis sur `spells_changed`
+    d'un coéquipier).
   - `reset()` recrée `stats = MatchStats.new()` (remise à zéro des statistiques).
   - Émet tous les signaux per-joueur via EventBus avec `player_id` en premier.
   - Income passif géré par un Timer interne créé dans `_ready()`.
@@ -290,8 +304,14 @@ librement sur le terrain pour les intercepter.
     (joueur 1) bloquent le cast en mode rank-up/roue. Sinon : `[p2_]spell_1/2/3/4`
     → `_try_cast_slot(i)` — vérifie slot non null/non passif/cooldown libre/cible
     dans cast_range (si spell non zone).
-  - `_find_nearest_in_range(range: float) -> Node2D` : cherche dans les groupes
-    `enemies` et `player_units`, retourne le plus proche dans `range`, ou `null`.
+  - `get_lane_hostiles() -> Array[Node2D]` : **seul point d'accès** aux cibles
+    hostiles par groupe — `enemies` + `player_units` filtrés sur
+    `body.player_id == player_id` (= lane du héros). Les groupes sont globaux au
+    SceneTree et les deux lanes du splitscreen partagent les mêmes coordonnées :
+    tout sort qui cherche des cibles par distance DOIT passer par cette méthode.
+    (Zones/projectiles/AttackArea utilisent la physique, isolée par SubViewport.)
+  - `_find_nearest_in_range(range: float) -> Node2D` : plus proche de
+    `get_lane_hostiles()` dans `range`, ou `null`.
   - `_zone_spell_ids: Array[StringName]` : ids des sorts de zone posée qui bypass
     le check de cible (`assist_slow_field`, `dps_fire_pit`). Initialisé dans `_ready()`.
   - `HealthBar` (instance de `health_bar.tscn`) au-dessus du héros, mise à
@@ -441,7 +461,9 @@ librement sur le terrain pour les intercepter.
   - Tank : `tank_iron_skin` (passif, implémenté en Phase 3.5), `tank_taunt`.
   - Heal : `heal_flash_heal` (actif, Phase 15.1), `heal_sanctuary` (zone, Phase 15.2),
     `heal_life_drain` (drain, Phase 15.3), `heal_retribution_shield` (bouclier, Phase 15.4).
-  - Assist : `assist_speed_boost` (actif), `assist_gold_rush` (passif).
+  - Assist (passifs d'équipe + 1 actif) : `assist_slow_field` (actif, zone),
+    `assist_gold_rush` (passif d'équipe, Phase 19.1), `assist_frost_strikes`
+    (passif d'équipe, Phase 19.1 — remplace `assist_speed_boost`, supprimé).
   - Fortify : `fortify_base_shield` (passif), `fortify_reinforced_walls` (passif).
   - Ultis (pool commun, `is_ulti = true`) : `ulti_meteor_strike`,
     `ulti_mass_heal`.
@@ -715,8 +737,11 @@ TELEGRAPHED), et les attaques télégraphiées des mobs — même système, Call
 - `active_statuses: Array[StatusEffect]` : liste des effets actifs.
 - **API** :
   - `apply_status(id, duration, value, source_player_id=-1, stacks=false)` :
-    si `stacks=false` (défaut), rafraîchit un effet existant (remaining = max des
-    deux, value mise à jour) ou en crée un nouveau. Si `stacks=true`, empile
+    si `stacks=false` (défaut), **le plus fort gagne** : une valeur plus forte
+    remplace l'effet existant (value + remaining = duration), une valeur égale
+    rafraîchit (remaining = max des deux), une valeur plus faible est ignorée —
+    jamais d'addition ni de downgrade (ex. 2 ondes de givre ou onde + Slow Field
+    sur le même ennemi). Sinon crée un nouvel effet. Si `stacks=true`, empile
     toujours un nouvel effet.
   - `has_status(id)` → bool : vrai si au moins un effet avec cet id est actif.
   - `get_status_value(id)` → float : valeur du premier effet non-stackable

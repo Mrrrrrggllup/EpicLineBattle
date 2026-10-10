@@ -13,14 +13,16 @@ static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
 	var cast_range_val: float = spell.cast_range
 	var caster_pid: int = caster.player_id
 
-	var first := _find_nearest(caster.global_position, cast_range_val, [], caster.get_tree())
+	# Uniquement les ennemis de la lane du lanceur (cf. hero.get_lane_hostiles).
+	var candidates: Array[Node2D] = caster.get_lane_hostiles()
+	var first := _find_nearest(caster.global_position, cast_range_val, [], candidates)
 	if not first:
 		return
 
 	var targets: Array[Node] = [first]
 	for _i in chain_count:
 		var prev := targets.back() as Node2D
-		var next := _find_nearest(prev.global_position, chain_range, targets, caster.get_tree())
+		var next := _find_nearest(prev.global_position, chain_range, targets, candidates)
 		if not next:
 			break
 		targets.append(next)
@@ -41,13 +43,13 @@ static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
 	tween.tween_property(node, "_alpha", 0.0, 0.3)
 	tween.tween_callback(node.queue_free)
 
-static func _find_nearest(from: Vector2, max_dist: float, exclude: Array, tree: SceneTree) -> Node2D:
+static func _find_nearest(from: Vector2, max_dist: float, exclude: Array, candidates: Array[Node2D]) -> Node2D:
 	var nearest: Node2D = null
 	var nearest_dist := INF
-	for body in tree.get_nodes_in_group(&"enemies") + tree.get_nodes_in_group(&"player_units"):
+	for body in candidates:
 		if not is_instance_valid(body) or body in exclude:
 			continue
-		var d := from.distance_to((body as Node2D).global_position)
+		var d := from.distance_to(body.global_position)
 		if d <= max_dist and d < nearest_dist:
 			nearest_dist = d
 			nearest = body

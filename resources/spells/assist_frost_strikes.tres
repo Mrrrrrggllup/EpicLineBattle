@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"assist_frost_strikes"
+name = "Frappes Givrantes"
+description = "Toutes les 5 auto-attaques, une onde de givre ralentit la cible et les ennemis proches de {value}%."
+family = &"Assist"
+base_values = {
+"slow_percent": 0.30,
+"slow_duration": 2.0,
+"radius": 70.0,
+"hits_required": 5.0,
+"slow_cap": 0.60
+}
+level = 1
+is_passive = true
+is_ulti = false
+modifiers = []
