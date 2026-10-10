@@ -561,6 +561,7 @@ confirmer que tout fonctionne ensemble sans régression.
 - `FrontIndicator` (ColorRect blanc, enfant de Visual, côté droit) : indicateur
   visuel du sens du regard.
 - Attaque automatique limitée au demi-espace avant (`facing.dot(to_body) >= 0`).
+  ⚠️ Retiré en Phase 18.6 : le héros attaque désormais à 360°.
 - Spells (fireball) tirés dans `Vector2.from_angle(visual.rotation)` au lieu
   de la direction souris directe.
 
@@ -1084,6 +1085,18 @@ confirmer que tout fonctionne ensemble sans régression.
   - Icon absente : `icon_rect.texture = null`, `SpellLabel.text = nom.substr(0,7)`, visible.
 - `_on_spell_equipped` et `_on_spells_changed` appellent `_set_slot_icon()`.
 - SVG importés via Godot depuis `assets/sprites/icons/` au premier lancement.
+
+### 18.6 Attaque héros — 360° + délai de frappe + échelle sprite (fait)
+- `hero.gd._find_nearest_enemy()` : suppression du filtre demi-espace avant
+  (`facing.dot(to_body) < 0`) → le héros attaque l'ennemi le plus proche dans
+  toutes les directions.
+- `hero.gd._on_attack_timer_timeout()` : `hero_attacked` émis tout de suite
+  (déclenche l'anim), dégâts appliqués après `ATTACK_HIT_DELAY = 0.25s` via
+  `create_timer` — annulés si le héros est mort ou la cible libérée.
+- Setter `archetype` : `attack_timer.start()` après `_recalculate_base_stats()`.
+- `hero_archetype.gd` : nouvel export `sprite_scale: float = 1.0` ;
+  `hero_visual.gd` l'applique à l'`AnimatedSprite2D` (fallback 1.0 si ≤ 0).
+  `hero_ranged.tres` : `sprite_scale = 0.7` (kobold 148px trop grand).
 
 ### Fix — Main menu centrage (fait)
 - `ContentBox` (VBoxContainer du menu principal) : `offset_left = -320`, `offset_right = 320`

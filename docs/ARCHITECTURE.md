@@ -272,7 +272,11 @@ librement sur le terrain pour les intercepter.
   - Attaque automatique : toutes les `attack_cooldown` secondes, cible le
     corps le plus proche dans `AttackArea` (rayon `attack_range`,
     `collision_mask = 6`) appartenant au groupe `enemies` ou `player_units`,
-    **dans le demi-espace avant** du héros (`facing.dot(to_body) >= 0`).
+    **dans toutes les directions** (plus de restriction au demi-espace avant).
+    `hero_attacked` est émis immédiatement (lance l'anim d'attaque), puis les
+    dégâts sont appliqués après `ATTACK_HIT_DELAY = 0.25s` pour coller à
+    l'animation — annulés si le héros meurt ou si la cible n'est plus valide
+    entre-temps. L'`AttackTimer` est (re)démarré dans le setter `archetype`.
   - Spells : direction = `Vector2.from_angle(visual.rotation)` (suit le regard).
   - HP (`max_health`/`health`) : `take_damage(amount)` applique `armor`
     (`amount = maxf(amount * (1.0 - armor), 0.0)`) avant de déduire les PV.
@@ -381,6 +385,9 @@ librement sur le terrain pour les intercepter.
   - Bonus de famille de spell : `primary_spell_family: StringName` (ex: `&"DPS"`, `&"Tank"`),
     `primary_family_bonus: float` (multiplicateur, défaut 1.0). Appliqué par
     `SpellLibrary.get_value()` quand `hero` est passé en paramètre.
+  - Sprites : `sprite_idle/run/attack/hurt/death: Texture2D` (strips horizontaux),
+    `sprite_frame_width/height: int`, `sprite_scale: float` (défaut 1.0, appliqué
+    à l'`AnimatedSprite2D` par `hero_visual.gd` — 0.7 pour le Distance).
 - Archétypes disponibles (3 `.tres` dans `resources/heroes/`) :
   - **Tank** (`hero_tank`) : PV 80 (+8/niv), armor 20% (+1%/niv),
     ATK 4 (+0.5/niv), portée 60 — résistant, soutien de ligne.
