@@ -60,6 +60,10 @@ var _ray_damage_per_tick: float = 0.0
 var _ray_length: float = 0.0
 var _ray_width: float = 0.0
 const RAY_TICK: float = 0.25
+# Colosse (ulti Tank, transformation temporaire)
+var _colossus_timer: Timer
+var _colossus_health_bonus: float = 0.0  # ratio de PV max en plus, 0 = inactif
+var _colossus_knockback: float = 0.0
 
 func _ready() -> void:
 	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
@@ -78,6 +82,10 @@ func _ready() -> void:
 	_stun_label.position = Vector2(-8.0, -50.0)
 	_stun_label.visible = false
 	add_child(_stun_label)
+	_colossus_timer = Timer.new()
+	_colossus_timer.one_shot = true
+	_colossus_timer.timeout.connect(_end_colossus)
+	add_child(_colossus_timer)
 	# 4 slots actifs + slot ulti (index SpellBook.ULTI_SLOT)
 	for i in SpellBook.ACTIVE_SLOT_COUNT + 1:
 		var t := Timer.new()
@@ -100,6 +108,9 @@ func _ready() -> void:
 		&"ulti_meteor_strike": _cast_meteor_strike,
 		&"ulti_frenzy": _cast_frenzy,
 		&"ulti_burning_ray": _cast_burning_ray,
+		&"ulti_earthquake": _cast_earthquake,
+		&"ulti_fortress": _cast_fortress,
+		&"ulti_colossus": _cast_colossus,
 	}
 	_passive_handlers = {
 		&"tank_iron_skin": _passive_iron_skin,
@@ -121,7 +132,7 @@ func _recalculate_base_stats() -> void:
 	if archetype == null:
 		return
 	var lvl_bonus := GameManager.player(player_id).hero_level - 1
-	var new_max_health := archetype.base_health + archetype.health_per_level * lvl_bonus
+	var new_max_health := (archetype.base_health + archetype.health_per_level * lvl_bonus) * (1.0 + _colossus_health_bonus)
 	var ratio := health / max_health if max_health > 0.0 else 1.0
 	max_health = new_max_health
 	health = clamp(new_max_health * ratio, 1.0, new_max_health)
@@ -427,7 +438,9 @@ func take_damage(amount: float) -> void:
 		_die()
 
 func _update_status_visuals() -> void:
-	if status_manager.has_status(&"shield"):
+	if status_manager.has_status(&"invulnerable"):
+		visual.modulate = Color(1.5, 1.5, 1.8, 1.0)
+	elif status_manager.has_status(&"shield"):
 		visual.modulate = Color(1.0, 0.85, 0.2, 1.0)
 	elif status_manager.has_status(&"slow"):
 		visual.modulate = Color(0.7, 0.8, 1.0, 1.0)
@@ -458,6 +471,8 @@ func _on_attack_timer_timeout() -> void:
 				return
 			var hit_pos := target.global_position
 			target.take_damage(attack_damage, player_id)
+			if _colossus_knockback > 0.0 and is_instance_valid(target) and target.has_method("apply_knockback"):
+				target.apply_knockback(global_position.direction_to(hit_pos), _colossus_knockback)
 			var lifesteal := status_manager.get_status_value(&"lifesteal")
 			if lifesteal > 0.0:
 				_heal(attack_damage * lifesteal)
@@ -525,6 +540,9 @@ func _die() -> void:
 		_shield_timer = null
 	_shield_accumulated = 0.0
 	_stop_burning_ray()
+	if _colossus_health_bonus > 0.0:
+		_colossus_timer.stop()
+		_end_colossus()
 	health = 0.0
 	visual.visible = false
 	health_bar.visible = false
@@ -712,9 +730,15 @@ func _trigger_retribution_explosion() -> void:
 	if _shield_accumulated <= 0.0:
 		_shield_accumulated = 0.0
 		return
+	# Dégâts absorbés RÉPARTIS entre les ennemis touchés (pas la totalité à chacun)
+	var targets: Array[Node2D] = []
 	for body in get_lane_hostiles():
 		if global_position.distance_to(body.global_position) <= _retribution_radius:
-			body.take_damage(_shield_accumulated, player_id)
+			targets.append(body)
+	if not targets.is_empty():
+		var dmg_per := _shield_accumulated / targets.size()
+		for body in targets:
+			body.take_damage(dmg_per, player_id)
 	_spawn_nova_fx(global_position, _retribution_radius, Color(1.0, 0.9, 0.2))
 	_shield_accumulated = 0.0
 
@@ -802,3 +826,64 @@ func _stop_burning_ray() -> void:
 	if is_instance_valid(_ray_line):
 		_ray_line.queue_free()
 	_ray_line = null
+
+# --- Ultis Tank ---
+
+func _cast_earthquake(spell: SpellData, slot_index: int) -> void:
+	var dmg := SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
+	var stun_dur := SpellLibrary.get_value(spell, "stun_duration", -1, self)
+	var radius := SpellLibrary.get_value(spell, "radius", -1, self)
+	for body in get_lane_hostiles():
+		if global_position.distance_to(body.global_position) <= radius:
+			body.take_damage(dmg, player_id)
+			if is_instance_valid(body):
+				body.status_manager.apply_status(&"stun", stun_dur, 1.0, player_id)
+	_spawn_nova_fx(global_position, radius, Color(0.75, 0.5, 0.25))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_fortress(spell: SpellData, slot_index: int) -> void:
+	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
+	status_manager.apply_status(&"invulnerable", duration, 1.0, player_id)
+	# Taunt de TOUTE la lane : les ennemis convergent vers le héros (BaseUnit cible hero_{player_id})
+	for body in get_lane_hostiles():
+		body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
+	_spawn_nova_fx(global_position, 140.0, Color(1.0, 0.95, 0.7))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+## Colosse : +X% PV max (les PV gagnés s'ajoutent aux PV courants), sprite agrandi,
+## auto-attaques avec knockback. Le bonus est intégré à _recalculate_base_stats()
+## via _colossus_health_bonus → reste correct si le héros monte de niveau pendant.
+func _cast_colossus(spell: SpellData, slot_index: int) -> void:
+	if _colossus_health_bonus > 0.0:
+		_end_colossus()  # recast pendant l'effet : on repart proprement
+	var old_health := health
+	var old_max := max_health
+	_colossus_health_bonus = SpellLibrary.get_value(spell, "health_bonus", -1, self)
+	_colossus_knockback = SpellLibrary.get_value(spell, "knockback_force", -1, self)
+	_recalculate_base_stats()
+	health = minf(old_health + (max_health - old_max), max_health)
+	health_bar.set_ratio(health / max_health)
+	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	_tween_hero_visual_scale(SpellLibrary.get_value(spell, "size_scale"))
+	_colossus_timer.start(SpellLibrary.get_value(spell, "duration", -1, self))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _end_colossus() -> void:
+	if _colossus_health_bonus <= 0.0:
+		return
+	var old_health := health
+	_colossus_health_bonus = 0.0
+	_colossus_knockback = 0.0
+	_recalculate_base_stats()
+	# PV courants clampés au nouveau max (pas de remise à l'échelle proportionnelle)
+	health = clampf(old_health, minf(1.0, max_health), max_health)
+	health_bar.set_ratio(health / max_health)
+	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	_tween_hero_visual_scale(1.0)
+
+func _tween_hero_visual_scale(target_scale: float) -> void:
+	var hero_visual := get_node_or_null("HeroVisual") as Node2D
+	if hero_visual == null:
+		return
+	var tween := create_tween()
+	tween.tween_property(hero_visual, "scale", Vector2(target_scale, target_scale), 0.25)

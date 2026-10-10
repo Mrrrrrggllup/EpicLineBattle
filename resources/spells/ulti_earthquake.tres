@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ulti_earthquake"
+name = "Séisme"
+description = "Frappe le sol : {value} dégâts et étourdit les ennemis autour du héros."
+family = &"Tank"
+base_values = {
+"damage": 40.0,
+"stun_duration": 2.0,
+"radius": 180.0,
+"cooldown": 50.0
+}
+level = 1
+is_passive = false
+is_ulti = true
+modifiers = []

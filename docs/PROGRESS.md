@@ -1107,6 +1107,36 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
   - Manette : croix haut/bas zoome, R1 lance l'ulti.
   - Monter un sort de rang ne change plus son cooldown.
 
+### 19.3 Ultis Tank (fait — à valider en jeu)
+- **Séisme** (`ulti_earthquake.tres`) : `damage + atk*0.3` + stun 2s dans un rayon de
+  180 autour du héros, nova brune.
+- **Forteresse** (`ulti_fortress.tres`) : statut `invulnerable` 4s (héros teinté blanc
+  bleuté) + taunt de **tous** les ennemis de la lane pendant 4s.
+- **Colosse** (`ulti_colossus.tres`) : +50% PV max 8s, PV gagnés ajoutés aux PV
+  courants ; sprite ×1.5 (tween 0.25s) ; auto-attaques avec knockback 250. Bonus intégré
+  à `_recalculate_base_stats()` (`_colossus_health_bonus`) → compatible level up pendant
+  l'effet. Fin : PV max restaurés, PV courants clampés. Coupé à la mort.
+- À tester (console) : `ulti ulti_earthquake` / `ulti_fortress` / `ulti_colossus`, `nocd`, `R`.
+  - Séisme : ennemis proches 💫 2s.
+  - Forteresse : tous les ennemis de la lane foncent sur le héros, aucun dégât subi.
+  - Colosse : globe HP max +50%, héros plus gros, ennemis repoussés à chaque coup ;
+    après 8s retour à la normale.
+
+### 19.3b Rééquilibrage Heal + infobulles SpellBar (fait — à valider en jeu)
+- Constat : les ennemis de vague ont **10 PV** (valeur par défaut de `BaseUnit`, aucune
+  scène ennemie ne la surcharge) → tout sort ≥ 10 dégâts one-shot. À traiter avec le
+  chantier roster de monstres.
+- **Bouclier de Rétribution** : `shield_amount` 40 → 25 ; l'explosion **répartit** les
+  dégâts absorbés entre les ennemis touchés (avant : la totalité à chacun → one-shot de zone).
+- **Vol de Vie** : `total_damage` 30 → 20, `cooldown` 8 → 10.
+- **Infobulle SpellBar** (souris, joueur 0) : survol d'un slot équipé → panneau au-dessus
+  du slot : nom + rang, type (Actif / Passif / Passif d'équipe / Ultime) + famille,
+  description (valeur pure, comme LevelUpScreen), recharge et portée. Détection par
+  `get_global_rect().has_point(souris)` dans `_process` (robuste aux enfants qui
+  captent la souris), texte reconstruit seulement si slot/spell/rang change.
+- À tester : survoler chaque slot (dont l'ulti) ; slot vide → rien ; tooltip ne sort pas
+  de l'écran ; le Bouclier n'one-shot plus un groupe ; Vol de Vie moins fort.
+
 ### Outil — Console de debug (fait — à valider en jeu)
 - Autoload `DebugConsole` (`scripts/debug/debug_console.gd`). Solo + survie
   uniquement, builds debug uniquement. Touche `²` ou `F1` ; jeu en pause pendant
@@ -1119,7 +1149,10 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
   - `base`, `base+N` — répare la base.
   - `heal`, `god` (invulnérable on/off), `kill` (tue la lane, gains inclus),
     `cd` (reset cooldowns), `nocd` (sans cooldown on/off).
-  - `spells`, `spell <id> [1-4]`, `ulti <id>`, `rank <1-4|r>`.
+  - `help spell` / `spells` (liste dynamique par famille, depuis `SpellLibrary` ; actifs
+    et ultis sans handler marqués "non codé"), `spell <id> [1-4]`, `ulti <id>`,
+    `rank <1-4|r>`.
+  - Ctrl+V géré à la main (le paste natif du LineEdit ne passait pas).
 - Ajouts dans le jeu : `PlayerState.debug_xp/gold_multiplier`, `SpellBook.force_equip()`,
   `SpellLibrary.get_by_id()`, `TeamState.heal_base()`, `hero.reset_cooldowns()`, statut
   générique `invulnerable` dans `hero.take_damage()` (réutilisable par Forteresse).

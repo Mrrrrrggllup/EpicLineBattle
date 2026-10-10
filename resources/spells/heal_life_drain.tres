@@ -9,9 +9,9 @@ name = "Vol de Vie"
 description = "Draine {value} PV répartis sur tous les ennemis proches."
 family = &"Heal"
 base_values = {
-"total_damage": 30.0,
+"total_damage": 20.0,
 "radius": 150.0,
-"cooldown": 8.0
+"cooldown": 10.0
 }
 level = 1
 is_passive = false

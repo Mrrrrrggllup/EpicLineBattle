@@ -32,6 +32,11 @@ var _rank_tweens: Array = []
 var _pending_rank_up_level: int = 0
 var _hero: Node = null
 var _shield_bar: ColorRect = null
+var _slot_panels: Array[Control] = []
+# Infobulle au survol souris d'un slot (joueur 0 uniquement)
+var _tooltip: PanelContainer
+var _tooltip_label: RichTextLabel
+var _tooltip_key: String = ""  # "slot:id:rang" affiché, pour ne pas reconstruire le texte chaque frame
 
 func _ready() -> void:
 	_hero = get_tree().get_first_node_in_group("hero_" + str(player_id))
@@ -60,6 +65,7 @@ func _ready() -> void:
 	var row := $MainContainer/Row
 	for i in slot_names.size():
 		var panel := row.get_node(slot_names[i])
+		_slot_panels.append(panel as Control)
 		_cooldown_overlays.append(panel.get_node("CooldownOverlay") as ColorRect)
 		_spell_labels.append(panel.get_node("SpellLabel") as Label)
 		_level_labels.append(panel.get_node("LevelLabel") as Label)
@@ -97,6 +103,7 @@ func _ready() -> void:
 	_on_hero_xp_changed(player_id, ps.hero_xp, ps.xp_required_for_level(ps.hero_level), ps.hero_level)
 
 	_update_key_labels()
+	_build_tooltip()
 
 func _process(_delta: float) -> void:
 	if _hero == null:
@@ -105,6 +112,96 @@ func _process(_delta: float) -> void:
 			_update_stats_label()
 	_update_cooldown_overlay()
 	_update_shield_bar()
+	_update_tooltip()
+
+# --- Infobulle des spells ---
+
+func _build_tooltip() -> void:
+	_tooltip = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.06, 0.1, 0.95)
+	style.border_color = Color(0.45, 0.45, 0.55, 0.9)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(8.0)
+	_tooltip.add_theme_stylebox_override("panel", style)
+	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tooltip.visible = false
+	_tooltip_label = RichTextLabel.new()
+	_tooltip_label.bbcode_enabled = true
+	_tooltip_label.fit_content = true
+	_tooltip_label.scroll_active = false
+	_tooltip_label.custom_minimum_size = Vector2(260.0, 0.0)
+	_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tooltip_label.add_theme_font_size_override("normal_font_size", 13)
+	_tooltip_label.add_theme_font_size_override("bold_font_size", 14)
+	_tooltip.add_child(_tooltip_label)
+	add_child(_tooltip)  # dernier enfant → au-dessus du reste de la SpellBar
+
+func _update_tooltip() -> void:
+	# Souris = joueur 0 uniquement (le joueur 2 joue à la manette)
+	if player_id != 0 or spell_book == null:
+		_hide_tooltip()
+		return
+	var mouse := get_viewport().get_mouse_position()
+	for i in _slot_panels.size():
+		var panel := _slot_panels[i]
+		if not panel.is_visible_in_tree() or not panel.get_global_rect().has_point(mouse):
+			continue
+		var spell := spell_book.get_spell_in_slot(i)
+		if spell == null:
+			break
+		var key := "%d:%s:%d" % [i, spell.id, spell.level]
+		if key != _tooltip_key:
+			_tooltip_key = key
+			_tooltip_label.text = _tooltip_text(spell)
+			_tooltip.reset_size()
+		_tooltip.visible = true
+		_place_tooltip(panel.get_global_rect())
+		return
+	_hide_tooltip()
+
+func _hide_tooltip() -> void:
+	if _tooltip and _tooltip.visible:
+		_tooltip.visible = false
+	_tooltip_key = ""
+
+## Au-dessus du slot, centré, sans sortir de l'écran.
+func _place_tooltip(slot_rect: Rect2) -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var size := _tooltip.size
+	var pos := Vector2(
+		slot_rect.position.x + slot_rect.size.x * 0.5 - size.x * 0.5,
+		slot_rect.position.y - size.y - 8.0
+	)
+	pos.x = clampf(pos.x, 4.0, maxf(4.0, vp.x - size.x - 4.0))
+	pos.y = maxf(pos.y, 4.0)
+	_tooltip.position = pos
+
+## Valeurs "pures" du spell (sans bonus d'archétype), comme LevelUpScreen.
+func _tooltip_text(spell: SpellData) -> String:
+	var kind := "Actif"
+	if spell.is_ulti:
+		kind = "Ultime"
+	elif spell.is_passive:
+		# Les passifs Assist profitent à toute l'équipe (cf. SPELLBOOK)
+		kind = "Passif d'équipe" if spell.family == &"Assist" else "Passif"
+	var lines: Array[String] = [
+		"[b]%s[/b]  [color=#fc6]Rang %d[/color]" % [spell.name, spell.level],
+		"[color=#999]%s · %s[/color]" % [kind, spell.family],
+		SpellLibrary.format_description(spell),
+	]
+	var details: Array[String] = []
+	if spell.base_values.has("cooldown"):
+		details.append("Recharge %s s" % _fmt_number(SpellLibrary.get_value(spell, "cooldown")))
+	if spell.cast_range > 0.0:
+		details.append("Portée %d" % int(spell.cast_range))
+	if not details.is_empty():
+		lines.append("[color=#999]%s[/color]" % "  ·  ".join(details))
+	return "\n".join(lines)
+
+func _fmt_number(n: float) -> String:
+	return str(int(n)) if is_equal_approx(n, roundf(n)) else "%.1f" % n
 
 func _update_key_labels() -> void:
 	if _key_labels.is_empty():

@@ -70,6 +70,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if not _panel.visible:
 		return
+	# Ctrl+V géré à la main : le paste natif du LineEdit ne passe pas toujours
+	# (ex. jeu lancé dans la fenêtre embarquée de l'éditeur).
+	if key.is_command_or_control_pressed() and (key.keycode == KEY_V or key.physical_keycode == KEY_V):
+		var pasted := DisplayServer.clipboard_get().replace("\r", " ").replace("\n", " ")
+		_line_edit.insert_text_at_caret(pasted)
+		get_viewport().set_input_as_handled()
+		return
 	match key.physical_keycode:
 		KEY_ESCAPE:
 			close()
@@ -137,7 +144,7 @@ func _execute(raw: String) -> void:
 	var op := m.get_string(2)
 	var arg := m.get_string(3).strip_edges()
 	match cmd:
-		"help": _cmd_help()
+		"help": _cmd_help(arg)
 		"clear": _log.clear()
 		"lvl", "level": _cmd_level(op, arg)
 		"xp": _cmd_xp(op, arg)
@@ -156,7 +163,10 @@ func _execute(raw: String) -> void:
 
 # --- Commandes ---
 
-func _cmd_help() -> void:
+func _cmd_help(arg: String = "") -> void:
+	if arg == "spell" or arg == "spells":
+		_cmd_spells()
+		return
 	_print("[b]Progression[/b]")
 	_print("  lvl+ / lvl+N     gagne 1 / N niveaux (déclenche les choix de level up)")
 	_print("  lvl=N            monte jusqu'au niveau N")
@@ -173,7 +183,7 @@ func _cmd_help() -> void:
 	_print("  cd               remet tous les cooldowns à zéro")
 	_print("  nocd             plus aucun cooldown on/off")
 	_print("[b]Spells[/b]")
-	_print("  spells           liste les ids de spells")
+	_print("  help spell       liste les spells (aussi : spells)")
 	_print("  spell <id> [1-4] équipe un spell (slot libre ou slot donné)")
 	_print("  ulti <id>        équipe un ulti")
 	_print("  rank <1-4|r>     +1 rang au spell du slot (r = ulti)")
@@ -345,16 +355,34 @@ func _cmd_rank(arg: String) -> void:
 	EventBus.spells_changed.emit(PLAYER_ID)
 	_ok("%s → rang %d." % [spell.name, spell.level])
 
+## Liste dynamique : lue depuis SpellLibrary (tous les .tres de resources/spells/),
+## donc un nouveau spell apparaît ici sans toucher à la console.
 func _cmd_spells() -> void:
-	var sorted := SpellLibrary.spells.duplicate()
-	sorted.sort_custom(func(a: SpellData, b: SpellData) -> bool:
-		if a.is_ulti != b.is_ulti:
-			return not a.is_ulti
-		return String(a.id) < String(b.id)
-	)
-	for spell: SpellData in sorted:
-		var tag := "ulti " if spell.is_ulti else ("passif " if spell.is_passive else "")
-		_print("  %s  [color=gray](%s%s)[/color]" % [spell.id, tag, spell.family])
+	var by_family: Dictionary = {}
+	for spell: SpellData in SpellLibrary.spells:
+		if not by_family.has(spell.family):
+			by_family[spell.family] = []
+		by_family[spell.family].append(spell)
+	# Handlers des actifs/ultis côté héros, pour signaler ceux pas encore codés
+	var hero := get_tree().get_first_node_in_group("hero_%d" % PLAYER_ID)
+	var cast_handlers: Dictionary = hero.get("_cast_handlers") if hero else {}
+	var families: Array = by_family.keys()
+	families.sort()
+	for family in families:
+		_print("[b]%s[/b]" % family)
+		var spells: Array = by_family[family]
+		spells.sort_custom(func(a: SpellData, b: SpellData) -> bool:
+			if a.is_ulti != b.is_ulti:
+				return not a.is_ulti
+			return String(a.id) < String(b.id)
+		)
+		for spell: SpellData in spells:
+			var tag := "ulti" if spell.is_ulti else ("passif" if spell.is_passive else "actif")
+			var line := "  %s  [color=gray]%s · %s[/color]" % [spell.id, spell.name, tag]
+			if not spell.is_passive and hero and not cast_handlers.has(spell.id):
+				line += "  [color=#f77](non codé)[/color]"
+			_print(line)
+	_print("[color=gray]Équiper : spell <id> [1-4]  ·  ulti <id>[/color]")
 
 # --- Utilitaires ---
 

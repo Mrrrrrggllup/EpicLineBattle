@@ -497,7 +497,11 @@ librement sur le terrain pour les intercepter.
     - DPS (Phase 19.2) : `ulti_meteor_strike` (zone télégraphiée), `ulti_frenzy`
       (statuts `attack_speed_buff` + `lifesteal`), `ulti_burning_ray` (canalisé).
     - Heal : `ulti_mass_heal` (`.tres` à jour, **handler pas encore codé**).
-    - Tank / Assist / reste Heal : à venir (Phase 19.3+).
+    - Tank (Phase 19.3) : `ulti_earthquake` (dégâts + stun autour du héros),
+      `ulti_fortress` (statut `invulnerable` + taunt de toute la lane),
+      `ulti_colossus` (`_colossus_health_bonus` intégré à `_recalculate_base_stats()`,
+      `HeroVisual` agrandi, knockback sur auto-attaque, `_colossus_timer`).
+    - Assist / reste Heal : à venir.
 
 ## Unités envoyables (bâtiment de spawn)
 

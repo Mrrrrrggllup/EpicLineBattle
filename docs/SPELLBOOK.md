@@ -179,9 +179,9 @@ directement pour une valeur listée ici.
 - **Description :** `Draine {value} PV répartis sur tous les ennemis proches.`
 - **cast_range :** `0.0` (zone centrée sur le héros, guard interne)
 - **base_values :**
-  - `total_damage` : 30.0
+  - `total_damage` : 20.0 (était 30 — rééquilibrage 2026-10 : trop fort)
   - `radius` : 150.0
-  - `cooldown` : 8.0
+  - `cooldown` : 10.0 — **fixe** (était 8)
 - **Scaling :** `total_damage` scale avec le rang. `radius` fixe.
 - **Notes (implémenté Phase 15.3) :** `damage_per_enemy = total_damage / nb_enemies` (min 1).
   Soin héros = `total_damage + max_health * 0.05`, clampé à `max_health`.
@@ -192,17 +192,19 @@ directement pour une valeur listée ici.
 
 ### heal_retribution_shield — Bouclier de Rétribution
 - **Type :** Actif (câblé Phase 15.4)
-- **Description :** `Absorbe jusqu'à {value} dégâts, puis explose en AoE.`
+- **Description :** `Absorbe jusqu'à {value} dégâts, puis explose : les dégâts absorbés sont répartis entre les ennemis proches.`
 - **cast_range :** `0.0` (instantané sur soi)
 - **base_values :**
-  - `shield_amount` : 40.0
+  - `shield_amount` : 25.0 (était 40 — rééquilibrage 2026-10 : tankait tout)
   - `explosion_radius` : 120.0
-  - `cooldown` : 12.0
+  - `cooldown` : 12.0 — **fixe**
 - **Scaling :** `shield_amount` scale avec le rang. `explosion_radius` fixe.
 - **Notes (implémenté Phase 15.4) :** Applique `"shield"` via status_manager (4s max).
   `_shield_accumulated` track les dégâts absorbés. Explosion sur bouclier épuisé ou timer 4s :
-  AoE `_shield_accumulated` dégâts dans `explosion_radius`. Re-caster pendant qu'actif → explosion
-  immédiate puis nouveau bouclier. `_retribution_radius` stocké au cast (pas au rang actuel).
+  `_shield_accumulated` dégâts **répartis** entre les ennemis dans `explosion_radius`
+  (rééquilibrage 2026-10 : avant, chaque ennemi prenait la totalité → one-shot de zone).
+  Re-caster pendant qu'actif → explosion immédiate puis nouveau bouclier.
+  `_retribution_radius` stocké au cast (pas au rang actuel).
 
 ---
 
@@ -365,8 +367,10 @@ Règles générales :
 - **base_values :**
   - `duration` : 4.0
   - `cooldown` : 60.0 — **fixe**
-- **Notes :** invulnérabilité = dégâts ignorés (pas via `armor`). Taunt appliqué à
-  **tous** les ennemis de la lane (`get_lane_hostiles()`), durée = `duration`.
+- **Notes :** invulnérabilité = statut `invulnerable` (dégâts ignorés dans
+  `hero.take_damage()`, pas via `armor`). Taunt appliqué à **tous** les ennemis de la
+  lane (`get_lane_hostiles()`), durée = `duration`. Les ennemis qui arrivent après
+  le cast ne sont pas taunt.
 
 ---
 
@@ -381,7 +385,8 @@ Règles générales :
   - `size_scale` : 1.5 — **fixe**
   - `cooldown` : 60.0 — **fixe**
 - **Notes :** les PV gagnés à l'activation sont ajoutés aux PV courants ; à la fin,
-  PV max restaurés et PV courants clampés.
+  PV max restaurés et PV courants clampés. Sprite (`HeroVisual`) agrandi ×`size_scale`
+  (la hitbox ne change pas). Effet coupé à la mort.
 
 ---
 

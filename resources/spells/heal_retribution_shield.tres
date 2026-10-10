@@ -6,10 +6,10 @@
 script = ExtResource("1")
 id = &"heal_retribution_shield"
 name = "Bouclier de Rétribution"
-description = "Absorbe jusqu'à {value} dégâts, puis explose en AoE."
+description = "Absorbe jusqu'à {value} dégâts, puis explose : les dégâts absorbés sont répartis entre les ennemis proches."
 family = &"Heal"
 base_values = {
-"shield_amount": 40.0,
+"shield_amount": 25.0,
 "explosion_radius": 120.0,
 "cooldown": 12.0
 }
