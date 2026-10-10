@@ -4,6 +4,11 @@ const SPELLS_DIR: String = "res://resources/spells/"
 
 # Scaling par rang : seul endroit à modifier pour changer la courbe de progression.
 const SCALING_PER_LEVEL: float = 0.15
+# Clés jamais scalées (ni rang, ni bonus de famille) — cf. SPELLBOOK.md "Valeurs fixes".
+const FIXED_KEYS: Array[String] = [
+	"cooldown", "execute_threshold", "execute_multiplier", "hits_required",
+	"slow_cap", "impact_delay", "size_scale", "reward_multiplier",
+]
 
 var spells: Array[SpellData] = []
 
@@ -31,14 +36,23 @@ func get_spells_by_family(family: StringName) -> Array[SpellData]:
 			result.append(spell)
 	return result
 
-func get_ultis() -> Array[SpellData]:
+func get_by_id(id: StringName) -> SpellData:
+	for spell in spells:
+		if spell.id == id:
+			return spell
+	return null
+
+## Ultis d'une famille (toutes familles si family est vide).
+func get_ultis(family: StringName = &"") -> Array[SpellData]:
 	var result: Array[SpellData] = []
 	for spell in spells:
-		if spell.is_ulti:
+		if spell.is_ulti and (family.is_empty() or spell.family == family):
 			result.append(spell)
 	return result
 
 func get_value(spell: SpellData, key: String, at_level: int = -1, hero = null) -> float:
+	if key in FIXED_KEYS:
+		return float(spell.base_values[key])
 	var level: int = spell.level if at_level < 0 else at_level
 	var base: float = spell.base_values[key] * (1 + SCALING_PER_LEVEL * (level - 1))
 	if hero and hero.archetype and not hero.archetype.primary_spell_family.is_empty():

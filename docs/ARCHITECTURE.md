@@ -7,6 +7,19 @@ spawnent en haut et avancent vers la base en bas, le héros se déplace
 librement sur le terrain pour les intercepter.
 
 ## Autoloads (singletons globaux)
+- **DebugConsole** (`scripts/debug/debug_console.gd`, CanvasLayer layer 100,
+  `PROCESS_MODE_ALWAYS`) : console de test. UI construite en code.
+  - Disponible si `OS.is_debug_build()` **et** une seule lane en jeu (`lane_0`
+    présent, `lane_1` absent) → solo + survie ; jamais en splitscreen / menu / export.
+  - Toggle `²` (`KEY_QUOTELEFT`) ou `F1`, Échap ferme. Met l'arbre en pause pendant
+    l'ouverture (restaure l'état de pause précédent à la fermeture).
+  - Syntaxe `[--]nom[op][arg]` (op = `+`, `*`, `=` ou rien), parsée par RegEx.
+    Commandes : `help` pour la liste (lvl, xp, gold, base, heal, god, kill, cd,
+    nocd, spells, spell, ulti, rank, clear). Agit toujours sur le joueur 0.
+  - Points d'appui dans le jeu : `PlayerState.debug_xp_multiplier` /
+    `debug_gold_multiplier`, `SpellBook.force_equip(slot, spell)`,
+    `SpellLibrary.get_by_id()`, `TeamState.heal_base()`, `hero.reset_cooldowns()`,
+    statut `invulnerable` (god mode).
 - **SceneManager** (`scripts/autoload/scene_manager.gd`) : centralise la
   navigation entre scènes.
   - `SCENES: Dictionary` : map `scene_name → res://...tscn` (main_menu, solo,
@@ -129,12 +142,17 @@ librement sur le terrain pour les intercepter.
     `EventBus.families_chosen(families)` pour l'UI (chips HUD).
   - `active_spells: Array[SpellData]` : 4 slots (1/2/3/4), vides (`null`)
     au départ — remplis via `apply_choice()` au level up.
-  - `ulti_spell: SpellData` : slot dédié à l'ultime (5/U) — assigné via
+  - `ulti_spell: SpellData` : slot dédié à l'ultime (touche `R` / `R1`) — assigné via
     `apply_choice()` aux niveaux multiples de `ULTI_LEVEL_INTERVAL` (10).
+  - `ULTI_SLOT` (= `ACTIVE_SLOT_COUNT` = 4) : index du slot ulti côté hero/SpellBar.
+    `get_spell_in_slot(i)` : `active_spells[i]` pour 0..3, `ulti_spell` pour `ULTI_SLOT`.
   - `is_ulti_level(level) -> bool` : `level % ULTI_LEVEL_INTERVAL == 0`.
   - `get_level_up_choices(level) -> Array[SpellData]` : calcule les
     `CHOICE_COUNT` (3) propositions affichées par `LevelUpScreen` :
-    - Niveau ulti → 3 ultis aléatoires parmi `SpellLibrary.get_ultis()`.
+    - Niveau ulti, pas encore d'ulti → **1 ulti aléatoire par famille draftée**
+      (`SpellLibrary.get_ultis(family)`) ; famille sans ulti → pas de carte.
+    - Niveau ulti, ulti déjà équipé → **uniquement son rank up** (1 carte).
+    - Liste vide → `lane._show_next_level_up()` saute le niveau.
     - Sinon, s'il reste un slot actif libre (`_free_slot_index() != -1`) →
       3 spells aléatoires parmi les spells des familles choisies non encore
       équipés (`_unequipped_family_spells()`).
@@ -271,14 +289,15 @@ librement sur le terrain pour les intercepter.
     sinon `""`. `Input.get_vector(prefix+"move_left", ...)` pour le mouvement ;
     `event.is_action_pressed(prefix+"spell_N")` dans `_unhandled_input`.
   - **Joueur 1** : ZQSD / flèches (actions `move_left/right/up/down`, device -1) ;
-    touches `1/2/3/4` pour les spells ; visée à la souris
+    touches `1/2/3/4` pour les spells, `R` pour l'ulti (action `ulti`) ; visée à la souris
     (`direction_to(get_global_mouse_position()).angle()`).
   - **Joueur 2** : stick gauche manette device 0 (`p2_move_*`, axes 0/1) ;
-    boutons A/B/X/Y (`p2_spell_1/2/3/4`) ; stick droit pour l'orientation
-    (`p2_aim_*`, axes 2/3) — `visual.rotation = aim.angle()` si
-    `aim.length_squared() > 0.01`, sinon rotation figée. L1 (`JOY_BUTTON_LEFT_SHOULDER`)
-    = dézoom caméra, R1 (`JOY_BUTTON_RIGHT_SHOULDER`) = zoom, ×1.1 par pression
-    (détection de front montant dans `_process`, clamp 0.5–4.0).
+    boutons A/B/X/Y (`p2_spell_1/2/3/4`), R1 = ulti (`p2_ulti`, bouton 10) ; stick
+    droit pour l'orientation (`p2_aim_*`, axes 2/3) — `visual.rotation = aim.angle()` si
+    `aim.length_squared() > 0.01`, sinon rotation figée. Croix haut (`JOY_BUTTON_DPAD_UP`)
+    = zoom caméra, croix bas (`JOY_BUTTON_DPAD_DOWN`) = dézoom, ×1.1 par pression
+    (détection de front montant dans `_process`, clamp 0.5–4.0). Phase 19.2 : le zoom
+    était sur L1/R1, déplacé pour libérer R1.
   - **Rotation** : `$Visual` (ColorRect 32×32, `pivot_offset = (16,16)`) tourne
     en temps réel pour faire face à la cible (souris ou stick droit).
     Un `FrontIndicator` (ColorRect blanc, côté droit du Visual) matérialise
@@ -302,8 +321,16 @@ librement sur le terrain pour les intercepter.
     incrémenté par les passifs.
   - `_unhandled_input` : guard `KEY_CTRL` (joueur 0) et `p2_modifier OR p2_wheel_open`
     (joueur 1) bloquent le cast en mode rank-up/roue. Sinon : `[p2_]spell_1/2/3/4`
-    → `_try_cast_slot(i)` — vérifie slot non null/non passif/cooldown libre/cible
-    dans cast_range (si spell non zone).
+    → `_try_cast_slot(i)`, `[p2_]ulti` → `_try_cast_slot(SpellBook.ULTI_SLOT)` — vérifie
+    slot non null/non passif/cooldown libre/cible dans cast_range (si spell non zone).
+    5 timers de cooldown (4 actifs + ulti). L'ulti passe par les mêmes `_cast_handlers`
+    et le même système de zone/smartcast que les sorts normaux.
+  - Statuts de buff héros (Phase 19.2) : `attack_speed_buff` (intervalle d'attaque =
+    `attack_cooldown / (1 + valeur)`, relu à chaque cycle de l'`AttackTimer`) et
+    `lifesteal` (soin = `attack_damage * valeur` à chaque auto-attaque réussie).
+    `_heal(amount)` : soin clampé + barre + `hero_health_changed`.
+  - Rayon Ardent : `Line2D` enfant du héros, suit `visual.rotation` ; héros immobile
+    tant que `_ray_time_left > 0` ; tick 0.25s sur `get_lane_hostiles()` ; arrêté à la mort.
   - `get_lane_hostiles() -> Array[Node2D]` : **seul point d'accès** aux cibles
     hostiles par groupe — `enemies` + `player_units` filtrés sur
     `body.player_id == player_id` (= lane du héros). Les groupes sont globaux au
@@ -443,9 +470,10 @@ librement sur le terrain pour les intercepter.
   code à modifier.
   - `get_spells_by_family(family) -> Array[SpellData]` : spells non-ulti
     d'une famille donnée.
-  - `get_ultis() -> Array[SpellData]` : spells du pool commun d'ultimates.
+  - `get_ultis(family := &"") -> Array[SpellData]` : ultis d'une famille (toutes si vide).
   - `get_value(spell, key, at_level := -1, hero = null) -> float` :
-    `base_values[key] * (1 + 0.15 * (level - 1))`, puis multiplie par
+    si `key` est dans `FIXED_KEYS` (dont `cooldown`) → `base_values[key]` brut.
+    Sinon `base_values[key] * (1 + 0.15 * (level - 1))`, puis multiplie par
     `hero.archetype.primary_family_bonus` si `hero` fourni et que
     `hero.archetype.primary_spell_family == spell.family`.
     Rétrocompatible : `hero = null` → comportement identique à avant.
@@ -465,8 +493,11 @@ librement sur le terrain pour les intercepter.
     `assist_gold_rush` (passif d'équipe, Phase 19.1), `assist_frost_strikes`
     (passif d'équipe, Phase 19.1 — remplace `assist_speed_boost`, supprimé).
   - Fortify : `fortify_base_shield` (passif), `fortify_reinforced_walls` (passif).
-  - Ultis (pool commun, `is_ulti = true`) : `ulti_meteor_strike`,
-    `ulti_mass_heal`.
+  - Ultis (3 par famille, `is_ulti = true`, `family` = famille) — fiches dans SPELLBOOK.md :
+    - DPS (Phase 19.2) : `ulti_meteor_strike` (zone télégraphiée), `ulti_frenzy`
+      (statuts `attack_speed_buff` + `lifesteal`), `ulti_burning_ray` (canalisé).
+    - Heal : `ulti_mass_heal` (`.tres` à jour, **handler pas encore codé**).
+    - Tank / Assist / reste Heal : à venir (Phase 19.3+).
 
 ## Unités envoyables (bâtiment de spawn)
 
@@ -774,7 +805,7 @@ Logique câblée dans `take_damage` :
 
 Logique câblée dans `hero._unhandled_input` :
 - Stun bloque le cast de spells (guard `has_status("stun")` après le guard
-  `is_dead`, avant les casts). Le zoom molette/L1R1 n'est pas bloqué.
+  `is_dead`, avant les casts). Le zoom molette/croix directionnelle n'est pas bloqué.
 
 ### Indicateurs visuels
 Méthode `_update_status_visuals()` appelée dans `_process()` des deux classes :

@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1")
 id = &"ulti_mass_heal"
-name = "Mass Heal"
-description = "Soigne immédiatement le héros et la base de {value} PV."
+name = "Soin de Masse"
+description = "Soigne tous les héros de l'équipe de {value}% de leurs PV max."
 family = &"Heal"
 base_values = {
-"heal_amount": 50.0,
-"cooldown": 45.0
+"heal_percent": 0.40,
+"cooldown": 75.0
 }
 level = 1
 is_passive = false

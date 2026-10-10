@@ -2,6 +2,8 @@ class_name SpellBook
 extends Node
 
 const ACTIVE_SLOT_COUNT: int = 4
+# Index du slot ulti côté hero/SpellBar (après les 4 slots actifs).
+const ULTI_SLOT: int = ACTIVE_SLOT_COUNT
 const ULTI_LEVEL_INTERVAL: int = 10
 const CHOICE_COUNT: int = 3
 
@@ -20,9 +22,25 @@ func set_chosen_families(families: Array[StringName]) -> void:
 func is_ulti_level(level: int) -> bool:
 	return level % ULTI_LEVEL_INTERVAL == 0
 
+## Slots 0..3 = actifs, ULTI_SLOT = ulti.
+func get_spell_in_slot(slot_index: int) -> SpellData:
+	if slot_index == ULTI_SLOT:
+		return ulti_spell
+	if slot_index >= 0 and slot_index < active_spells.size():
+		return active_spells[slot_index]
+	return null
+
 func get_level_up_choices(level: int) -> Array[SpellData]:
 	if is_ulti_level(level):
-		return _random_pick(SpellLibrary.get_ultis(), CHOICE_COUNT)
+		# Ulti déjà choisi → seul choix : son rank up (évite de le remplacer par erreur).
+		if ulti_spell != null:
+			var rank_up: Array[SpellData] = [ulti_spell]
+			return rank_up
+		# Premier ulti : 1 carte par famille draftée (famille sans ulti → pas de carte).
+		var choices: Array[SpellData] = []
+		for family in chosen_families:
+			choices.append_array(_random_pick(SpellLibrary.get_ultis(family), 1))
+		return choices
 	if _free_slot_index() == -1:
 		var equipped: Array[SpellData] = []
 		for spell in active_spells:
@@ -51,6 +69,17 @@ func _do_apply_choice(level: int, spell: SpellData) -> void:
 		if active_spell != null and active_spell.id == spell.id:
 			active_spell.level += 1
 			return
+
+## Équipe directement un spell dans un slot (0..3 ou ULTI_SLOT), sans passer par
+## le level up. Utilisé par la console de debug.
+func force_equip(slot_index: int, spell: SpellData) -> void:
+	var copy: SpellData = spell.duplicate()
+	if slot_index == ULTI_SLOT:
+		ulti_spell = copy
+	else:
+		active_spells[slot_index] = copy
+		EventBus.spell_equipped.emit(player_id, slot_index, copy)
+	EventBus.spells_changed.emit(player_id)
 
 func reset() -> void:
 	chosen_families.clear()

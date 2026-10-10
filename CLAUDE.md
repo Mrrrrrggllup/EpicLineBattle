@@ -21,6 +21,8 @@
 
 ## Commandes utiles
 - Lancer le jeu : F5 dans Godot
+- Console de debug (solo/survie, build debug) : touche `²` ou `F1`, puis `help`.
+  Toute nouvelle commande de test va dans `scripts/debug/debug_console.gd`.
 
 ## Sources de vérité — Spells & Stats
 
@@ -46,7 +48,9 @@ Lors de l'implémentation d'un nouveau sort dans hero.gd :
   `SpellLibrary.get_value(spell, key, -1, self)` — bonus famille uniquement, pas de stat bonus
 - **Passifs d'équipe** (famille Assist) : valeur pure via `TeamState`
   (`get_stacked_passive_value` / `get_best_team_passive`) — ni bonus famille ni stat bonus.
-- **Valeurs fixes** (marquées "fixe" dans SPELLBOOK.md) : `spell.base_values[key]` direct, sans scaling.
+- **Valeurs fixes** (marquées "fixe" dans SPELLBOOK.md, dont `cooldown`) : listées dans
+  `SpellLibrary.FIXED_KEYS` — `get_value()` les renvoie sans scaling ni bonus famille.
+  Toute nouvelle clé fixe doit être ajoutée à cette liste.
 
 Le paramètre `hero = self` applique le multiplicateur `primary_family_bonus` de l'archétype.
 Les descriptions UI (`LevelUpScreen`, `SpellBar`) n'incluent **pas** `hero` — elles affichent

@@ -5,13 +5,14 @@
 [resource]
 script = ExtResource("1")
 id = &"ulti_meteor_strike"
-name = "Meteor Strike"
-description = "Fait s'abattre un météore qui infuge {value} dégâts dans une zone."
+name = "Météore"
+description = "Un météore s'abat après un court délai et inflige {value} dégâts dans une zone."
 family = &"DPS"
 base_values = {
 "damage": 100.0,
-"radius": 200.0,
-"cooldown": 30.0
+"radius": 120.0,
+"impact_delay": 1.0,
+"cooldown": 45.0
 }
 cast_range = 400.0
 level = 1

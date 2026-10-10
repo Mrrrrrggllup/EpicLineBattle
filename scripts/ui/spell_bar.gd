@@ -4,7 +4,7 @@ signal spell_ranked_up()
 
 const GLOBE_SIZE: float = 64.0
 const BAR_TOTAL_WIDTH: float = 424.0
-const KEYBOARD_LABELS: Array[String] = ["1", "2", "3", "4", "U"]
+const KEYBOARD_LABELS: Array[String] = ["1", "2", "3", "4", "R"]
 const GAMEPAD_LABELS: Array[String] = ["A", "B", "X", "Y", "R1"]
 
 var player_id: int = 0:
@@ -128,7 +128,8 @@ func _update_shield_bar() -> void:
 func _update_cooldown_overlay() -> void:
 	if _hero == null or spell_book == null:
 		return
-	for i in spell_book.active_spells.size():
+	# 4 slots actifs + slot ulti (SpellBook.ULTI_SLOT)
+	for i in _cooldown_overlays.size():
 		var ratio: float = _hero.get_spell_cooldown_ratio(i)
 		_cooldown_overlays[i].offset_bottom = GLOBE_SIZE * ratio
 

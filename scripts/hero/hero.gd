@@ -48,10 +48,18 @@ var _shield_accumulated: float = 0.0
 var _shield_timer: Timer = null
 var _retribution_radius: float = 0.0
 var _attack_shape: CircleShape2D
-var _l1_prev: bool = false
-var _r1_prev: bool = false
+var _dpad_up_prev: bool = false
+var _dpad_down_prev: bool = false
 var _stun_label: Label
 var _frost_hit_count: int = 0
+# Rayon Ardent (ulti DPS, canalisé)
+var _ray_line: Line2D = null
+var _ray_time_left: float = 0.0
+var _ray_tick_left: float = 0.0
+var _ray_damage_per_tick: float = 0.0
+var _ray_length: float = 0.0
+var _ray_width: float = 0.0
+const RAY_TICK: float = 0.25
 
 func _ready() -> void:
 	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
@@ -70,7 +78,8 @@ func _ready() -> void:
 	_stun_label.position = Vector2(-8.0, -50.0)
 	_stun_label.visible = false
 	add_child(_stun_label)
-	for i in SpellBook.ACTIVE_SLOT_COUNT:
+	# 4 slots actifs + slot ulti (index SpellBook.ULTI_SLOT)
+	for i in SpellBook.ACTIVE_SLOT_COUNT + 1:
 		var t := Timer.new()
 		t.one_shot = true
 		add_child(t)
@@ -88,16 +97,20 @@ func _ready() -> void:
 		&"heal_life_drain": _cast_life_drain,
 		&"heal_retribution_shield": _cast_retribution_shield,
 		&"assist_slow_field": _cast_slow_field,
+		&"ulti_meteor_strike": _cast_meteor_strike,
+		&"ulti_frenzy": _cast_frenzy,
+		&"ulti_burning_ray": _cast_burning_ray,
 	}
 	_passive_handlers = {
 		&"tank_iron_skin": _passive_iron_skin,
 	}
-	_zone_spell_ids = [&"assist_slow_field", &"dps_fire_pit", &"tank_stun_field", &"heal_sanctuary"]
+	_zone_spell_ids = [&"assist_slow_field", &"dps_fire_pit", &"tank_stun_field", &"heal_sanctuary", &"ulti_meteor_strike"]
 	_zone_indicator_colors = {
 		&"assist_slow_field": Color(0.3, 0.6, 1.0, 0.25),
 		&"dps_fire_pit": Color(1.0, 0.4, 0.1, 0.25),
 		&"tank_stun_field": Color(0.6, 0.2, 1.0, 0.25),
 		&"heal_sanctuary": Color(0.2, 0.9, 0.3, 0.25),
+		&"ulti_meteor_strike": Color(1.0, 0.3, 0.1, 0.25),
 	}
 
 func _on_hero_leveled_up(pid: int, _new_level: int) -> void:
@@ -140,7 +153,7 @@ func _process(delta: float) -> void:
 		EventBus.hero_health_changed.emit(player_id, health, max_health)
 	if _pending_zone_slot >= 0 and is_instance_valid(_zone_indicator):
 		var sb := GameManager.player(player_id).spell_book
-		var spell: SpellData = sb.active_spells[_pending_zone_slot]
+		var spell: SpellData = sb.get_spell_in_slot(_pending_zone_slot)
 		var target_pos: Vector2
 		if player_id == 0:
 			target_pos = get_global_mouse_position()
@@ -152,16 +165,19 @@ func _process(delta: float) -> void:
 			else:
 				target_pos = _zone_indicator.global_position
 		_zone_indicator.global_position = _clamp_to_range(target_pos, spell.cast_range)
+	if _ray_time_left > 0.0:
+		_update_burning_ray(delta)
 	if player_id != 1:
 		return
-	var l1 := Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)
-	var r1 := Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)
-	if l1 and not _l1_prev:
+	# Zoom manette : croix haut = zoom, croix bas = dézoom (R1 est réservé à l'ulti)
+	var dpad_up := Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP)
+	var dpad_down := Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN)
+	if dpad_down and not _dpad_down_prev:
 		camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
-	elif r1 and not _r1_prev:
+	elif dpad_up and not _dpad_up_prev:
 		camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
-	_l1_prev = l1
-	_r1_prev = r1
+	_dpad_down_prev = dpad_down
+	_dpad_up_prev = dpad_up
 
 func _physics_process(_delta: float) -> void:
 	if is_dead:
@@ -178,6 +194,8 @@ func _physics_process(_delta: float) -> void:
 		prefix + "move_up", prefix + "move_down"
 	)
 	velocity = input_vector * effective_speed
+	if _ray_time_left > 0.0:
+		velocity = Vector2.ZERO  # Rayon Ardent : immobile mais peut tourner
 	move_and_slide()
 	position.x = clamp(position.x, 0.0, lane_bounds.x)
 	position.y = clamp(position.y, 0.0, lane_bounds.y)
@@ -223,12 +241,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_cast_slot(2)
 	elif event.is_action_pressed(prefix + "spell_4"):
 		_try_cast_slot(3)
+	elif event.is_action_pressed(prefix + "ulti"):
+		_try_cast_slot(SpellBook.ULTI_SLOT)
 
 func _try_cast_slot(slot_index: int) -> void:
 	var sb := GameManager.player(player_id).spell_book
-	if slot_index >= sb.active_spells.size():
-		return
-	var spell: SpellData = sb.active_spells[slot_index]
+	var spell: SpellData = sb.get_spell_in_slot(slot_index)
 	if spell == null or spell.is_passive:
 		return
 	if _zone_spell_ids.has(spell.id):
@@ -373,17 +391,22 @@ func _cast_fireball(spell: SpellData, slot_index: int) -> void:
 	get_parent().add_child(fireball)
 	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
 
+func reset_cooldowns() -> void:
+	for t in _spell_timers:
+		t.stop()
+
 func get_spell_cooldown_ratio(slot_index: int) -> float:
 	if slot_index >= _spell_timers.size():
 		return 0.0
-	var spell: SpellData = GameManager.player(player_id).spell_book.active_spells[slot_index]
+	var spell: SpellData = GameManager.player(player_id).spell_book.get_spell_in_slot(slot_index)
 	if spell == null or spell.is_passive or _spell_timers[slot_index].is_stopped():
 		return 0.0
 	var total: float = SpellLibrary.get_value(spell, "cooldown")
 	return clamp(_spell_timers[slot_index].time_left / total, 0.0, 1.0) if total > 0.0 else 0.0
 
 func take_damage(amount: float) -> void:
-	if is_dead:
+	# Statut "invulnerable" : dégâts ignorés (god mode console, futur ulti Forteresse)
+	if is_dead or status_manager.has_status(&"invulnerable"):
 		return
 	var absorbed := status_manager.consume_status_value(&"shield", amount)
 	_shield_accumulated += absorbed
@@ -408,6 +431,8 @@ func _update_status_visuals() -> void:
 		visual.modulate = Color(1.0, 0.85, 0.2, 1.0)
 	elif status_manager.has_status(&"slow"):
 		visual.modulate = Color(0.7, 0.8, 1.0, 1.0)
+	elif status_manager.has_status(&"attack_speed_buff"):
+		visual.modulate = Color(1.4, 0.7, 0.5, 1.0)
 	else:
 		visual.modulate = Color.WHITE
 	_stun_label.visible = status_manager.has_status(&"stun")
@@ -420,6 +445,9 @@ func _flash() -> void:
 const ATTACK_HIT_DELAY: float = 0.25
 
 func _on_attack_timer_timeout() -> void:
+	# Timer répétitif : wait_time relu à chaque cycle → les buffs de vitesse
+	# d'attaque (statut "attack_speed_buff") s'appliquent dès le cycle suivant.
+	attack_timer.wait_time = _current_attack_interval()
 	if is_dead:
 		return
 	var target := _find_nearest_enemy()
@@ -430,8 +458,21 @@ func _on_attack_timer_timeout() -> void:
 				return
 			var hit_pos := target.global_position
 			target.take_damage(attack_damage, player_id)
+			var lifesteal := status_manager.get_status_value(&"lifesteal")
+			if lifesteal > 0.0:
+				_heal(attack_damage * lifesteal)
 			_on_auto_attack_landed(hit_pos)
 		)
+
+func _current_attack_interval() -> float:
+	return attack_cooldown / (1.0 + status_manager.get_status_value(&"attack_speed_buff"))
+
+func _heal(amount: float) -> void:
+	if is_dead or amount <= 0.0:
+		return
+	health = minf(health + amount, max_health)
+	health_bar.set_ratio(health / max_health)
+	EventBus.hero_health_changed.emit(player_id, health, max_health)
 
 # Frappes Givrantes (passif d'équipe Assist) : toutes les N auto-attaques réussies,
 # onde de givre centrée sur la cible. slow_percent cumulé sur l'équipe et plafonné ;
@@ -483,6 +524,7 @@ func _die() -> void:
 		_shield_timer.queue_free()
 		_shield_timer = null
 	_shield_accumulated = 0.0
+	_stop_burning_ray()
 	health = 0.0
 	visual.visible = false
 	health_bar.visible = false
@@ -688,3 +730,75 @@ func _spawn_nova_fx(pos: Vector2, radius: float, color: Color) -> void:
 
 func _passive_iron_skin(spell: SpellData) -> void:
 	armor += SpellLibrary.get_value(spell, "damage_reduction")
+
+# --- Ultis DPS ---
+
+func _cast_meteor_strike(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var dmg := SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
+	var radius := SpellLibrary.get_value(spell, "radius", -1, self)
+	var delay := SpellLibrary.get_value(spell, "impact_delay")
+	var pid := player_id
+	ZoneFactory.spawn_telegraphed_zone(
+		get_parent(), cast_pos, radius, delay,
+		[&"enemies", &"player_units"], player_id,
+		func(body: Node) -> void:
+			body.take_damage(dmg, pid)
+	)
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		_spawn_nova_fx(cast_pos, radius, Color(1.0, 0.45, 0.1))
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_frenzy(spell: SpellData, slot_index: int) -> void:
+	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
+	status_manager.apply_status(&"attack_speed_buff", duration, SpellLibrary.get_value(spell, "attack_speed_bonus", -1, self), player_id)
+	status_manager.apply_status(&"lifesteal", duration, SpellLibrary.get_value(spell, "lifesteal", -1, self), player_id)
+	attack_timer.start(_current_attack_interval())  # effet immédiat, sans attendre le cycle en cours
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_burning_ray(spell: SpellData, slot_index: int) -> void:
+	_stop_burning_ray()
+	_ray_time_left = SpellLibrary.get_value(spell, "duration", -1, self)
+	_ray_tick_left = RAY_TICK
+	_ray_damage_per_tick = (SpellLibrary.get_value(spell, "damage_per_second", -1, self) + attack_damage * 0.3) * RAY_TICK
+	_ray_length = SpellLibrary.get_value(spell, "length", -1, self)
+	_ray_width = SpellLibrary.get_value(spell, "width", -1, self)
+	_ray_line = Line2D.new()
+	_ray_line.width = _ray_width
+	_ray_line.default_color = Color(1.0, 0.55, 0.15, 0.8)
+	_ray_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_ray_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	_ray_line.add_point(Vector2.ZERO)
+	_ray_line.add_point(Vector2(_ray_length, 0.0))
+	_ray_line.rotation = visual.rotation
+	add_child(_ray_line)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _update_burning_ray(delta: float) -> void:
+	_ray_time_left -= delta
+	if is_instance_valid(_ray_line):
+		_ray_line.rotation = visual.rotation
+		_ray_line.width = _ray_width * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.03))
+	_ray_tick_left -= delta
+	if _ray_tick_left <= 0.0:
+		_ray_tick_left += RAY_TICK
+		_burning_ray_tick()
+	if _ray_time_left <= 0.0:
+		_stop_burning_ray()
+
+func _burning_ray_tick() -> void:
+	var dir := Vector2.from_angle(visual.rotation)
+	for body in get_lane_hostiles():
+		var to_body := body.global_position - global_position
+		var proj := to_body.dot(dir)
+		if proj < 0.0 or proj > _ray_length:
+			continue
+		# +12 px ≈ rayon de collision d'une unité : le rayon touche dès qu'il effleure
+		if (to_body - dir * proj).length() <= _ray_width * 0.5 + 12.0:
+			body.take_damage(_ray_damage_per_tick, player_id)
+
+func _stop_burning_ray() -> void:
+	_ray_time_left = 0.0
+	if is_instance_valid(_ray_line):
+		_ray_line.queue_free()
+	_ray_line = null

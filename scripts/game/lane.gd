@@ -133,7 +133,13 @@ func _show_next_level_up() -> void:
 	var sb := GameManager.player(player_id).spell_book
 	var level: int = pending_levels.pop_front()
 	if sb.is_ulti_level(level) or sb.has_free_active_slot():
-		level_up_screen.show_choices(level, sb.get_level_up_choices(level))
+		var choices := sb.get_level_up_choices(level)
+		if choices.is_empty():
+			# Ex. aucune famille draftée n'a d'ulti : rien à choisir, on passe.
+			is_choice_active = false
+			_show_next_level_up()
+			return
+		level_up_screen.show_choices(level, choices)
 	else:
 		spell_bar.show_rank_up_buttons(level)
 

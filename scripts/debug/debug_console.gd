@@ -1,0 +1,403 @@
+extends CanvasLayer
+
+## Console de debug — autoload "DebugConsole".
+## Disponible uniquement en build debug ET dans une partie à une seule lane
+## (solo, survie). Désactivée en splitscreen et dans le menu.
+## Ouvrir/fermer : touche ² (au-dessus de Tab) ou F1 ; Échap ferme.
+## Le jeu est en pause tant que la console est ouverte.
+## Syntaxe : "--" facultatif → "lvl+", "--lvl+5", "xp*5", "lvl=10", "ulti ulti_frenzy".
+
+const HISTORY_MAX: int = 30
+const PLAYER_ID: int = 0
+
+var _panel: PanelContainer
+var _log: RichTextLabel
+var _line_edit: LineEdit
+var _history: Array[String] = []
+var _history_idx: int = -1
+var _was_paused: bool = false
+var _no_cooldown: bool = false
+var _parser := RegEx.new()
+
+func _ready() -> void:
+	layer = 100
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# nom, opérateur (+ * = ou rien), argument libre
+	_parser.compile("^([a-z_]+)\\s*([+*=]?)\\s*(.*)$")
+	_build_ui()
+	_panel.visible = false
+
+func _build_ui() -> void:
+	_panel = PanelContainer.new()
+	_panel.anchor_right = 1.0
+	_panel.offset_bottom = 260.0
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.04, 0.04, 0.07, 0.93)
+	style.border_color = Color(0.3, 0.8, 0.4, 0.8)
+	style.border_width_bottom = 2
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	_panel.add_theme_stylebox_override("panel", style)
+	add_child(_panel)
+
+	var vbox := VBoxContainer.new()
+	_panel.add_child(vbox)
+
+	_log = RichTextLabel.new()
+	_log.bbcode_enabled = true
+	_log.scroll_following = true
+	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log.add_theme_font_size_override("normal_font_size", 13)
+	vbox.add_child(_log)
+
+	_line_edit = LineEdit.new()
+	_line_edit.placeholder_text = "Commande… (help pour la liste)"
+	_line_edit.text_submitted.connect(_on_submitted)
+	vbox.add_child(_line_edit)
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := event as InputEventKey
+	if key.physical_keycode == KEY_QUOTELEFT or key.physical_keycode == KEY_F1:
+		get_viewport().set_input_as_handled()
+		if _panel.visible:
+			close()
+		elif _is_available():
+			open()
+		return
+	if not _panel.visible:
+		return
+	match key.physical_keycode:
+		KEY_ESCAPE:
+			close()
+			get_viewport().set_input_as_handled()
+		KEY_UP:
+			_browse_history(1)
+			get_viewport().set_input_as_handled()
+		KEY_DOWN:
+			_browse_history(-1)
+			get_viewport().set_input_as_handled()
+
+func _process(_delta: float) -> void:
+	if _no_cooldown:
+		var hero := _hero()
+		if hero:
+			hero.reset_cooldowns()
+
+func _is_available() -> bool:
+	if not OS.is_debug_build():
+		return false
+	var tree := get_tree()
+	return tree.get_first_node_in_group("lane_0") != null and tree.get_first_node_in_group("lane_1") == null
+
+func open() -> void:
+	_was_paused = get_tree().paused
+	get_tree().paused = true
+	_panel.visible = true
+	_line_edit.grab_focus()
+	if _log.get_parsed_text().is_empty():
+		_print("[color=#7f7]Console de debug[/color] — tape [b]help[/b] pour la liste des commandes.")
+	_print_modifiers()
+
+func close() -> void:
+	_panel.visible = false
+	_line_edit.release_focus()
+	get_tree().paused = _was_paused
+
+# --- Saisie ---
+
+func _on_submitted(text: String) -> void:
+	var raw := text.strip_edges()
+	_line_edit.clear()
+	if raw.is_empty():
+		return
+	_history.push_front(raw)
+	if _history.size() > HISTORY_MAX:
+		_history.pop_back()
+	_history_idx = -1
+	_print("[color=gray]> %s[/color]" % raw)
+	_execute(raw)
+
+func _browse_history(step: int) -> void:
+	if _history.is_empty():
+		return
+	_history_idx = clampi(_history_idx + step, -1, _history.size() - 1)
+	_line_edit.text = "" if _history_idx == -1 else _history[_history_idx]
+	_line_edit.caret_column = _line_edit.text.length()
+
+func _execute(raw: String) -> void:
+	var m := _parser.search(raw.trim_prefix("--").strip_edges().to_lower())
+	if m == null:
+		_error("Commande invalide.")
+		return
+	var cmd := m.get_string(1)
+	var op := m.get_string(2)
+	var arg := m.get_string(3).strip_edges()
+	match cmd:
+		"help": _cmd_help()
+		"clear": _log.clear()
+		"lvl", "level": _cmd_level(op, arg)
+		"xp": _cmd_xp(op, arg)
+		"gold", "or": _cmd_gold(op, arg)
+		"heal": _cmd_heal()
+		"god": _cmd_god()
+		"cd": _cmd_cd()
+		"nocd": _cmd_nocd()
+		"kill": _cmd_kill()
+		"base": _cmd_base(arg)
+		"spell": _cmd_spell(arg)
+		"ulti": _cmd_ulti(arg)
+		"rank": _cmd_rank(arg)
+		"spells": _cmd_spells()
+		_: _error("Commande inconnue : %s (tape help)" % cmd)
+
+# --- Commandes ---
+
+func _cmd_help() -> void:
+	_print("[b]Progression[/b]")
+	_print("  lvl+ / lvl+N     gagne 1 / N niveaux (déclenche les choix de level up)")
+	_print("  lvl=N            monte jusqu'au niveau N")
+	_print("  xp+N             ajoute N XP")
+	_print("  xp*N             multiplie tout gain d'XP par N (xp*1 pour annuler)")
+	_print("[b]Économie / base[/b]")
+	_print("  gold+N / gold=N  ajoute / fixe l'or")
+	_print("  gold*N           multiplie tout gain d'or par N (gold*1 pour annuler)")
+	_print("  base / base+N    répare la base (full / N PV)")
+	_print("[b]Combat[/b]")
+	_print("  heal             soigne le héros")
+	_print("  god              invulnérabilité on/off")
+	_print("  kill             tue tous les ennemis de la lane (gains or/XP inclus)")
+	_print("  cd               remet tous les cooldowns à zéro")
+	_print("  nocd             plus aucun cooldown on/off")
+	_print("[b]Spells[/b]")
+	_print("  spells           liste les ids de spells")
+	_print("  spell <id> [1-4] équipe un spell (slot libre ou slot donné)")
+	_print("  ulti <id>        équipe un ulti")
+	_print("  rank <1-4|r>     +1 rang au spell du slot (r = ulti)")
+	_print("[b]Console[/b]  clear, ↑/↓ historique, Échap ou ² pour fermer")
+
+func _cmd_level(op: String, arg: String) -> void:
+	var ps := GameManager.player(PLAYER_ID)
+	var target: int
+	match op:
+		"+", "":
+			var n := _parse_number(arg, 1.0)
+			if is_nan(n):
+				return
+			target = ps.hero_level + int(n)
+		"=":
+			var n := _parse_number(arg, NAN)
+			if is_nan(n):
+				return
+			target = int(n)
+		_:
+			_error("Utilise lvl+N ou lvl=N.")
+			return
+	if target <= ps.hero_level:
+		_error("Niveau cible (%d) ≤ niveau actuel (%d)." % [target, ps.hero_level])
+		return
+	# XP exacte jusqu'au niveau cible ; divisée par le multiplicateur de debug
+	# pour ne pas sur-monter si xp*N est actif.
+	var needed := ps.xp_required_for_level(ps.hero_level) - ps.hero_xp
+	for lvl in range(ps.hero_level + 1, target):
+		needed += ps.xp_required_for_level(lvl)
+	ps.add_xp(needed / ps.debug_xp_multiplier + 0.01)
+	_ok("Niveau %d. Les choix de level up s'afficheront à la fermeture de la console." % ps.hero_level)
+
+func _cmd_xp(op: String, arg: String) -> void:
+	var ps := GameManager.player(PLAYER_ID)
+	match op:
+		"+":
+			var n := _parse_number(arg, NAN)
+			if is_nan(n):
+				return
+			ps.add_xp(n / ps.debug_xp_multiplier)
+			_ok("+%d XP (niveau %d)." % [int(n), ps.hero_level])
+		"*":
+			var n := _parse_number(arg, NAN)
+			if is_nan(n) or n <= 0.0:
+				_error("Multiplicateur invalide.")
+				return
+			ps.debug_xp_multiplier = n
+			_ok("Gains d'XP ×%s." % _fmt(n))
+		_:
+			_ok("XP %.1f / %.1f (niveau %d, ×%s)." % [ps.hero_xp, ps.xp_required_for_level(ps.hero_level), ps.hero_level, _fmt(ps.debug_xp_multiplier)])
+
+func _cmd_gold(op: String, arg: String) -> void:
+	var ps := GameManager.player(PLAYER_ID)
+	match op:
+		"+", "=":
+			var n := _parse_number(arg, NAN)
+			if is_nan(n):
+				return
+			# Écriture directe : ne passe pas par Gold Rush / multiplicateurs
+			ps.gold = maxi(0, (ps.gold if op == "+" else 0) + int(n))
+			EventBus.gold_changed.emit(PLAYER_ID, ps.gold)
+			_ok("Or : %d." % ps.gold)
+		"*":
+			var n := _parse_number(arg, NAN)
+			if is_nan(n) or n <= 0.0:
+				_error("Multiplicateur invalide.")
+				return
+			ps.debug_gold_multiplier = n
+			_ok("Gains d'or ×%s." % _fmt(n))
+		_:
+			_ok("Or : %d (×%s)." % [ps.gold, _fmt(ps.debug_gold_multiplier)])
+
+func _cmd_heal() -> void:
+	var hero := _hero()
+	if hero == null:
+		return
+	if hero.is_dead:
+		_error("Le héros est mort (respawn en cours).")
+		return
+	hero._heal(hero.max_health)
+	_ok("Héros soigné.")
+
+func _cmd_god() -> void:
+	var hero := _hero()
+	if hero == null:
+		return
+	if hero.status_manager.has_status(&"invulnerable"):
+		hero.status_manager.remove_status(&"invulnerable")
+		_ok("God mode OFF.")
+	else:
+		hero.status_manager.apply_status(&"invulnerable", INF, 1.0, PLAYER_ID)
+		_ok("God mode ON.")
+
+func _cmd_cd() -> void:
+	var hero := _hero()
+	if hero:
+		hero.reset_cooldowns()
+		_ok("Cooldowns remis à zéro.")
+
+func _cmd_nocd() -> void:
+	_no_cooldown = not _no_cooldown
+	_ok("Sans cooldown : %s." % ("ON" if _no_cooldown else "OFF"))
+
+func _cmd_kill() -> void:
+	var hero := _hero()
+	if hero == null:
+		return
+	var targets: Array[Node2D] = hero.get_lane_hostiles()
+	for body in targets:
+		body.take_damage(1000000.0, PLAYER_ID)
+	_ok("%d ennemi(s) tué(s)." % targets.size())
+
+func _cmd_base(arg: String) -> void:
+	var team := GameManager.team_of(PLAYER_ID)
+	var n := _parse_number(arg, float(team.base_max_health))
+	if is_nan(n):
+		return
+	team.heal_base(int(n))
+	_ok("Base : %d / %d." % [team.base_health, team.base_max_health])
+
+func _cmd_spell(arg: String) -> void:
+	var parts := arg.split(" ", false)
+	if parts.is_empty():
+		_error("Usage : spell <id> [1-4] (spells pour la liste).")
+		return
+	var spell := SpellLibrary.get_by_id(StringName(parts[0]))
+	if spell == null or spell.is_ulti:
+		_error("Spell introuvable (ou c'est un ulti → commande ulti) : %s" % parts[0])
+		return
+	var sb := GameManager.player(PLAYER_ID).spell_book
+	for equipped in sb.active_spells:
+		if equipped != null and equipped.id == spell.id:
+			_error("%s est déjà équipé." % spell.id)
+			return
+	var slot := -1
+	if parts.size() > 1:
+		slot = int(parts[1]) - 1
+		if slot < 0 or slot >= SpellBook.ACTIVE_SLOT_COUNT:
+			_error("Slot invalide (1-4).")
+			return
+	else:
+		slot = sb.active_spells.find(null)
+		if slot == -1:
+			_error("Slots pleins : précise un slot, ex. spell %s 2" % spell.id)
+			return
+	sb.force_equip(slot, spell)
+	_ok("%s équipé en slot %d." % [spell.name, slot + 1])
+
+func _cmd_ulti(arg: String) -> void:
+	var spell := SpellLibrary.get_by_id(StringName(arg))
+	if spell == null or not spell.is_ulti:
+		_error("Ulti introuvable : %s (spells pour la liste)." % arg)
+		return
+	GameManager.player(PLAYER_ID).spell_book.force_equip(SpellBook.ULTI_SLOT, spell)
+	_ok("%s équipé en ulti (touche R)." % spell.name)
+
+func _cmd_rank(arg: String) -> void:
+	var slot := SpellBook.ULTI_SLOT if arg == "r" or arg == "5" else int(arg) - 1
+	var sb := GameManager.player(PLAYER_ID).spell_book
+	if slot < 0 or slot > SpellBook.ULTI_SLOT:
+		_error("Usage : rank <1-4|r>.")
+		return
+	var spell := sb.get_spell_in_slot(slot)
+	if spell == null:
+		_error("Slot vide.")
+		return
+	spell.level += 1
+	EventBus.spells_changed.emit(PLAYER_ID)
+	_ok("%s → rang %d." % [spell.name, spell.level])
+
+func _cmd_spells() -> void:
+	var sorted := SpellLibrary.spells.duplicate()
+	sorted.sort_custom(func(a: SpellData, b: SpellData) -> bool:
+		if a.is_ulti != b.is_ulti:
+			return not a.is_ulti
+		return String(a.id) < String(b.id)
+	)
+	for spell: SpellData in sorted:
+		var tag := "ulti " if spell.is_ulti else ("passif " if spell.is_passive else "")
+		_print("  %s  [color=gray](%s%s)[/color]" % [spell.id, tag, spell.family])
+
+# --- Utilitaires ---
+
+func _hero() -> Node:
+	var hero := get_tree().get_first_node_in_group("hero_%d" % PLAYER_ID)
+	if hero == null and _panel.visible:
+		_error("Aucun héros en jeu.")
+	return hero
+
+## Nombre depuis l'argument ; `default` si vide ; NAN (+ erreur) si invalide.
+func _parse_number(arg: String, default: float) -> float:
+	if arg.is_empty():
+		if is_nan(default):
+			_error("Valeur manquante.")
+		return default
+	if not arg.is_valid_float():
+		_error("Nombre invalide : %s" % arg)
+		return NAN
+	return float(arg)
+
+func _print_modifiers() -> void:
+	var ps := GameManager.player(PLAYER_ID)
+	var mods: Array[String] = []
+	if ps.debug_xp_multiplier != 1.0:
+		mods.append("XP ×%s" % _fmt(ps.debug_xp_multiplier))
+	if ps.debug_gold_multiplier != 1.0:
+		mods.append("or ×%s" % _fmt(ps.debug_gold_multiplier))
+	if _no_cooldown:
+		mods.append("sans cooldown")
+	var hero := get_tree().get_first_node_in_group("hero_%d" % PLAYER_ID)
+	if hero and hero.status_manager.has_status(&"invulnerable"):
+		mods.append("god")
+	if not mods.is_empty():
+		_print("[color=#fc6]Actifs : %s[/color]" % ", ".join(mods))
+
+func _fmt(n: float) -> String:
+	return str(int(n)) if is_equal_approx(n, roundf(n)) else "%.2f" % n
+
+func _print(text: String) -> void:
+	_log.append_text(text + "\n")
+
+func _ok(text: String) -> void:
+	_print("[color=#7f7]%s[/color]" % text)
+
+func _error(text: String) -> void:
+	_print("[color=#f77]%s[/color]" % text)

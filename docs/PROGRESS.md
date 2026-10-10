@@ -1074,6 +1074,60 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
     reste à 40%.
   - Icônes SVG absentes pour `assist_frost_strikes` / `assist_gold_rush` → fallback texte.
 
+### 19.2 Système d'ulti + ultis DPS (fait — à valider en jeu)
+- Design (cf. SPELLBOOK "Ultis") : 3 ultis par famille (Fortify plus tard, avec les
+  tours). 12 fiches rédigées (DPS / Tank / Heal / Assist).
+- **Cooldowns fixes** : `SpellLibrary.FIXED_KEYS` (dont `cooldown`) — `get_value()`
+  renvoie la valeur brute. Corrige : le rank up et le bonus de famille **allongeaient**
+  les cooldowns.
+- **Touche ulti** : `R` (action `ulti`) / `R1` (`p2_ulti`, bouton 10). Zoom manette
+  déplacé de L1/R1 vers la croix haut/bas. SpellBar : label "U" → "R", cooldown du
+  slot ulti affiché.
+- **Slot ulti dans hero.gd** : index `SpellBook.ULTI_SLOT` (4), 5e timer de cooldown,
+  `SpellBook.get_spell_in_slot()` utilisé partout à la place de `active_spells[i]`.
+- **Niveau 10** : 1 ulti par famille draftée. **Niveaux 20/30…** : rank up de l'ulti
+  équipé uniquement (avant : 3 ultis au hasard, risque de remplacer le sien).
+- **Météore** : zone télégraphiée 1s (mode `TELEGRAPHED` de `Zone`, jamais utilisé
+  jusqu'ici) puis `damage + atk*0.3`, nova orange à l'impact. Smartcast / indicateur
+  comme les autres zones.
+- **Frénésie** : statuts `attack_speed_buff` (+100%) et `lifesteal` (20%) 6s. L'intervalle
+  d'attaque est relu à chaque cycle (`_current_attack_interval()`), l'`AttackTimer`
+  est relancé au cast pour un effet immédiat. Héros teinté orange.
+- **Rayon Ardent** : `Line2D` 400×30 qui suit la visée 3s, héros immobile, tick 0.25s
+  `(40 + atk*0.3) * 0.25` sur les ennemis touchés (lane du héros).
+- `ulti_mass_heal.tres` resynchronisé (40% PV max équipe) mais **pas encore codé** :
+  il peut être proposé si Heal est drafté et ne fera rien.
+- À tester :
+  - Drafter DPS → niveau 10 : carte DPS + cartes des autres familles (Heal = Soin de
+    Masse inactif ; Tank/Assist : pas de carte tant que leurs ultis n'existent pas).
+  - `R` (ou R1) : Météore → cercle rouge qui se remplit 1s puis explosion ; Frénésie →
+    héros orange, attaque 2× plus vite, se soigne ; Rayon → faisceau orange qui suit
+    la souris, héros bloqué 3s.
+  - Niveau 20 : une seule carte "Rang 1 -> 2" pour l'ulti.
+  - Manette : croix haut/bas zoome, R1 lance l'ulti.
+  - Monter un sort de rang ne change plus son cooldown.
+
+### Outil — Console de debug (fait — à valider en jeu)
+- Autoload `DebugConsole` (`scripts/debug/debug_console.gd`). Solo + survie
+  uniquement, builds debug uniquement. Touche `²` ou `F1` ; jeu en pause pendant
+  l'ouverture ; historique ↑/↓.
+- Commandes (`--` facultatif) :
+  - `lvl+`, `lvl+N`, `lvl=N` — monte de niveau via l'XP (les écrans de level up
+    s'enchaînent à la fermeture).
+  - `xp+N`, `xp*N` — XP brute / multiplicateur de gains (`xp*1` pour annuler).
+  - `gold+N`, `gold=N`, `gold*N` — or direct / multiplicateur de gains.
+  - `base`, `base+N` — répare la base.
+  - `heal`, `god` (invulnérable on/off), `kill` (tue la lane, gains inclus),
+    `cd` (reset cooldowns), `nocd` (sans cooldown on/off).
+  - `spells`, `spell <id> [1-4]`, `ulti <id>`, `rank <1-4|r>`.
+- Ajouts dans le jeu : `PlayerState.debug_xp/gold_multiplier`, `SpellBook.force_equip()`,
+  `SpellLibrary.get_by_id()`, `TeamState.heal_base()`, `hero.reset_cooldowns()`, statut
+  générique `invulnerable` dans `hero.take_damage()` (réutilisable par Forteresse).
+- Les multiplicateurs xp/or survivent à "Rejouer" (PlayerState persistant) : `xp*1`,
+  `gold*1` pour revenir à la normale. La console les rappelle à l'ouverture.
+- À tester : solo → `²` → `help` ; `lvl=10` puis fermer → écran ulti ; `ulti ulti_frenzy`
+  puis `R` ; `nocd` → spam de sorts ; splitscreen → `²` ne fait rien.
+
 ## Phase 18 — Mode Survie & Améliorations visuelles
 
 ### 18.1 Mode Survie (fait)

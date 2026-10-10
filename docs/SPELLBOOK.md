@@ -287,28 +287,182 @@ héros de l'équipe, pas seulement à celui qui l'a équipé. Voir la section
 
 ---
 
-## Ultis (pool commun)
+## Ultis (3 par famille)
 
-### ulti_meteor_strike — Meteor Strike
-- **Type :** Ulti actif, zone posée
-- **Description :** `Fait s'abattre un météore qui infuge {value} dégâts dans une zone.`
+Règles générales :
+- **Niveau 10** : 1 carte par famille draftée, tirée au hasard parmi les ultis de
+  cette famille (3 familles → 3 cartes). **Niveaux 20, 30…** : rank up de l'ulti équipé.
+- **Touche** : `R` au clavier, `R1` à la manette (le zoom manette passe sur la croix
+  directionnelle haut/bas).
+- `family` du `.tres` = famille de l'ulti, `is_ulti = true`.
+- Fortify : ultis à concevoir avec le système de tours (famille sans ulti pour l'instant).
+- `cooldown` est **fixe** pour tous les spells (cf. « Valeurs fixes »).
+
+### DPS
+
+#### ulti_meteor_strike — Météore
+- **Type :** Ulti actif, zone posée (télégraphiée)
+- **Description :** `Un météore s'abat après un court délai et inflige {value} dégâts dans une zone.`
 - **cast_range :** `400.0`
 - **base_values :**
   - `damage` : 100.0
-  - `radius` : 200.0
-  - `cooldown` : 30.0
-- **Notes :** Non implémenté.
+  - `radius` : 120.0
+  - `impact_delay` : 1.0 — **fixe**
+  - `cooldown` : 45.0 — **fixe**
+- **Notes :** zone `TELEGRAPHED` (cercle + arc de progression visible pendant
+  `impact_delay`), puis dégâts `damage + attack_damage * 0.3` à tous les ennemis dans la zone.
 
 ---
 
-### ulti_mass_heal — Mass Heal
-- **Type :** Ulti actif
-- **Description :** `Soigne immédiatement le héros et la base de {value} PV.`
+#### ulti_frenzy — Frénésie
+- **Type :** Ulti actif, buff sur soi
+- **Description :** `Vitesse d'attaque doublée pendant quelques secondes, et les auto-attaques rendent {value}% des dégâts en PV.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `lifesteal` : 0.20 (20% des dégâts d'auto-attaque rendus en PV) — 1re clé pour `{value}`
+  - `attack_speed_bonus` : 1.0 (+100% → ×2)
+  - `duration` : 6.0
+  - `cooldown` : 50.0 — **fixe**
+- **Notes :** statuts génériques `attack_speed_buff` et `lifesteal` sur le héros (non
+  cumulables : le plus fort gagne, réutilisés par Cri de Guerre).
+
+---
+
+#### ulti_burning_ray — Rayon Ardent
+- **Type :** Ulti actif, canalisé
+- **Description :** `Projette un rayon qui inflige {value} dégâts par seconde aux ennemis traversés.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `damage_per_second` : 40.0
+  - `duration` : 3.0
+  - `length` : 400.0
+  - `width` : 30.0
+  - `cooldown` : 50.0 — **fixe**
+- **Notes :** le héros est immobile pendant la canalisation mais peut tourner (souris /
+  stick droit) ; le rayon suit la visée. Dégâts par tick de 0.25s :
+  `(damage_per_second + attack_damage * 0.3) * 0.25`.
+
+---
+
+### Tank
+
+#### ulti_earthquake — Séisme
+- **Type :** Ulti actif, zone autour du héros
+- **Description :** `Frappe le sol : {value} dégâts et étourdit les ennemis autour du héros.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `damage` : 40.0
+  - `stun_duration` : 2.0
+  - `radius` : 180.0
+  - `cooldown` : 50.0 — **fixe**
+
+---
+
+#### ulti_fortress — Forteresse
+- **Type :** Ulti actif, buff sur soi + taunt global
+- **Description :** `Le héros devient invulnérable pendant {value}s et attire tous les ennemis de sa ligne.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `duration` : 4.0
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** invulnérabilité = dégâts ignorés (pas via `armor`). Taunt appliqué à
+  **tous** les ennemis de la lane (`get_lane_hostiles()`), durée = `duration`.
+
+---
+
+#### ulti_colossus — Colosse
+- **Type :** Ulti actif, transformation
+- **Description :** `Le héros grandit : +{value}% PV max et ses auto-attaques repoussent les ennemis.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `health_bonus` : 0.50
+  - `knockback_force` : 250.0
+  - `duration` : 8.0
+  - `size_scale` : 1.5 — **fixe**
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** les PV gagnés à l'activation sont ajoutés aux PV courants ; à la fin,
+  PV max restaurés et PV courants clampés.
+
+---
+
+### Heal
+
+#### ulti_mass_heal — Soin de Masse
+- **Type :** Ulti actif, global équipe
+- **Description :** `Soigne tous les héros de l'équipe de {value}% de leurs PV max.`
 - **cast_range :** `0.0` (global)
 - **base_values :**
-  - `heal_amount` : 50.0
-  - `cooldown` : 45.0
-- **Notes :** Non implémenté.
+  - `heal_percent` : 0.40
+  - `cooldown` : 75.0 — **fixe**
+- **Notes :** soigne les héros de **toutes les lanes** de l'équipe (pas la base).
+  Progression par rang via `heal_percent` (0.40 → 0.46 → 0.52…).
+  Évolution prévue : soin de la base comme **effet supplémentaire** (SpellModifier).
+
+---
+
+#### ulti_guardian_angel — Ange Gardien
+- **Type :** Ulti actif, buff sur soi
+- **Description :** `Pendant {value}s, le héros ne peut pas descendre sous 1 PV.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `duration` : 6.0
+  - `cooldown` : 70.0 — **fixe**
+
+---
+
+#### ulti_fountain_of_life — Fontaine de Vie
+- **Type :** Ulti actif, zone posée
+- **Description :** `Crée une fontaine qui soigne les héros alliés de {value} PV par seconde et blesse les ennemis.`
+- **cast_range :** `300.0`
+- **base_values :**
+  - `heal_per_tick` : 10.0
+  - `damage_per_tick` : 10.0
+  - `radius` : 130.0
+  - `duration` : 8.0
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** tick 1s. Soin = `heal_per_tick + max_health * 0.05` (règle soin actif).
+
+---
+
+### Assist
+
+#### ulti_war_cry — Cri de Guerre
+- **Type :** Ulti actif, global équipe
+- **Description :** `Tous les héros de l'équipe gagnent {value}% de dégâts et de vitesse d'attaque.`
+- **cast_range :** `0.0` (global)
+- **base_values :**
+  - `damage_bonus` : 0.30
+  - `attack_speed_bonus` : 0.30
+  - `duration` : 8.0
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** touche les héros de **toutes les lanes** de l'équipe.
+
+---
+
+#### ulti_horde_call — Appel de la Horde
+- **Type :** Ulti actif, global (lanes adverses)
+- **Description :** `Les monstres envoyés par ton équipe gagnent {value}% de vitesse et de dégâts, et un bouclier.`
+- **cast_range :** `0.0` (global)
+- **base_values :**
+  - `speed_bonus` : 0.40
+  - `damage_bonus` : 0.40
+  - `shield_percent` : 0.25 (bouclier = 25% des PV max du monstre)
+  - `duration` : 10.0
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** cible tous les monstres **envoyés par l'équipe du lanceur** présents
+  dans les lanes adverses au moment du cast (nécessite de stocker l'équipe
+  émettrice sur chaque unité envoyée). Aura rouge pendant la durée.
+
+---
+
+#### ulti_gold_fever — Ruée vers l'Or
+- **Type :** Ulti actif, global équipe
+- **Description :** `Pendant {value}s, chaque kill de l'équipe rapporte le double d'or et d'XP.`
+- **cast_range :** `0.0` (global)
+- **base_values :**
+  - `duration` : 15.0
+  - `reward_multiplier` : 2.0 — **fixe**
+  - `cooldown` : 60.0 — **fixe**
 
 ---
 
@@ -334,10 +488,16 @@ Le total ne dépasse jamais 2× la meilleure copie.
 
 ## Valeurs fixes
 
-Certaines clés de `base_values` ne scalent pas avec le rang : elles sont lues
-directement (`spell.base_values[key]`) au lieu de `SpellLibrary.get_value()`.
-Elles sont marquées **fixe** dans les fiches (ex. `execute_threshold`,
-`hits_required`, `slow_cap`).
+Certaines clés de `base_values` ne scalent pas avec le rang (ni avec le bonus de
+famille). Elles sont marquées **fixe** dans les fiches et listées dans
+`SpellLibrary.FIXED_KEYS` : `get_value()` les renvoie telles quelles.
+
+- **`cooldown` est toujours fixe** (décision 2026-10) : avant, le +15%/rang
+  s'appliquait aussi au cooldown → monter un sort de rang **allongeait** son
+  cooldown (et le bonus de famille ×1.2 aussi). Une baisse progressive du cooldown
+  pourra être réintroduite plus tard, prudemment, ou via un effet supplémentaire.
+- Autres clés fixes : `execute_threshold`, `execute_multiplier`, `hits_required`,
+  `slow_cap`, `impact_delay`, `size_scale`, `reward_multiplier`.
 
 ## Scaling — rappel
 

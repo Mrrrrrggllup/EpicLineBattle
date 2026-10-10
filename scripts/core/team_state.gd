@@ -24,6 +24,12 @@ func damage_base(amount: int = 1) -> void:
 		is_eliminated = true
 		EventBus.base_destroyed.emit(team_id)
 
+func heal_base(amount: int) -> void:
+	if is_eliminated:
+		return
+	base_health = mini(base_health + amount, base_max_health)
+	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)
+
 ## Toutes les copies équipées d'un passif d'équipe, tous joueurs de l'équipe confondus.
 func get_team_passive_copies(spell_id: StringName) -> Array[SpellData]:
 	var copies: Array[SpellData] = []

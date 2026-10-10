@@ -15,6 +15,9 @@ var hero_xp: float = 0.0
 var spell_book: SpellBook
 var stats: MatchStats
 var _gold_remainder: float = 0.0
+# Multiplicateurs de test, réglés par la console de debug (xp*N / gold*N).
+var debug_xp_multiplier: float = 1.0
+var debug_gold_multiplier: float = 1.0
 
 func _ready() -> void:
 	stats = MatchStats.new()
@@ -33,7 +36,7 @@ func _ready() -> void:
 ## Or gagné (kills, income) — applique le bonus Gold Rush de l'équipe.
 ## Les fractions sont conservées dans _gold_remainder pour ne rien perdre à l'arrondi.
 func add_gold(amount: int) -> void:
-	var boosted := amount * get_gold_multiplier() + _gold_remainder
+	var boosted := amount * get_gold_multiplier() * debug_gold_multiplier + _gold_remainder
 	var whole := floori(boosted)
 	_gold_remainder = boosted - whole
 	gold += whole
@@ -53,7 +56,7 @@ func spend_gold(amount: int) -> bool:
 	return true
 
 func add_xp(amount: float) -> void:
-	hero_xp += amount
+	hero_xp += amount * debug_xp_multiplier
 	var required := xp_required_for_level(hero_level)
 	while hero_xp >= required:
 		hero_xp -= required
