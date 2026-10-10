@@ -163,6 +163,8 @@ p2_ulti={
 2d_physics/layer_1="hero"
 2d_physics/layer_2="enemy"
 2d_physics/layer_3="player_unit"
+2d_physics/layer_4="tower"
+2d_physics/layer_5="wall"
 
 [physics]
 

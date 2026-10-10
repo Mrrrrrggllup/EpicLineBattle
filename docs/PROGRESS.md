@@ -1027,6 +1027,52 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 20 — Fortify : tours de défense
+
+### 20.A Tours + monstres qui les attaquent (fait — à valider en jeu)
+- Design validé (cf. SPELLBOOK "Fortify") : tours posées par sort (pas d'or),
+  **1 par type**, durée de vie + PV, placement moitié de lane côté base, ne bloquent
+  pas le passage, ~50% du DPS d'un héros. Base Shield / Reinforced Walls supprimés.
+- `Tower` générique (`scripts/towers/tower.gd`, construite en code) : `on_tick` passé
+  par le sort, cibles via Area2D interne (splitscreen OK), PV + barre de vie, arc de
+  durée de vie, `remove()`.
+- Sorts : **Tour d'Archer** (4 dégâts/s sur le plus proche, portée 220), **Tour de
+  Givre** (slow 30% toutes les 2s, portée 140), **Tour de Brèche** (statut `vulnerable`
+  +25% dégâts reçus, toutes sources, portée 130), **Maître Bâtisseur** (passif : tours
+  +30% PV et durée, progresse avec le rang ; base +3 PV max **fixe**, cumul d'équipe →
+  23 / 25 / 25 / 26 PV pour 1 à 4 joueurs).
+- Monstres : layer `tower` ajouté à leurs AttackArea/AggroArea en code ; ciblage
+  héros > tour > base ; `_get_attack_targets()` centralisé (BaseUnit + enemy_animated).
+- Nouvelle layer physique 4 `tower`. Clés fixes ajoutées : `attack_interval`,
+  `pulse_interval`.
+- À tester (console : `spell fortify_archer_tower`, etc., `nocd`) :
+  - Pose dans la moitié droite uniquement (indicateur bloqué au milieu de la lane).
+  - Reposer une tour du même type → l'ancienne disparaît.
+  - Les monstres s'arrêtent pour taper une tour à portée (si le héros n'est pas là),
+    barre de vie qui baisse, tour détruite à 0.
+  - Archer tire (trait jaune) ; Givre pulse (nova bleue, ennemis bleus) ; Brèche :
+    les chiffres de dégâts sur les ennemis dans sa zone sont +25%.
+  - Maître Bâtisseur équipé : "Base : 23 / 23", tours plus résistantes et durables.
+
+### 20.B Ultis Fortify (fait — à valider en jeu)
+- **Muraille** (`ulti_wall.tres`) : `Wall` (`scripts/towers/wall.gd`, StaticBody2D en
+  code, nouvelle layer 5 `wall`) — arc de 200 px de rayon (~234°) autour de la base,
+  10s. Bloque les monstres (`BaseUnit` : `collision_mask |= Wall.COLLISION_LAYER_WALL`),
+  pas le héros.
+- **Bastion** (`ulti_bastion.tres`) : `Tower.overcharge()` sur toutes ses tours (tick ×2,
+  portée +50%, invulnérables, durée de vie remise au max et figée 10s, contour doré).
+  Sans tour : pas de cast.
+- **Mortier** (`ulti_mortar.tres`) : tour géante (`visual_scale` 1.8) 15s, obus
+  télégraphiés de 30 dégâts (rayon 70) sur un ennemi au hasard à portée 350 toutes les 1.5s.
+- **Les 15 ultis (5 familles × 3) sont codés.**
+- À tester (console : `ulti ulti_wall` / `ulti_bastion` / `ulti_mortar`, `nocd`) :
+  - Muraille : arc de pierre autour de la base, les monstres s'entassent contre, le héros
+    traverse ; disparaît après 10s.
+  - Bastion : poser 2-3 tours, `R` → contours dorés, tirs plus rapides, portée plus large,
+    plus de dégâts subis ; sans tour → rien ne se passe, pas de cooldown.
+  - Mortier : grosse tour orange, cercles rouges qui se remplissent puis explosent sur
+    les ennemis.
+
 ## Phase 19 — Familles de spells restantes
 
 Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles prévu).
@@ -1500,6 +1546,12 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
   sans cooldown si absente.
 
 ## Pistes futures
+
+### Améliorations de spell par rang (SpellModifier)
+- Tous les X rangs d'un spell, choix d'une **amélioration passive** sur ce spell
+  (squelette `SpellModifier` déjà présent dans `resources/spells/spell_modifier.gd`).
+- Idées déjà notées : tours Fortify → +1 tour posable du même type ; Soin de Masse →
+  soigne aussi la base.
 
 ### Gros chantier — Roster de monstres + arbre de tiers (style Hero Line Wars)
 Objectif final : remplacer les 2 unités envoyables actuelles (Mêlée / Distance) par

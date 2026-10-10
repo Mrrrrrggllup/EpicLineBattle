@@ -4,12 +4,13 @@
 
 [resource]
 script = ExtResource("1")
-id = &"fortify_base_shield"
-name = "Base Shield"
-description = "Réduit les dégâts subis par la base de {value}%."
+id = &"fortify_master_builder"
+name = "Maître Bâtisseur"
+description = "Vos tours ont {value}% de PV et de durée en plus, et la base gagne des PV max."
 family = &"Fortify"
 base_values = {
-"base_damage_reduction": 0.05
+"tower_bonus": 0.30,
+"base_health_bonus": 3.0
 }
 level = 1
 is_passive = true

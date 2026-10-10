@@ -29,6 +29,11 @@ func _ready() -> void:
 	attack_timer.wait_time = attack_cooldown
 	attack_timer.timeout.connect(_on_attack_timer_timeout)
 	base_node = get_tree().get_first_node_in_group("base_team_" + str(player_id))
+	# Les tours (Fortify) sont attaquables : détectées par l'aggro et l'attaque
+	attack_area.collision_mask |= Tower.COLLISION_LAYER_TOWER
+	aggro_area.collision_mask |= Tower.COLLISION_LAYER_TOWER
+	# La Muraille (Fortify) bloque physiquement les monstres
+	collision_mask |= Wall.COLLISION_LAYER_WALL
 	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
 	if cs and cs.shape is CircleShape2D:
 		var shape := cs.shape.duplicate() as CircleShape2D
@@ -69,11 +74,14 @@ func _physics_process(delta: float) -> void:
 			velocity = global_position.direction_to(taunt_target.global_position) * effective_speed
 			move_and_slide()
 			return
-	var hero := _find_hero_in_aggro_range()
-	if hero:
-		var dist := global_position.distance_to(hero.global_position)
+	# Priorité de ciblage : héros > tour > base
+	var target_node := _find_hero_in_aggro_range()
+	if target_node == null:
+		target_node = _find_tower_in_aggro_range()
+	if target_node:
+		var dist := global_position.distance_to(target_node.global_position)
 		if dist > attack_range:
-			var target := hero.global_position + Vector2.from_angle(_slot_angle) * attack_range * 0.85
+			var target := target_node.global_position + Vector2.from_angle(_slot_angle) * attack_range * 0.85
 			velocity = global_position.direction_to(target) * effective_speed
 		else:
 			velocity = Vector2.ZERO
@@ -89,7 +97,34 @@ func _find_hero_in_aggro_range() -> Node2D:
 			return body
 	return null
 
+func _find_tower_in_aggro_range() -> Node2D:
+	var nearest: Node2D = null
+	var nearest_dist := INF
+	for body in aggro_area.get_overlapping_bodies():
+		if body.is_in_group(&"towers"):
+			var d := global_position.distance_to(body.global_position)
+			if d < nearest_dist:
+				nearest_dist = d
+				nearest = body
+	return nearest
+
+## Cibles d'une attaque : les héros au contact, sinon UNE tour au contact.
+## Seul point de choix des cibles — aussi utilisé par enemy_animated.gd.
+func _get_attack_targets() -> Array[Node2D]:
+	var heroes: Array[Node2D] = []
+	var tower: Node2D = null
+	for body in attack_area.get_overlapping_bodies():
+		if body.is_in_group("hero"):
+			heroes.append(body)
+		elif tower == null and body.is_in_group(&"towers"):
+			tower = body
+	if heroes.is_empty() and tower != null:
+		heroes.append(tower)
+	return heroes
+
 func take_damage(amount: float, attacker_player_id: int = -1) -> void:
+	# Statut "vulnerable" (Tour de Brèche) : dégâts reçus augmentés, toutes sources
+	amount *= 1.0 + status_manager.get_status_value(&"vulnerable")
 	var absorbed := status_manager.consume_status_value(&"shield", amount)
 	amount -= absorbed
 	if amount <= 0.0:
@@ -137,10 +172,9 @@ func _on_attack_timer_timeout() -> void:
 		return
 	var final_damage := _compute_attack_damage()
 	var hit := false
-	for body in attack_area.get_overlapping_bodies():
-		if body.is_in_group("hero"):
-			body.take_damage(final_damage)
-			hit = true
+	for body in _get_attack_targets():
+		body.take_damage(final_damage)
+		hit = true
 	if hit:
 		var visual := get_node_or_null("Visual")
 		if visual and visual.has_method("flash_attack"):

@@ -40,6 +40,9 @@ var _spell_timers: Array[Timer] = []
 var _cast_handlers: Dictionary = {}
 var _passive_handlers: Dictionary = {}
 var _zone_spell_ids: Array[StringName] = []
+var _tower_spell_ids: Array[StringName] = []
+# Tours posées par ce héros : spell_id → Tower (1 par type, cf. SPELLBOOK Fortify)
+var _towers: Dictionary = {}
 var _zone_indicator_colors: Dictionary = {}
 var _pending_zone_slot: int = -1
 var _zone_indicator: Node2D = null
@@ -117,11 +120,20 @@ func _ready() -> void:
 		&"ulti_war_cry": _cast_war_cry,
 		&"ulti_horde_call": _cast_horde_call,
 		&"ulti_gold_fever": _cast_gold_fever,
+		&"fortify_archer_tower": _cast_archer_tower,
+		&"fortify_frost_tower": _cast_frost_tower,
+		&"fortify_breach_tower": _cast_breach_tower,
+		&"ulti_wall": _cast_wall,
+		&"ulti_bastion": _cast_bastion,
+		&"ulti_mortar": _cast_mortar,
 	}
+	_tower_spell_ids = [&"fortify_archer_tower", &"fortify_frost_tower", &"fortify_breach_tower", &"ulti_mortar"]
 	_passive_handlers = {
 		&"tank_iron_skin": _passive_iron_skin,
 	}
+	# Sorts posés au sol (zones + tours) : smartcast / indicateur de placement
 	_zone_spell_ids = [&"assist_slow_field", &"dps_fire_pit", &"tank_stun_field", &"heal_sanctuary", &"ulti_meteor_strike", &"ulti_fountain_of_life"]
+	_zone_spell_ids.append_array(_tower_spell_ids)
 	_zone_indicator_colors = {
 		&"assist_slow_field": Color(0.3, 0.6, 1.0, 0.25),
 		&"dps_fire_pit": Color(1.0, 0.4, 0.1, 0.25),
@@ -129,6 +141,10 @@ func _ready() -> void:
 		&"heal_sanctuary": Color(0.2, 0.9, 0.3, 0.25),
 		&"ulti_meteor_strike": Color(1.0, 0.3, 0.1, 0.25),
 		&"ulti_fountain_of_life": Color(0.3, 1.0, 0.6, 0.25),
+		&"fortify_archer_tower": Color(0.9, 0.75, 0.3, 0.2),
+		&"fortify_frost_tower": Color(0.5, 0.8, 1.0, 0.2),
+		&"fortify_breach_tower": Color(0.8, 0.3, 0.9, 0.2),
+		&"ulti_mortar": Color(0.85, 0.35, 0.2, 0.15),
 	}
 
 func _on_hero_leveled_up(pid: int, _new_level: int) -> void:
@@ -182,7 +198,7 @@ func _process(delta: float) -> void:
 				target_pos = global_position + aim * range_limit
 			else:
 				target_pos = _zone_indicator.global_position
-		_zone_indicator.global_position = _clamp_to_range(target_pos, spell.cast_range)
+		_zone_indicator.global_position = _clamp_cast_position(spell, target_pos)
 	if _ray_time_left > 0.0:
 		_update_burning_ray(delta)
 	if player_id != 1:
@@ -286,7 +302,7 @@ func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 		return
 	var use_smartcast := player_id == 0 and GameSettings.smartcast
 	if use_smartcast:
-		var cast_pos := _clamp_to_range(get_global_mouse_position(), spell.cast_range)
+		var cast_pos := _clamp_cast_position(spell, get_global_mouse_position())
 		if _cast_handlers.has(spell.id):
 			_cast_handlers[spell.id].call(spell, slot_index, cast_pos)
 	elif _pending_zone_slot == slot_index:
@@ -301,11 +317,11 @@ func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 
 func _create_zone_indicator(spell: SpellData) -> void:
 	var ind: Node2D = preload("res://scripts/ui/zone_indicator.gd").new()
-	ind.radius = spell.base_values.get("radius", 60.0)
+	# Zones : "radius" ; tours : "range" (portée de la tour)
+	ind.radius = spell.base_values.get("radius", spell.base_values.get("range", 60.0))
 	ind.color = _zone_indicator_colors.get(spell.id, Color(1.0, 1.0, 1.0, 0.25))
-	ind.global_position = _clamp_to_range(
-		get_global_mouse_position() if player_id == 0 else global_position,
-		spell.cast_range
+	ind.global_position = _clamp_cast_position(
+		spell, get_global_mouse_position() if player_id == 0 else global_position
 	)
 	get_parent().add_child(ind)
 	_zone_indicator = ind
@@ -315,6 +331,15 @@ func _destroy_zone_indicator() -> void:
 		_zone_indicator.queue_free()
 	_zone_indicator = null
 	_pending_zone_slot = -1
+
+## Position de cast d'un sort posé : clampée à cast_range, et pour les tours à la
+## moitié de lane côté base (pas de tour au spawn ennemi) + dans la lane.
+func _clamp_cast_position(spell: SpellData, target_pos: Vector2) -> Vector2:
+	var pos := _clamp_to_range(target_pos, spell.cast_range)
+	if _tower_spell_ids.has(spell.id):
+		pos.x = clampf(pos.x, lane_bounds.x * 0.5, lane_bounds.x)
+		pos.y = clampf(pos.y, 0.0, lane_bounds.y)
+	return pos
 
 func _clamp_to_range(target_pos: Vector2, max_range: float) -> Vector2:
 	if max_range <= 0.0:
@@ -993,3 +1018,131 @@ func _cast_gold_fever(spell: SpellData, slot_index: int) -> void:
 	)
 	_spawn_nova_fx(global_position, 90.0, Color(1.0, 0.85, 0.2))
 	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+# --- Fortify : tours (rang + bonus famille, pas d'ATK du héros — cf. SPELLBOOK) ---
+
+func _cast_archer_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var dmg := SpellLibrary.get_value(spell, "damage", -1, self)
+	var pid := player_id
+	_place_tower(spell, slot_index, cast_pos, Color(0.9, 0.75, 0.3),
+		SpellLibrary.get_value(spell, "attack_interval"),
+		func(tower: Tower, targets: Array[Node2D]) -> void:
+			var nearest: Node2D = null
+			var nearest_dist := INF
+			for t in targets:
+				var d := tower.global_position.distance_to(t.global_position)
+				if d < nearest_dist:
+					nearest_dist = d
+					nearest = t
+			if nearest == null:
+				return
+			tower.spawn_shot_fx(nearest.global_position)
+			nearest.take_damage(dmg, pid)
+	)
+
+func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var slow_pct := SpellLibrary.get_value(spell, "slow_percent", -1, self)
+	var slow_dur := SpellLibrary.get_value(spell, "slow_duration", -1, self)
+	var pid := player_id
+	_place_tower(spell, slot_index, cast_pos, Color(0.5, 0.8, 1.0),
+		SpellLibrary.get_value(spell, "pulse_interval"),
+		func(tower: Tower, targets: Array[Node2D]) -> void:
+			if targets.is_empty():
+				return
+			for t in targets:
+				t.status_manager.apply_status(&"slow", slow_dur, slow_pct, pid)
+			_spawn_nova_fx(tower.global_position, tower.attack_range, Color(0.5, 0.8, 1.0))
+	)
+
+func _cast_breach_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var vuln := SpellLibrary.get_value(spell, "vulnerability", -1, self)
+	var pid := player_id
+	# Tick 0.5s, statut 0.6s : "vulnerable" tant que l'ennemi reste dans la zone
+	_place_tower(spell, slot_index, cast_pos, Color(0.8, 0.3, 0.9), 0.5,
+		func(_tower: Tower, targets: Array[Node2D]) -> void:
+			for t in targets:
+				t.status_manager.apply_status(&"vulnerable", 0.6, vuln, pid)
+	)
+
+## Pose une tour. 1 tour par type : l'ancienne du même type est retirée.
+## Maître Bâtisseur (passif personnel) : +PV et +durée.
+func _place_tower(spell: SpellData, slot_index: int, cast_pos: Vector2, color: Color,
+		tick_interval: float, on_tick: Callable, visual_scale: float = 1.0) -> void:
+	var old = _towers.get(spell.id)  # non typé : peut être une instance libérée
+	if is_instance_valid(old):
+		old.remove()
+	var bonus := _master_builder_bonus()
+	var tower := Tower.new()
+	tower.spell_id = spell.id
+	tower.owner_player_id = player_id
+	tower.max_health = SpellLibrary.get_value(spell, "tower_health", -1, self) * (1.0 + bonus)
+	tower.duration = SpellLibrary.get_value(spell, "duration", -1, self) * (1.0 + bonus)
+	tower.attack_range = SpellLibrary.get_value(spell, "range", -1, self)
+	tower.tick_interval = tick_interval
+	tower.tower_color = color
+	tower.visual_scale = visual_scale
+	tower.on_tick = on_tick
+	tower.global_position = cast_pos
+	get_parent().add_child(tower)
+	_towers[spell.id] = tower
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+# --- Ultis Fortify ---
+
+## Muraille en arc devant la base de SA lane : bloque les monstres, pas le héros.
+func _cast_wall(spell: SpellData, slot_index: int) -> void:
+	var base_node := get_parent().get_node_or_null("Base") as Node2D
+	if base_node == null:
+		return
+	var wall := Wall.new()
+	wall.radius = SpellLibrary.get_value(spell, "wall_radius")
+	wall.duration = SpellLibrary.get_value(spell, "duration", -1, self)
+	# Un peu plus qu'un demi-cercle : les extrémités se referment derrière la base,
+	# les monstres ne peuvent pas glisser autour.
+	wall.arc_span = PI * 1.3
+	wall.global_position = base_node.global_position
+	get_parent().add_child(wall)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+## Surcharge toutes les tours du joueur. Sans tour posée : pas de cast, pas de cooldown.
+func _cast_bastion(spell: SpellData, slot_index: int) -> void:
+	var towers := get_tree().get_nodes_in_group("towers_%d" % player_id)
+	if towers.is_empty():
+		return
+	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
+	var speed_mult := SpellLibrary.get_value(spell, "attack_speed_multiplier")
+	var range_bonus := SpellLibrary.get_value(spell, "range_bonus", -1, self)
+	for tower in towers:
+		tower.overcharge(duration, speed_mult, range_bonus)
+		_spawn_nova_fx(tower.global_position, 50.0, Color(1.0, 0.85, 0.2))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+## Tour géante temporaire : obus télégraphiés (comme le Météore) sur un ennemi au
+## hasard à portée. Compte comme une tour (Bastion, Maître Bâtisseur, attaquable).
+func _cast_mortar(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var dmg := SpellLibrary.get_value(spell, "shell_damage", -1, self)
+	var shell_radius := SpellLibrary.get_value(spell, "shell_radius", -1, self)
+	var delay := SpellLibrary.get_value(spell, "impact_delay")
+	var pid := player_id
+	var parent := get_parent()
+	var fire_shell := func(_tower: Tower, targets: Array[Node2D]) -> void:
+		if targets.is_empty():
+			return
+		var impact: Vector2 = (targets.pick_random() as Node2D).global_position
+		ZoneFactory.spawn_telegraphed_zone(
+			parent, impact, shell_radius, delay,
+			[&"enemies", &"player_units"], pid,
+			func(body: Node) -> void:
+				body.take_damage(dmg, pid)
+		)
+		get_tree().create_timer(delay).timeout.connect(func() -> void:
+			_spawn_nova_fx(impact, shell_radius, Color(1.0, 0.5, 0.2))
+		)
+	_place_tower(spell, slot_index, cast_pos, Color(0.85, 0.35, 0.2),
+		SpellLibrary.get_value(spell, "shot_interval"), fire_shell, 1.8)
+
+func _master_builder_bonus() -> float:
+	for spell in GameManager.player(player_id).spell_book.active_spells:
+		if spell != null and spell.id == &"fortify_master_builder":
+			return SpellLibrary.get_value(spell, "tower_bonus", -1, self)
+	return 0.0

@@ -21,6 +21,21 @@ func _ready() -> void:
 	_kill_reward_timer.one_shot = true
 	_kill_reward_timer.timeout.connect(func() -> void: _kill_reward_multiplier = 1.0)
 	add_child(_kill_reward_timer)
+	EventBus.spells_changed.connect(_on_spells_changed)
+
+## Maître Bâtisseur : PV max de la base = base + bonus cumulé de l'équipe (règle
+## des 50%). Les PV max gagnés sont aussi ajoutés aux PV courants.
+func _on_spells_changed(pid: int) -> void:
+	if pid not in player_ids:
+		return
+	var bonus := roundi(get_stacked_passive_value(&"fortify_master_builder", "base_health_bonus"))
+	var new_max := BASE_MAX_HEALTH + bonus
+	if new_max == base_max_health:
+		return
+	var gained := maxi(new_max - base_max_health, 0)
+	base_max_health = new_max
+	base_health = clampi(base_health + gained, 0, base_max_health)
+	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)
 
 ## Relancer pendant l'effet remplace multiplicateur et durée (pas de cumul).
 func boost_kill_rewards(multiplier: float, duration: float) -> void:
@@ -79,6 +94,7 @@ func get_stacked_passive_value(spell_id: StringName, key: String) -> float:
 	return total
 
 func reset() -> void:
+	base_max_health = BASE_MAX_HEALTH
 	base_health = BASE_MAX_HEALTH
 	is_eliminated = false
 	_kill_reward_multiplier = 1.0

@@ -4,14 +4,16 @@
 
 [resource]
 script = ExtResource("1")
-id = &"fortify_reinforced_walls"
-name = "Reinforced Walls"
-description = "Augmente les PV max de la base de {value}."
+id = &"ulti_wall"
+name = "Muraille"
+description = "Élève une muraille devant la base qui bloque les monstres pendant {value}s."
 family = &"Fortify"
 base_values = {
-"base_max_health_bonus": 5.0
+"duration": 10.0,
+"wall_radius": 200.0,
+"cooldown": 70.0
 }
 level = 1
-is_passive = true
-is_ulti = false
+is_passive = false
+is_ulti = true
 modifiers = []

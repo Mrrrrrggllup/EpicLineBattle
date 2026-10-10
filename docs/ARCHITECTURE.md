@@ -496,7 +496,9 @@ librement sur le terrain pour les intercepter.
   - Assist (passifs d'équipe + 1 actif) : `assist_slow_field` (actif, zone),
     `assist_gold_rush` (passif d'équipe, Phase 19.1), `assist_frost_strikes`
     (passif d'équipe, Phase 19.1 — remplace `assist_speed_boost`, supprimé).
-  - Fortify : `fortify_base_shield` (passif), `fortify_reinforced_walls` (passif).
+  - Fortify (Phase 20, tours) : `fortify_archer_tower`, `fortify_frost_tower`,
+    `fortify_breach_tower` (actifs, posent une tour), `fortify_master_builder` (passif).
+    Base Shield / Reinforced Walls supprimés.
   - Ultis (3 par famille, `is_ulti = true`, `family` = famille) — fiches dans SPELLBOOK.md :
     - DPS (Phase 19.2) : `ulti_meteor_strike` (zone télégraphiée), `ulti_frenzy`
       (statuts `attack_speed_buff` + `lifesteal`), `ulti_burning_ray` (canalisé).
@@ -511,7 +513,9 @@ librement sur le terrain pour les intercepter.
     - Assist (Phase 19.5) : `ulti_war_cry` (`damage_buff` + `attack_speed_buff` sur les
       héros de l'équipe), `ulti_horde_call` (buffs sur les unités de `sender_team_id` =
       équipe du lanceur), `ulti_gold_fever` (`TeamState.boost_kill_rewards`).
-    - Fortify : à concevoir avec le système de tours.
+    - Fortify (Phase 20.B) : `ulti_wall` (`Wall`, bloque les monstres), `ulti_bastion`
+      (`Tower.overcharge()` sur le groupe `towers_N`), `ulti_mortar` (`Tower` géante,
+      obus = zones télégraphiées).
 
 ## Unités envoyables (bâtiment de spawn)
 
@@ -630,6 +634,44 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
 - La `Base` a `collision_mask = 7` (layers `hero` + `enemy` + `player_unit`) :
   elle détecte le héros allié (pour la regen HP), les ennemis et les unités
   du joueur arrivés au bout de la lane.
+- Layer 4 : `tower` (bit 8, `Tower.COLLISION_LAYER_TOWER`) — tours Fortify.
+  `BaseUnit._ready()` ajoute ce bit au mask de son `AttackArea` et `AggroArea`
+  (fait en code, pas dans les .tscn). Aucun CharacterBody ne l'a dans son mask →
+  les tours ne bloquent pas le passage.
+- Layer 5 : `wall` (bit 16, `Wall.COLLISION_LAYER_WALL`) — Muraille. `BaseUnit._ready()`
+  l'ajoute au `collision_mask` du corps → seuls les monstres sont bloqués (le héros a
+  `collision_mask = 0`).
+
+## Tours de défense (Fortify, Phase 20)
+- `Tower.overcharge(duration, speed_mult, range_bonus)` (Bastion) : tick et portée
+  modifiés, invulnérable, durée de vie remise au max et figée ; `visual_scale` (Mortier).
+- `scripts/towers/wall.gd` (`class_name Wall extends StaticBody2D`, en code) : arc de
+  `SEGMENT_COUNT` rectangles autour de la base (`radius`, `arc_span`), durée limitée,
+  fondu à la fin.
+- `scripts/towers/tower.gd` (`class_name Tower extends StaticBody2D`), construite en
+  code (pas de .tscn). Générique : ne connaît aucun spell — comportement dans
+  `on_tick: Callable(tower, targets)` appelé tous les `tick_interval` (pattern Zone).
+  - Champs : `spell_id`, `owner_player_id`, `max_health`, `duration`, `attack_range`,
+    `tick_interval`, `tower_color`. Groupes `towers` et `towers_N`.
+  - Cibles : `get_hostiles_in_range()` via une `Area2D` interne (mask 6) → physique,
+    donc isolée par SubViewport (splitscreen OK).
+  - `take_damage(amount)` (appelé par les monstres), `remove()` (détruite / expirée /
+    remplacée, émet `tower_removed`), `spawn_shot_fx(target_pos)`.
+  - `_draw()` : portée discrète, socle + sommet coloré, arc de durée de vie restante.
+- `hero.gd` :
+  - `_tower_spell_ids` (inclus dans `_zone_spell_ids` → smartcast / indicateur, rayon
+    de l'indicateur = clé `range`). `_clamp_cast_position()` limite le placement à la
+    moitié de lane côté base.
+  - `_place_tower(spell, slot, pos, color, tick_interval, on_tick)` : 1 tour par type
+    (`_towers[spell_id]`, l'ancienne est `remove()`), applique Maître Bâtisseur
+    (`_master_builder_bonus()` : +PV et +durée, passif personnel).
+  - `_cast_archer_tower` (tir sur le plus proche), `_cast_frost_tower` (impulsion de
+    slow), `_cast_breach_tower` (statut `vulnerable` réappliqué toutes les 0.5s).
+- `BaseUnit` : priorité de ciblage héros > tour (`_find_tower_in_aggro_range()`) > base ;
+  `_get_attack_targets()` = héros au contact, sinon une tour (aussi utilisé par
+  `enemy_animated.gd`) ; statut `vulnerable` appliqué dans `take_damage()`.
+- `TeamState._on_spells_changed()` : PV max de la base = 20 + bonus Maître Bâtisseur
+  cumulé de l'équipe ; PV gagnés ajoutés aux PV courants ; remis à 20 dans `reset()`.
 
 ## Conventions
 Voir `CLAUDE.md` à la racine pour les conventions de code (snake_case,

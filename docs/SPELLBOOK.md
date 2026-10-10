@@ -276,23 +276,79 @@ héros de l'équipe, pas seulement à celui qui l'a équipé. Voir la section
 
 ## Fortify
 
-### fortify_base_shield — Base Shield
-- **Type :** Passif
-- **Description :** `Réduit les dégâts subis par la base de {value}%.`
-- **cast_range :** `0.0` (passif, pas de cast)
+Famille des **tours de défense** (refonte 2026-10 : remplace Base Shield et
+Reinforced Walls, inutilisables en l'état).
+
+Règles communes des tours :
+- Posées par un sort, comme une zone (smartcast / indicateur, `cast_range`).
+  Ne coûtent pas d'or.
+- **1 tour par type** maximum : reposer remplace l'ancienne. (Évolution prévue : +1
+  tour via une amélioration de spell débloquée en montant de rang.)
+- **Placement** limité à la moitié de lane côté base (x ≥ `LANE_WIDTH / 2`).
+- **Durée de vie** limitée + **PV** : les monstres (vague et envoyés) attaquent les
+  tours à portée. Priorité de ciblage des monstres : héros > tour > base.
+- Ne bloquent pas le passage. Valeurs : rang + bonus de famille, **pas** d'ATK du héros.
+- Repère d'équilibrage : une tour ≈ 50% du DPS d'auto-attaque d'un héros
+  (héros : ~3 à 10 DPS selon l'archétype).
+
+### fortify_archer_tower — Tour d'Archer
+- **Type :** Actif, tour (dégâts)
+- **Description :** `Pose une tour qui tire sur l'ennemi le plus proche ({value} dégâts par tir).`
+- **cast_range :** `250.0`
 - **base_values :**
-  - `base_damage_reduction` : 0.05
-- **Notes :** Non implémenté.
+  - `damage` : 4.0
+  - `attack_interval` : 1.0 — **fixe**
+  - `range` : 220.0
+  - `tower_health` : 60.0
+  - `duration` : 40.0
+  - `cooldown` : 18.0 — **fixe**
 
 ---
 
-### fortify_reinforced_walls — Reinforced Walls
-- **Type :** Passif
-- **Description :** `Augmente les PV max de la base de {value}.`
-- **cast_range :** `0.0` (passif, pas de cast)
+### fortify_frost_tower — Tour de Givre
+- **Type :** Actif, tour (effet)
+- **Description :** `Pose une tour qui ralentit de {value}% les ennemis autour d'elle à chaque impulsion.`
+- **cast_range :** `250.0`
 - **base_values :**
-  - `base_max_health_bonus` : 5.0
-- **Notes :** Non implémenté.
+  - `slow_percent` : 0.30
+  - `pulse_interval` : 2.0 — **fixe**
+  - `slow_duration` : 2.2 (légèrement > `pulse_interval` → slow continu)
+  - `range` : 140.0
+  - `tower_health` : 50.0
+  - `duration` : 40.0
+  - `cooldown` : 18.0 — **fixe**
+- **Notes :** statut `slow` (non cumulable : le plus fort gagne avec Slow Field / Frappes
+  Givrantes).
+
+---
+
+### fortify_breach_tower — Tour de Brèche
+- **Type :** Actif, tour (effet)
+- **Description :** `Pose une tour : les ennemis dans sa zone subissent {value}% de dégâts en plus.`
+- **cast_range :** `250.0`
+- **base_values :**
+  - `vulnerability` : 0.25
+  - `range` : 130.0
+  - `tower_health` : 50.0
+  - `duration` : 35.0
+  - `cooldown` : 20.0 — **fixe**
+- **Notes :** nouveau statut `vulnerable` sur les monstres : `BaseUnit.take_damage()`
+  multiplie les dégâts reçus par `(1 + valeur)` — toutes sources (héros, sorts, tours).
+  Réappliqué toutes les 0.5s (durée 0.6s) tant que l'ennemi est dans la zone.
+
+---
+
+### fortify_master_builder — Maître Bâtisseur
+- **Type :** Passif
+- **Description :** `Vos tours ont {value}% de PV et de durée en plus, et la base gagne des PV max.`
+- **cast_range :** `0.0` (passif)
+- **base_values :**
+  - `tower_bonus` : 0.30 (PV et durée des tours du joueur) — progresse avec le rang
+  - `base_health_bonus` : 3.0 — **fixe** (PV max de la base ; les PV entiers se prêtent mal
+    au +15%/rang : +1 PV tous les 2 rangs seulement. Le rang ne fait progresser que les tours.)
+- **Notes :** `tower_bonus` = passif **personnel** (tours du joueur qui l'a équipé).
+  `base_health_bonus` = la base est commune à l'équipe → cumul d'équipe (règle des 50%).
+  Les PV max gagnés sont aussi ajoutés aux PV courants de la base.
 
 ---
 
@@ -304,7 +360,7 @@ Règles générales :
 - **Touche** : `R` au clavier, `R1` à la manette (le zoom manette passe sur la croix
   directionnelle haut/bas).
 - `family` du `.tres` = famille de l'ulti, `is_ulti = true`.
-- Fortify : ultis à concevoir avec le système de tours (famille sans ulti pour l'instant).
+- Fortify : Muraille, Bastion, Mortier (Phase 20.B) — fiches ci-dessous.
 - `cooldown` est **fixe** pour tous les spells (cf. « Valeurs fixes »).
 
 ### DPS
@@ -488,6 +544,57 @@ Règles générales :
   `gold_reward` et `xp_reward`. Concerne les ennemis de vague (les unités envoyées ne
   donnent pas de récompense). Se combine avec Gold Rush (appliqué ensuite dans `add_gold`).
   Recast pendant l'effet : relance la durée, pas de cumul.
+
+---
+
+### Fortify
+
+#### ulti_wall — Muraille
+- **Type :** Ulti actif, structure
+- **Description :** `Élève une muraille devant la base qui bloque les monstres pendant {value}s.`
+- **cast_range :** `0.0` (toujours devant la base de sa lane)
+- **base_values :**
+  - `duration` : 10.0
+  - `wall_radius` : 200.0 — **fixe** (rayon de l'arc autour de la base)
+  - `cooldown` : 70.0 — **fixe**
+- **Notes :** `Wall` (StaticBody2D, layer 5 `wall`) : arc de ~234° centré sur la base,
+  ouvert côté base. Bloque physiquement tous les monstres (ajouté au `collision_mask` des
+  `BaseUnit`) ; le héros passe à travers. Pas de PV pour l'instant (évolution : murs
+  attaquables). Les monstres déjà à l'intérieur de l'arc ne sont pas repoussés.
+
+---
+
+#### ulti_bastion — Bastion
+- **Type :** Ulti actif, buff des tours
+- **Description :** `Surcharge vos tours pendant {value}s : 2× plus rapides, portée accrue, invulnérables et durée de vie restaurée.`
+- **cast_range :** `0.0`
+- **base_values :**
+  - `duration` : 10.0
+  - `range_bonus` : 0.5 (+50% portée)
+  - `attack_speed_multiplier` : 2.0 — **fixe**
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** `Tower.overcharge()` sur toutes les tours du joueur (groupe `towers_N`, Mortier
+  inclus) : tick ×2, portée ×1.5, invulnérable, durée de vie remise au max et figée
+  pendant l'effet. Sans tour posée : pas de cast, pas de cooldown.
+
+---
+
+#### ulti_mortar — Mortier
+- **Type :** Ulti actif, tour géante temporaire
+- **Description :** `Pose une tour géante qui bombarde la zone : obus de {value} dégâts, impact après un court délai.`
+- **cast_range :** `300.0` (placement limité à la moitié de lane côté base, comme les tours)
+- **base_values :**
+  - `shell_damage` : 30.0
+  - `shell_radius` : 70.0
+  - `impact_delay` : 1.0 — **fixe**
+  - `shot_interval` : 1.5 — **fixe**
+  - `range` : 350.0
+  - `tower_health` : 150.0
+  - `duration` : 15.0
+  - `cooldown` : 60.0 — **fixe**
+- **Notes :** c'est une `Tower` (attaquable, compte pour Bastion et Maître Bâtisseur).
+  Chaque tir vise un ennemi au hasard à portée : zone télégraphiée (comme le Météore) →
+  les ennemis qui bougent peuvent esquiver. Valeurs de tour (rang + famille, pas d'ATK).
 
 ---
 

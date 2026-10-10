@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fortify_breach_tower"
+name = "Tour de Brèche"
+description = "Pose une tour : les ennemis dans sa zone subissent {value}% de dégâts en plus."
+family = &"Fortify"
+base_values = {
+"vulnerability": 0.25,
+"range": 130.0,
+"tower_health": 50.0,
+"duration": 35.0,
+"cooldown": 20.0
+}
+cast_range = 250.0
+level = 1
+is_passive = false
+is_ulti = false
+modifiers = []

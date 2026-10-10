@@ -8,6 +8,8 @@ const SCALING_PER_LEVEL: float = 0.15
 const FIXED_KEYS: Array[String] = [
 	"cooldown", "execute_threshold", "execute_multiplier", "hits_required",
 	"slow_cap", "impact_delay", "size_scale", "reward_multiplier", "max_targets",
+	"attack_interval", "pulse_interval", "wall_radius", "attack_speed_multiplier",
+	"shot_interval", "base_health_bonus",
 ]
 
 var spells: Array[SpellData] = []

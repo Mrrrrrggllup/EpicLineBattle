@@ -74,12 +74,7 @@ func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 func _on_attack_timer_timeout() -> void:
 	if status_manager.has_status(&"stun") or _is_dying:
 		return
-	var has_target := false
-	for body in attack_area.get_overlapping_bodies():
-		if body.is_in_group("hero"):
-			has_target = true
-			break
-	if not has_target:
+	if _get_attack_targets().is_empty():
 		return
 	_is_attacking = true
 	_anim.play(&"attack")
@@ -97,9 +92,8 @@ func _apply_attack_damage() -> void:
 	if status_manager.has_status(&"stun"):
 		return
 	var final_damage := _compute_attack_damage()
-	for body in attack_area.get_overlapping_bodies():
-		if body.is_in_group("hero"):
-			body.take_damage(final_damage)
+	for body in _get_attack_targets():
+		body.take_damage(final_damage)
 
 func _on_start_death_sequence() -> void:
 	_is_dying = true
