@@ -1122,6 +1122,34 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
   - Colosse : globe HP max +50%, héros plus gros, ennemis repoussés à chaque coup ;
     après 8s retour à la normale.
 
+### 19.5b Refonte Vol de Vie (fait — à valider en jeu)
+- Problème : soin fixe (20 + 5% PV max) quel que soit le nombre de cibles → meilleur que
+  Flash Heal même contre 1 ennemi, en infligeant des dégâts en plus.
+- Nouvelle logique : `damage_per_target` 6 à chaque ennemi drainé (6 max, les plus
+  proches), soin = `heal_per_target` 7 × nb ennemis + 5% PV max. Bruiser : 1 cible → 9.5,
+  4 → 30.5, 6 → 44.5 (Flash Heal : 27.5). `max_targets` ajouté aux `FIXED_KEYS`.
+- À tester : `spell heal_life_drain` → contre 1 ennemi le globe remonte peu ; au milieu
+  d'une vague il remonte beaucoup ; plus de one-shot des ennemis de vague (6 < 10 PV).
+
+### 19.5 Ultis Assist (fait — à valider en jeu)
+- **Cri de Guerre** (`ulti_war_cry.tres`) : tous les héros vivants de l'équipe (toutes
+  lanes) : statuts `damage_buff` +30% (auto-attaques) et `attack_speed_buff` +30%, 8s.
+  Non cumulable avec Frénésie (le plus fort gagne).
+- **Appel de la Horde** (`ulti_horde_call.tres`) : les unités envoyées par l'équipe
+  (nouveau `unit.sender_team_id`, renseigné par `SpawnPanel` / `lane.receive_unit()`)
+  gagnent +40% vitesse (`speed_buff`), +40% dégâts (`damage_buff`), bouclier 25% PV max,
+  10s, aura rouge.
+- **Ruée vers l'Or** (`ulti_gold_fever.tres`) : `TeamState.boost_kill_rewards(2, 15s)` →
+  `enemy._on_death()` double or + XP des kills de vague de l'équipe.
+- `BaseUnit._compute_attack_damage()` : calcul des dégâts d'attaque centralisé (buffs +
+  debuffs), utilisé aussi par `enemy_animated.gd` (qui dupliquait la logique).
+- **Tous les ultis DPS / Tank / Heal / Assist sont codés** (12/12). Reste : Fortify.
+- À tester (console) :
+  - `ulti ulti_war_cry` → `R` : héros orange, attaque plus vite et plus fort.
+  - `ulti ulti_horde_call` : en solo, envoyer des unités (Tab) → elles apparaissent dans
+    ta lane → `R` : elles deviennent rouges, plus rapides, avec bouclier.
+  - `ulti ulti_gold_fever` → `R` puis `kill` : or/XP doublés pendant 15s.
+
 ### 19.4 Ultis Heal (fait — à valider en jeu)
 - **Soin de Masse** (`ulti_mass_heal`) : chaque héros vivant de l'équipe (toutes lanes)
   soigné de 40% de **ses** PV max, nova verte sur chacun. Pas de soin de base (prévu en

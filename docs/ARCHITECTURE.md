@@ -88,6 +88,9 @@ librement sur le terrain pour les intercepter.
       bonus de famille. Règle détaillée dans `docs/SPELLBOOK.md`.
     - Les effets lisent ces valeurs **à la volée** (pas de cache) : aucun recalcul
       à déclencher quand un coéquipier change de sort.
+  - `boost_kill_rewards(multiplier, duration)` / `get_kill_reward_multiplier()` :
+    Ruée vers l'Or (Timer interne, remis à 1 dans `reset()`), lu par `enemy._on_death()`.
+  - `heal_base(amount)` : répare la base (clampé à `base_max_health`).
   - En 1v1 : `team_id == player_id` — comportement identique à l'ancienne
     implémentation base dans PlayerState.
 - **PlayerState** (`scripts/core/player_state.gd`, `class_name PlayerState`, Node) :
@@ -210,8 +213,9 @@ librement sur le terrain pour les intercepter.
       `EventBus.hero_leveled_up`.
     - `DraftScreen.process_mode = PROCESS_MODE_ALWAYS` : les boutons de draft
       restent cliquables même quand `get_tree().paused = true`.
-    - Expose `receive_unit(unit_scene: PackedScene)` : instancie l'unité dans
-      le monde local (bon SubViewport), la positionne au SpawnPoint.
+    - Expose `receive_unit(unit_scene: PackedScene, sender_team_id := -1)` : instancie
+      l'unité dans le monde local (bon SubViewport), la positionne au SpawnPoint,
+      renseigne `unit.sender_team_id` (équipe émettrice, -1 = IA de survie).
 - `scenes/splitscreen/splitscreen.tscn` : mode 2 joueurs haut/bas.
   - Racine `VBoxContainer` (`anchor_right/bottom = 1.0`), script
     `scripts/splitscreen/splitscreen.gd`.
@@ -504,7 +508,10 @@ librement sur le terrain pour les intercepter.
       toutes lanes), `ulti_guardian_angel` (statut `guardian_angel` → PV ≥ 1 dans
       `take_damage`), `ulti_fountain_of_life` (zone persistante : soigne les héros de
       l'équipe, blesse `enemies`/`player_units`).
-    - Assist : à venir (Phase 19.5).
+    - Assist (Phase 19.5) : `ulti_war_cry` (`damage_buff` + `attack_speed_buff` sur les
+      héros de l'équipe), `ulti_horde_call` (buffs sur les unités de `sender_team_id` =
+      équipe du lanceur), `ulti_gold_fever` (`TeamState.boost_kill_rewards`).
+    - Fortify : à concevoir avec le système de tours.
 
 ## Unités envoyables (bâtiment de spawn)
 
@@ -529,8 +536,14 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   stun/taunt), décélère à `KNOCKBACK_FRICTION = 800 px/s²`. Hero uniquement côté émetteur.
 - **Statuts supplémentaires gérés dans BaseUnit** :
   - `"taunt"` (`_physics_process`) : force ciblage du héros allié (`hero_{player_id}`), bypass aggro normale.
-  - `"attack_debuff"` (`_on_attack_timer_timeout`) : multiplie dégâts par `(1 - debuff_value)`.
+  - `"attack_debuff"` : multiplie dégâts par `(1 - debuff_value)`.
+  - `"damage_buff"` : multiplie dégâts par `(1 + valeur)` + aura rouge (Appel de la Horde).
+    Dégâts calculés par `_compute_attack_damage()` — seul point de calcul, aussi utilisé
+    par `enemy_animated.gd._apply_attack_damage()`.
+  - `"speed_buff"` (`_physics_process`) : `effective_speed *= (1 + valeur)`.
   - `"stun"`, `"slow"`, `"shield"` : voir Phase 11.
+- **`unit.gd`** : `sender_team_id` = équipe qui a envoyé l'unité (≠ `player_id`, la lane
+  où elle se trouve). Renseigné par `SpawnPanel._spawn_unit()` / `lane.receive_unit()`.
 - **`take_damage(amount, attacker_player_id=-1)`** : réduit `health`, met à jour
   la `HealthBar`, émet `damage_dealt`, flash rouge. À 0 PV : appelle `_on_death()`
   puis `_on_start_death_sequence()`.

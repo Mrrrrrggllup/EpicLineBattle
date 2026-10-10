@@ -48,6 +48,8 @@ Lors de l'implémentation d'un nouveau sort dans hero.gd :
   `SpellLibrary.get_value(spell, key, -1, self)` — bonus famille uniquement, pas de stat bonus
 - **Passifs d'équipe** (famille Assist) : valeur pure via `TeamState`
   (`get_stacked_passive_value` / `get_best_team_passive`) — ni bonus famille ni stat bonus.
+- **Ultis d'équipe** (Cri de Guerre, Appel de la Horde, Ruée vers l'Or) : valeur pure
+  `SpellLibrary.get_value(spell, key)` — l'effet ne dépend pas du héros lanceur.
 - **Valeurs fixes** (marquées "fixe" dans SPELLBOOK.md, dont `cooldown`) : listées dans
   `SpellLibrary.FIXED_KEYS` — `get_value()` les renvoie sans scaling ni bonus famille.
   Toute nouvelle clé fixe doit être ajoutée à cette liste.

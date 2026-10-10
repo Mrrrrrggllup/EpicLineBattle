@@ -6,11 +6,13 @@
 script = ExtResource("1")
 id = &"heal_life_drain"
 name = "Vol de Vie"
-description = "Draine {value} PV répartis sur tous les ennemis proches."
+description = "Draine les ennemis proches (6 max) : soigne de {value} PV par ennemi drainé."
 family = &"Heal"
 base_values = {
-"total_damage": 20.0,
+"heal_per_target": 7.0,
+"damage_per_target": 6.0,
 "radius": 150.0,
+"max_targets": 6.0,
 "cooldown": 10.0
 }
 level = 1

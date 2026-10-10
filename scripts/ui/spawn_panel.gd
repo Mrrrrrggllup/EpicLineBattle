@@ -71,12 +71,14 @@ func spawn_unit_from_entry(entry: RadialWheelEntry, count: int) -> void:
 
 func _spawn_unit(scene: PackedScene) -> void:
 	var opponent_id := 1 - player_id
+	var sender_team_id := GameManager.team_of(player_id).team_id
 	var opponent_lane = get_tree().get_first_node_in_group("lane_" + str(opponent_id))
 	if opponent_lane:
-		opponent_lane.receive_unit(scene)
+		opponent_lane.receive_unit(scene, sender_team_id)
 	else:
 		# Solo fallback: spawn on own lane
 		var unit := scene.instantiate()
 		unit.player_id = player_id
+		unit.sender_team_id = sender_team_id
 		unit.position = spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-10.0, 10.0))
 		get_parent().add_child(unit)

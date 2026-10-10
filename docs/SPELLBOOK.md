@@ -176,17 +176,24 @@ directement pour une valeur listée ici.
 
 ### heal_life_drain — Vol de Vie
 - **Type :** Actif (câblé Phase 15.3)
-- **Description :** `Draine {value} PV répartis sur tous les ennemis proches.`
+- **Description :** `Draine les ennemis proches (6 max) : soigne de {value} PV par ennemi drainé.`
 - **cast_range :** `0.0` (zone centrée sur le héros, guard interne)
 - **base_values :**
-  - `total_damage` : 20.0 (était 30 — rééquilibrage 2026-10 : trop fort)
+  - `heal_per_target` : 7.0
+  - `damage_per_target` : 6.0
   - `radius` : 150.0
-  - `cooldown` : 10.0 — **fixe** (était 8)
-- **Scaling :** `total_damage` scale avec le rang. `radius` fixe.
-- **Notes (implémenté Phase 15.3) :** `damage_per_enemy = total_damage / nb_enemies` (min 1).
-  Soin héros = `total_damage + max_health * 0.05`, clampé à `max_health`.
-  Si aucun ennemi dans radius → cooldown non consommé. Flash violet sur ennemis, vert sur héros.
-  Lignes violettes `Line2D` des ennemis vers le héros, fade en 0.4s.
+  - `max_targets` : 6 — **fixe**
+  - `cooldown` : 10.0 — **fixe**
+- **Logique (refonte 2026-10) :** le soin dépend du **nombre d'ennemis drainés** pour
+  rester cohérent avec Flash Heal : faible contre 1 ennemi, supérieur à Flash Heal à
+  partir de ~4 ennemis. Avant : soin fixe (20 + 5%) quel que soit le nombre de cibles →
+  meilleur que Flash Heal même contre un seul ennemi, en faisant des dégâts en plus.
+  - Cibles : les `max_targets` ennemis les plus proches dans `radius`.
+  - Chaque cible prend `damage_per_target` (bonus famille).
+  - Soin héros = `heal_per_target × nb_cibles + max_health * 0.05` (règle soin actif).
+  - Exemple Bruiser (50 PV) : 1 cible → 9.5 ; 4 → 30.5 ; 6+ → 44.5 (Flash Heal : 27.5).
+- **Notes :** si aucun ennemi dans radius → cooldown non consommé. Flash violet sur
+  ennemis, vert sur héros. Lignes violettes `Line2D` des ennemis vers le héros, fade 0.4s.
 
 ---
 
@@ -435,14 +442,17 @@ Règles générales :
 
 #### ulti_war_cry — Cri de Guerre
 - **Type :** Ulti actif, global équipe
-- **Description :** `Tous les héros de l'équipe gagnent {value}% de dégâts et de vitesse d'attaque.`
+- **Description :** `Tous les héros de l'équipe gagnent {value}% de dégâts d'auto-attaque et de vitesse d'attaque.`
 - **cast_range :** `0.0` (global)
 - **base_values :**
   - `damage_bonus` : 0.30
   - `attack_speed_bonus` : 0.30
   - `duration` : 8.0
   - `cooldown` : 60.0 — **fixe**
-- **Notes :** touche les héros de **toutes les lanes** de l'équipe.
+- **Notes :** touche les héros vivants de **toutes les lanes** de l'équipe. Statuts
+  `damage_buff` (auto-attaques uniquement, pas les sorts) et `attack_speed_buff`
+  (partagé avec Frénésie : non cumulables, le plus fort gagne). Valeurs pures
+  (effet d'équipe, pas de bonus de famille).
 
 ---
 
@@ -456,9 +466,13 @@ Règles générales :
   - `shield_percent` : 0.25 (bouclier = 25% des PV max du monstre)
   - `duration` : 10.0
   - `cooldown` : 60.0 — **fixe**
-- **Notes :** cible tous les monstres **envoyés par l'équipe du lanceur** présents
-  dans les lanes adverses au moment du cast (nécessite de stocker l'équipe
-  émettrice sur chaque unité envoyée). Aura rouge pendant la durée.
+- **Notes :** cible tous les monstres **envoyés par l'équipe du lanceur**
+  (`unit.sender_team_id`) en jeu au moment du cast — en partie réelle ils sont dans
+  les lanes adverses. Statuts `speed_buff`, `damage_buff`, `shield` sur l'unité ;
+  aura rouge pendant la durée. Les monstres envoyés après le cast ne sont pas buffés.
+  En solo, les unités "envoyées" apparaissent dans sa propre lane (fallback de test) :
+  ce sont elles qui sont buffées. En survie le joueur n'envoie rien → sans effet.
+  Valeurs pures.
 
 ---
 
@@ -470,6 +484,10 @@ Règles générales :
   - `duration` : 15.0
   - `reward_multiplier` : 2.0 — **fixe**
   - `cooldown` : 60.0 — **fixe**
+- **Notes :** `TeamState.boost_kill_rewards()` ; `enemy.gd._on_death()` multiplie
+  `gold_reward` et `xp_reward`. Concerne les ennemis de vague (les unités envoyées ne
+  donnent pas de récompense). Se combine avec Gold Rush (appliqué ensuite dans `add_gold`).
+  Recast pendant l'effet : relance la durée, pas de cumul.
 
 ---
 

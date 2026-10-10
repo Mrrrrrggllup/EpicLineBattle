@@ -7,7 +7,7 @@ const SCALING_PER_LEVEL: float = 0.15
 # Clés jamais scalées (ni rang, ni bonus de famille) — cf. SPELLBOOK.md "Valeurs fixes".
 const FIXED_KEYS: Array[String] = [
 	"cooldown", "execute_threshold", "execute_multiplier", "hits_required",
-	"slow_cap", "impact_delay", "size_scale", "reward_multiplier",
+	"slow_cap", "impact_delay", "size_scale", "reward_multiplier", "max_targets",
 ]
 
 var spells: Array[SpellData] = []

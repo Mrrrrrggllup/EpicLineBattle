@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ulti_horde_call"
+name = "Appel de la Horde"
+description = "Les monstres envoyés par ton équipe gagnent {value}% de vitesse et de dégâts, et un bouclier."
+family = &"Assist"
+base_values = {
+"speed_bonus": 0.40,
+"damage_bonus": 0.40,
+"shield_percent": 0.25,
+"duration": 10.0,
+"cooldown": 60.0
+}
+level = 1
+is_passive = false
+is_ulti = true
+modifiers = []

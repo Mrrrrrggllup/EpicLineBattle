@@ -61,7 +61,8 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		return
-	var effective_speed := speed * (1.0 - status_manager.get_status_value(&"slow"))
+	var effective_speed := speed * (1.0 - status_manager.get_status_value(&"slow")) \
+		* (1.0 + status_manager.get_status_value(&"speed_buff"))
 	if status_manager.has_status(&"taunt"):
 		var taunt_target := get_tree().get_first_node_in_group("hero_" + str(player_id))
 		if taunt_target and not taunt_target.is_dead:
@@ -113,7 +114,9 @@ func _flash() -> void:
 	tween.tween_property(self, "modulate", Color.WHITE, 0.15)
 
 func _update_status_visuals() -> void:
-	if status_manager.has_status(&"shield"):
+	if status_manager.has_status(&"damage_buff"):
+		modulate = Color(1.5, 0.55, 0.55, 1.0)  # aura rouge (Appel de la Horde)
+	elif status_manager.has_status(&"shield"):
 		modulate = Color(1.0, 0.85, 0.2, 1.0)
 	elif status_manager.has_status(&"slow"):
 		modulate = Color(0.7, 0.8, 1.0, 1.0)
@@ -121,12 +124,18 @@ func _update_status_visuals() -> void:
 		modulate = Color.WHITE
 	_stun_label.visible = status_manager.has_status(&"stun")
 
+## Dégâts d'une attaque, statuts inclus (damage_buff, attack_debuff).
+## Seul point de calcul — aussi utilisé par enemy_animated.gd.
+func _compute_attack_damage() -> float:
+	var dmg := attack_damage * (1.0 + status_manager.get_status_value(&"damage_buff"))
+	if status_manager.has_status(&"attack_debuff"):
+		dmg *= (1.0 - status_manager.get_status_value(&"attack_debuff"))
+	return dmg
+
 func _on_attack_timer_timeout() -> void:
 	if status_manager.has_status(&"stun"):
 		return
-	var final_damage := attack_damage
-	if status_manager.has_status(&"attack_debuff"):
-		final_damage *= (1.0 - status_manager.get_status_value(&"attack_debuff"))
+	var final_damage := _compute_attack_damage()
 	var hit := false
 	for body in attack_area.get_overlapping_bodies():
 		if body.is_in_group("hero"):

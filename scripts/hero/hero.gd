@@ -114,6 +114,9 @@ func _ready() -> void:
 		&"ulti_mass_heal": _cast_mass_heal,
 		&"ulti_guardian_angel": _cast_guardian_angel,
 		&"ulti_fountain_of_life": _cast_fountain_of_life,
+		&"ulti_war_cry": _cast_war_cry,
+		&"ulti_horde_call": _cast_horde_call,
+		&"ulti_gold_fever": _cast_gold_fever,
 	}
 	_passive_handlers = {
 		&"tank_iron_skin": _passive_iron_skin,
@@ -478,12 +481,14 @@ func _on_attack_timer_timeout() -> void:
 			if is_dead or not is_instance_valid(target):
 				return
 			var hit_pos := target.global_position
-			target.take_damage(attack_damage, player_id)
+			# Statut "damage_buff" (Cri de Guerre) : bonus sur les auto-attaques
+			var dmg := attack_damage * (1.0 + status_manager.get_status_value(&"damage_buff"))
+			target.take_damage(dmg, player_id)
 			if _colossus_knockback > 0.0 and is_instance_valid(target) and target.has_method("apply_knockback"):
 				target.apply_knockback(global_position.direction_to(hit_pos), _colossus_knockback)
 			var lifesteal := status_manager.get_status_value(&"lifesteal")
 			if lifesteal > 0.0:
-				_heal(attack_damage * lifesteal)
+				_heal(dmg * lifesteal)
 			_on_auto_attack_landed(hit_pos)
 		)
 
@@ -677,6 +682,8 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
+	# Le soin dépend du NOMBRE d'ennemis drainés (cf. SPELLBOOK) : faible contre 1
+	# ennemi, supérieur à Flash Heal contre une vague.
 	var radius: float = spell.base_values["radius"]
 	var targets: Array = []
 	for body in get_lane_hostiles():
@@ -684,14 +691,17 @@ func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
 			targets.append(body)
 	if targets.is_empty():
 		return
-	var total_dmg := SpellLibrary.get_value(spell, "total_damage", -1, self)
-	var dmg_per := total_dmg / targets.size()
+	targets.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position)
+	)
+	targets = targets.slice(0, int(SpellLibrary.get_value(spell, "max_targets")))
+	var dmg_per := SpellLibrary.get_value(spell, "damage_per_target", -1, self)
 	for body in targets:
 		body.take_damage(dmg_per, player_id)
 		body.modulate = Color(0.8, 0.2, 1.0, 1.0)
 		var bt: Tween = body.create_tween()
 		bt.tween_property(body, "modulate", Color.WHITE, 0.3)
-	var heal := total_dmg + max_health * 0.05
+	var heal := SpellLibrary.get_value(spell, "heal_per_target", -1, self) * targets.size() + max_health * 0.05
 	health = minf(health + heal, max_health)
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
@@ -938,4 +948,48 @@ func _cast_fountain_of_life(spell: SpellData, slot_index: int, cast_pos: Vector2
 			else:
 				body.take_damage(dmg, pid)
 	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+# --- Ultis Assist (effets d'équipe : valeur pure, cf. CLAUDE.md "Passifs d'équipe") ---
+
+## Tous les héros vivants de l'équipe (toutes lanes) : +dégâts d'auto-attaque et
+## +vitesse d'attaque. Statuts non cumulables (le plus fort gagne, ex. avec Frénésie).
+func _cast_war_cry(spell: SpellData, slot_index: int) -> void:
+	var duration := SpellLibrary.get_value(spell, "duration")
+	var dmg_bonus := SpellLibrary.get_value(spell, "damage_bonus")
+	var as_bonus := SpellLibrary.get_value(spell, "attack_speed_bonus")
+	for pid in GameManager.team_of(player_id).player_ids:
+		var ally := get_tree().get_first_node_in_group("hero_%d" % pid)
+		if ally == null or ally.is_dead:
+			continue
+		ally.status_manager.apply_status(&"damage_buff", duration, dmg_bonus, player_id)
+		ally.status_manager.apply_status(&"attack_speed_buff", duration, as_bonus, player_id)
+		ally.attack_timer.start(ally._current_attack_interval())  # effet immédiat
+		ally._spawn_nova_fx(ally.global_position, 80.0, Color(1.0, 0.4, 0.2))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+## Buff tous les monstres ENVOYÉS par l'équipe du lanceur (sender_team_id),
+## où qu'ils soient. En jeu réel ils sont dans les lanes adverses ; en solo
+## (fallback de spawn sur sa propre lane) ce sont ceux qui attaquent le joueur.
+func _cast_horde_call(spell: SpellData, slot_index: int) -> void:
+	var my_team := GameManager.team_of(player_id).team_id
+	var duration := SpellLibrary.get_value(spell, "duration")
+	var speed_bonus := SpellLibrary.get_value(spell, "speed_bonus")
+	var dmg_bonus := SpellLibrary.get_value(spell, "damage_bonus")
+	var shield_pct := SpellLibrary.get_value(spell, "shield_percent")
+	for unit in get_tree().get_nodes_in_group(&"player_units"):
+		if unit.get("sender_team_id") != my_team:
+			continue
+		unit.status_manager.apply_status(&"speed_buff", duration, speed_bonus, player_id)
+		unit.status_manager.apply_status(&"damage_buff", duration, dmg_bonus, player_id)
+		unit.status_manager.apply_status(&"shield", duration, unit.max_health * shield_pct, player_id)
+	_spawn_nova_fx(global_position, 90.0, Color(1.0, 0.25, 0.25))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_gold_fever(spell: SpellData, slot_index: int) -> void:
+	GameManager.team_of(player_id).boost_kill_rewards(
+		SpellLibrary.get_value(spell, "reward_multiplier"),
+		SpellLibrary.get_value(spell, "duration")
+	)
+	_spawn_nova_fx(global_position, 90.0, Color(1.0, 0.85, 0.2))
 	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))

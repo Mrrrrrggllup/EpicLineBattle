@@ -10,10 +10,25 @@ var player_ids: Array[int] = []
 var base_health: int = BASE_MAX_HEALTH
 var base_max_health: int = BASE_MAX_HEALTH
 var is_eliminated: bool = false
+# Ruée vers l'Or : multiplicateur temporaire des récompenses de kill (or + XP)
+var _kill_reward_multiplier: float = 1.0
+var _kill_reward_timer: Timer
 
 func _ready() -> void:
 	base_health = BASE_MAX_HEALTH
 	base_max_health = BASE_MAX_HEALTH
+	_kill_reward_timer = Timer.new()
+	_kill_reward_timer.one_shot = true
+	_kill_reward_timer.timeout.connect(func() -> void: _kill_reward_multiplier = 1.0)
+	add_child(_kill_reward_timer)
+
+## Relancer pendant l'effet remplace multiplicateur et durée (pas de cumul).
+func boost_kill_rewards(multiplier: float, duration: float) -> void:
+	_kill_reward_multiplier = multiplier
+	_kill_reward_timer.start(duration)
+
+func get_kill_reward_multiplier() -> float:
+	return _kill_reward_multiplier
 
 func damage_base(amount: int = 1) -> void:
 	if is_eliminated:
@@ -66,4 +81,6 @@ func get_stacked_passive_value(spell_id: StringName, key: String) -> float:
 func reset() -> void:
 	base_health = BASE_MAX_HEALTH
 	is_eliminated = false
+	_kill_reward_multiplier = 1.0
+	_kill_reward_timer.stop()
 	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)

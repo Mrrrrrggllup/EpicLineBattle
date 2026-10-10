@@ -211,9 +211,10 @@ func _on_wheel_mouse_spawn(is_max: bool) -> void:
 	else:
 		_wheel_spawn(1)
 
-func receive_unit(unit_scene: PackedScene) -> void:
+func receive_unit(unit_scene: PackedScene, sender_team_id: int = -1) -> void:
 	var unit := unit_scene.instantiate()
 	unit.player_id = player_id
+	unit.sender_team_id = sender_team_id
 	unit.position = spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-10.0, 10.0))
 	add_child(unit)
 

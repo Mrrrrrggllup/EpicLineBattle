@@ -96,9 +96,7 @@ func _apply_attack_damage() -> void:
 		return
 	if status_manager.has_status(&"stun"):
 		return
-	var final_damage := attack_damage
-	if status_manager.has_status(&"attack_debuff"):
-		final_damage *= (1.0 - status_manager.get_status_value(&"attack_debuff"))
+	var final_damage := _compute_attack_damage()
 	for body in attack_area.get_overlapping_bodies():
 		if body.is_in_group("hero"):
 			body.take_damage(final_damage)
