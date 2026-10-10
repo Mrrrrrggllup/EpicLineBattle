@@ -1027,6 +1027,20 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 21 — Monstres (cf. `docs/MONSTERS.md`)
+
+### 21.1 Stats des neutres + scaling par niveau (fait — à valider en jeu)
+- Monstre neutre T1 : PV 10 → **25**, dégâts 3 → **4**, vitesse **100** fixe (avant : 80 +
+  5/vague — la valeur "180" des docs n'était plus appliquée depuis le refactor BaseUnit),
+  or 5, XP 10.
+- PV et dégâts × `(1 + 0.06 × (L − 1))`, L = **niveau moyen de l'équipe qui défend**
+  (anti-snowball). Récompenses indépendantes du niveau.
+- Nombre par vague : `min(3 + floor(vague / 2), 12)` (avant : 3 + vague, sans plafond).
+- Exports `enemies_per_wave_base` / `speed_increase_per_wave` supprimés du WaveSpawner.
+- À tester : les sorts ne one-shot plus les neutres (Fireball 25 = juste létale au niv. 1,
+  plus à partir du niv. 2) ; vague 10 = 8 ennemis ; console `lvl=10` → les vagues
+  suivantes ont +54% PV (≈ 38 PV).
+
 ## Phase 20 — Fortify : tours de défense
 
 ### 20.A Tours + monstres qui les attaquent (fait — à valider en jeu)
@@ -1547,6 +1561,17 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
 
 ## Pistes futures
 
+### Priorités (ordre décidé 2026-10)
+1. **Roster de monstres** (`docs/MONSTERS.md`) : stats + scaling par niveau, cagnotte +
+   vote, types T2 / traits T3, puis roster envoyable par joueur. Sprites dédiés pour
+   tous les monstres, y compris chaque type de neutre.
+2. **Juste après : test réel en multi online.** Prévoir le système pour lancer une vraie
+   partie en ligne (réseau, lobby / connexion, synchronisation) et faire un audit
+   "prêt pour le multi" : vérifier que tout ce qui a été conçu pour le multi est bien
+   acté et fonctionnel hors splitscreen (états par joueur / équipe, passifs et ultis
+   d'équipe, cagnotte + vote, lanes adverses, unités envoyées, console désactivée…).
+   Les valeurs d'équilibrage (monstres, sorts) seront réajustées après ces tests.
+
 ### Améliorations de spell par rang (SpellModifier)
 - Tous les X rangs d'un spell, choix d'une **amélioration passive** sur ce spell
   (squelette `SpellModifier` déjà présent dans `resources/spells/spell_modifier.gd`).
@@ -1554,6 +1579,12 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
   soigne aussi la base.
 
 ### Gros chantier — Roster de monstres + arbre de tiers (style Hero Line Wars)
+**Conception en cours → voir `docs/MONSTERS.md`** (décisions 2026-10 : vagues neutres
+scalées sur le niveau moyen de l'équipe qui défend, récompenses indépendantes du niveau,
+3 tiers avec choix définitif Nuée/Brutes puis Siège/Élites, cagnotte à répartition
+équitable plafonnée, vote à majorité stricte avec délai 15s = refus). Le texte ci-dessous
+est la note d'origine.
+
 Objectif final : remplacer les 2 unités envoyables actuelles (Mêlée / Distance) par
 un vrai roster façon Hero Line Wars.
 - ~10 monstres de base (tier 1), chacun avec une identité propre (stats, rôle,

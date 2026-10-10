@@ -388,9 +388,12 @@ librement sur le terrain pour les intercepter.
   `body_exited` reset `_on_base = false` pour le héros. `@export var team_id: int = 0`
   injecté par `lane.gd`.
 - `scripts/wave_spawner/wave_spawner.gd` : boucle de vagues. Chaque vague
-  spawn `enemies_per_wave_base + wave_number` ennemis, espacés de
+  spawn `min(3 + floor(vague / 2), 12)` ennemis, espacés de
   `time_between_spawns`, puis attend `time_between_waves` avant la suivante.
-  La vitesse des ennemis augmente légèrement à chaque vague.
+  Stats (Phase 21.1, source `docs/MONSTERS.md` §2) : constantes `BASE_*` appliquées par
+  `_configure_enemy()` **avant** `add_child` ; PV et dégâts × `(1 + 0.06 × (L − 1))` avec
+  `L = _defending_team_level()` (niveau moyen des héros de l'équipe propriétaire de la
+  lane). Vitesse et récompenses fixes (indépendantes du niveau et de la vague).
 - `scripts/ui/hud.gd` : écoute EventBus, affiche le numéro de vague, la vie
   de la base, l'or (+X/20s), le niveau du héros et une barre d'XP (`XPBarBackground`
   / `XPBarFill`, ColorRects en Control, remplissage proportionnel via

@@ -27,7 +27,8 @@
 ## Sources de vérité — Spells & Stats
 
 `docs/SPELLBOOK.md` et `docs/STATS.md` sont les SOURCES DE VÉRITÉ pour les
-valeurs de spells et de stats de héros. Ne jamais éditer un .tres
+valeurs de spells et de stats de héros. `docs/MONSTERS.md` l'est pour les
+monstres (vagues neutres, améliorations d'équipe, roster envoyable). Ne jamais éditer un .tres
 directement pour une valeur qui existe dans ces fichiers.
 
 Workflow : l'utilisateur édite le .md → demande une resynchronisation →
