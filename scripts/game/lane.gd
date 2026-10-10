@@ -1,6 +1,7 @@
 extends Node2D
 
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/fx/damage_number.tscn")
+const WAVE_UPGRADE_UI_SCRIPT: GDScript = preload("res://scripts/ui/wave_upgrade_ui.gd")
 
 const LANE_WIDTH: float = LaneConstants.LANE_WIDTH
 const LANE_HEIGHT: float = LaneConstants.LANE_HEIGHT
@@ -48,6 +49,10 @@ func _ready() -> void:
 		radial_wheel.process_mode = Node.PROCESS_MODE_DISABLED
 		hud.set_gold_visible(false)
 	minimap.player_id = player_id
+	# UI des améliorations de vagues (cagnotte + vote), construite en code
+	var wave_upgrade_ui = WAVE_UPGRADE_UI_SCRIPT.new()
+	wave_upgrade_ui.player_id = player_id
+	add_child(wave_upgrade_ui)
 
 	hero.add_to_group("hero_" + str(player_id))
 	base.add_to_group("base_team_" + str(player_id))

@@ -91,6 +91,19 @@ librement sur le terrain pour les intercepter.
   - `boost_kill_rewards(multiplier, duration)` / `get_kill_reward_multiplier()` :
     Ruée vers l'Or (Timer interne, remis à 1 dans `reset()`), lu par `enemy._on_death()`.
   - `heal_base(amount)` : répare la base (clampé à `base_max_health`).
+  - **Améliorations des vagues** (Phase 21.2, `docs/MONSTERS.md` §3-4) : `wave_tier`
+    (1-3), `wave_choices` (option par tier). Elles renforcent les vagues reçues par
+    l'équipe **adverse** (`GameManager.opponent_team_of()`).
+    - `get_team_gold()`, `get_next_upgrade_tier()`, `votes_required()` (majorité
+      stricte `floor(n/2)+1`), `is_vote_active()`.
+    - `propose_upgrade(pid, option) -> String` (message d'erreur ou "") : crée le vote
+      (le proposant vote oui) ; équipe d'1 joueur → résolu immédiatement.
+    - `cast_vote(pid, accepted)` ; `_vote_timer` 15s (non-réponse = refus) →
+      `_resolve_vote()` : seuil, puis **or revérifié** via `_charge_team(cost)`
+      (répartition équitable plafonnée, des plus pauvres aux plus riches).
+    - Signaux EventBus : `wave_upgrade_vote_started/cast/resolved`, `wave_upgrade_purchased`.
+- **WaveUpgrades** (`scripts/core/wave_upgrades.gd`, RefCounted, données statiques) :
+  `MAX_TIER`, `COSTS`, `OPTIONS`, noms et descriptions, `describe(tier, choices)`.
   - En 1v1 : `team_id == player_id` — comportement identique à l'ancienne
     implémentation base dans PlayerState.
 - **PlayerState** (`scripts/core/player_state.gd`, `class_name PlayerState`, Node) :

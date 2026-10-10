@@ -1029,6 +1029,28 @@ confirmer que tout fonctionne ensemble sans régression.
 
 ## Phase 21 — Monstres (cf. `docs/MONSTERS.md`)
 
+### 21.2 Cagnotte d'équipe + vote d'amélioration (fait — à valider en jeu)
+- `WaveUpgrades` (données : coûts T2 300 / T3 900, options Nuée/Brutes puis Siège/Élites).
+- `TeamState` : `wave_tier` / `wave_choices`, vote (`propose_upgrade`, `cast_vote`,
+  délai 15s = refus, majorité stricte 1/1 · 2/2 · 2/3 · 3/4), or revérifié à la
+  validation, répartition équitable plafonnée (`_charge_team`).
+- `scripts/ui/wave_upgrade_ui.gd` (CanvasLayer en code, créé par `lane.gd`) : panneau
+  d'achat (U / Select), notification de vote avec barre de délai qui se vide
+  (O/N ou croix ←/→), message de résultat, rappel "Vagues reçues / Vos vagues".
+- HUD : "· Équipe : X" à côté de l'or quand l'équipe a plusieurs joueurs.
+- **L'achat enregistre le tier mais n'a pas encore d'effet sur les vagues** → étape 21.3.
+- Console : `teammate` (J2 simulé dans ton équipe, 200 or), `vote o|n` (J2 répond),
+  `propose <option>` (J2 propose). La composition d'équipe modifiée par `teammate`
+  n'est pas remise à zéro par "Rejouer" (relancer `teammate` pour annuler).
+- À tester :
+  - Solo : `gold=300` → `U` → choisir Nuée → achat immédiat, message vert, "Vos vagues :
+    T2 Nuée", 300 or retirés.
+  - Vote : `teammate`, `gold=200` → `U` → Brutes : notification "en attente", puis console
+    `vote o` → validée, chacun paie 150 ; `vote n` → refusée ; ne rien faire 15s → refusée.
+  - Répartition plafonnée : `teammate` (J2 : 200 or), `gold=1000`, acheter T2 (300) →
+    chacun paie 150 ; puis T3 (900) : J2 n'a plus que 50 → il paie 50, toi 850.
+  - J2 propose : `propose swarm` → notification avec Valider/Refuser et barre de délai.
+
 ### 21.1 Stats des neutres + scaling par niveau (fait — à valider en jeu)
 - Monstre neutre T1 : PV 10 → **25**, dégâts 3 → **4**, vitesse **100** fixe (avant : 80 +
   5/vague — la valeur "180" des docs n'était plus appliquée depuis le refactor BaseUnit),

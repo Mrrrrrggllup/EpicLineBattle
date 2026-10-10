@@ -14,6 +14,15 @@ var is_eliminated: bool = false
 var _kill_reward_multiplier: float = 1.0
 var _kill_reward_timer: Timer
 
+# Améliorations des vagues achetées par CETTE équipe (elles renforcent les vagues
+# neutres qui arrivent chez l'équipe ADVERSE). Cf. docs/MONSTERS.md §3-4.
+const VOTE_DURATION: float = 15.0
+var wave_tier: int = 1
+var wave_choices: Array[StringName] = []  # option choisie à chaque tier, dans l'ordre
+# Vote en cours : {} si aucun, sinon {tier, option, cost, proposer, votes: {pid: bool}}
+var _vote: Dictionary = {}
+var _vote_timer: Timer
+
 func _ready() -> void:
 	base_health = BASE_MAX_HEALTH
 	base_max_health = BASE_MAX_HEALTH
@@ -21,7 +30,108 @@ func _ready() -> void:
 	_kill_reward_timer.one_shot = true
 	_kill_reward_timer.timeout.connect(func() -> void: _kill_reward_multiplier = 1.0)
 	add_child(_kill_reward_timer)
+	_vote_timer = Timer.new()
+	_vote_timer.one_shot = true
+	_vote_timer.timeout.connect(_resolve_vote)  # délai écoulé : non-réponse = refus
+	add_child(_vote_timer)
 	EventBus.spells_changed.connect(_on_spells_changed)
+
+# --- Cagnotte & améliorations des vagues ---
+
+func get_team_gold() -> int:
+	var total := 0
+	for pid in player_ids:
+		total += GameManager.player(pid).gold
+	return total
+
+func get_next_upgrade_tier() -> int:
+	return wave_tier + 1 if wave_tier < WaveUpgrades.MAX_TIER else 0
+
+func is_vote_active() -> bool:
+	return not _vote.is_empty()
+
+func get_vote() -> Dictionary:
+	return _vote
+
+## Seuil de validation : majorité stricte → 1/1, 2/2, 2/3, 3/4.
+func votes_required() -> int:
+	return floori(player_ids.size() / 2.0) + 1
+
+## Un joueur propose l'amélioration du prochain tier avec l'option choisie.
+## Équipe d'un seul joueur : achat immédiat. Renvoie un message d'erreur, ou "" si OK.
+func propose_upgrade(proposer_id: int, option: StringName) -> String:
+	var tier := get_next_upgrade_tier()
+	if tier == 0:
+		return "Vagues déjà au niveau maximum."
+	if option not in WaveUpgrades.get_options(tier):
+		return "Option invalide."
+	if is_vote_active():
+		return "Un vote est déjà en cours."
+	var cost := WaveUpgrades.get_cost(tier)
+	if get_team_gold() < cost:
+		return "Or d'équipe insuffisant (%d / %d)." % [get_team_gold(), cost]
+	_vote = {"tier": tier, "option": option, "cost": cost, "proposer": proposer_id,
+		"votes": {proposer_id: true}}
+	if player_ids.size() == 1:
+		_resolve_vote()
+		return ""
+	EventBus.wave_upgrade_vote_started.emit(team_id, proposer_id, tier, option, cost, VOTE_DURATION)
+	EventBus.wave_upgrade_vote_cast.emit(team_id, proposer_id, true)
+	_vote_timer.start(VOTE_DURATION)
+	return ""
+
+func cast_vote(player_id: int, accepted: bool) -> void:
+	if not is_vote_active() or player_id not in player_ids:
+		return
+	var votes: Dictionary = _vote["votes"]
+	if votes.has(player_id):
+		return
+	votes[player_id] = accepted
+	EventBus.wave_upgrade_vote_cast.emit(team_id, player_id, accepted)
+	if votes.size() >= player_ids.size():
+		_resolve_vote()
+
+func _resolve_vote() -> void:
+	if not is_vote_active():
+		return
+	_vote_timer.stop()
+	var vote := _vote
+	_vote = {}
+	var yes := 0
+	for accepted in (vote["votes"] as Dictionary).values():
+		if accepted:
+			yes += 1
+	var label := "%s (T%d)" % [WaveUpgrades.get_display_name(vote["option"]), vote["tier"]]
+	if yes < votes_required():
+		EventBus.wave_upgrade_vote_resolved.emit(team_id, false, "Amélioration refusée : %s" % label)
+		return
+	# Or revérifié à la validation (les joueurs ont pu dépenser pendant le vote)
+	if not _charge_team(vote["cost"]):
+		EventBus.wave_upgrade_vote_resolved.emit(team_id, false, "Amélioration refusée : or insuffisant")
+		return
+	wave_tier = vote["tier"]
+	wave_choices.append(vote["option"])
+	EventBus.wave_upgrade_purchased.emit(team_id, wave_tier, vote["option"])
+	EventBus.wave_upgrade_vote_resolved.emit(team_id, true, "Amélioration validée : %s" % label)
+
+## Répartition équitable plafonnée (MONSTERS.md §4) : des plus pauvres aux plus
+## riches, chacun paie min(son or, reste / joueurs restants). Le dernier (le plus
+## riche) paie le reste, ce qui absorbe les arrondis.
+func _charge_team(cost: int) -> bool:
+	if get_team_gold() < cost:
+		return false
+	var payers: Array[PlayerState] = []
+	for pid in player_ids:
+		payers.append(GameManager.player(pid))
+	payers.sort_custom(func(a: PlayerState, b: PlayerState) -> bool: return a.gold < b.gold)
+	var remaining := cost
+	for i in payers.size():
+		var ps := payers[i]
+		var share := remaining if i == payers.size() - 1 else floori(float(remaining) / (payers.size() - i))
+		var paid := mini(ps.gold, share)
+		ps.spend_gold(paid)
+		remaining -= paid
+	return remaining <= 0
 
 ## Maître Bâtisseur : PV max de la base = base + bonus cumulé de l'équipe (règle
 ## des 50%). Les PV max gagnés sont aussi ajoutés aux PV courants.
@@ -99,4 +209,8 @@ func reset() -> void:
 	is_eliminated = false
 	_kill_reward_multiplier = 1.0
 	_kill_reward_timer.stop()
+	wave_tier = 1
+	wave_choices.clear()
+	_vote = {}
+	_vote_timer.stop()
 	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)

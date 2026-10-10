@@ -61,12 +61,21 @@ func _on_income_changed(pid: int, income_per_tick: int) -> void:
 	if pid != player_id:
 		return
 	_income_per_tick = income_per_tick
-	gold_label.text = "Or : %d  (+%d/20s)" % [GameManager.player(player_id).gold, _income_per_tick]
+	_refresh_gold_label()
 
-func _on_gold_changed(pid: int, new_gold: int) -> void:
-	if pid != player_id:
+func _on_gold_changed(pid: int, _new_gold: int) -> void:
+	# L'or d'un coéquipier change aussi l'or d'équipe affiché
+	if pid not in GameManager.team_of(player_id).player_ids:
 		return
-	gold_label.text = "Or : %d  (+%d/20s)" % [new_gold, _income_per_tick]
+	_refresh_gold_label()
+
+## "Or : X (+Y/20s)", + "· Équipe : Z" si l'équipe compte plusieurs joueurs (cagnotte).
+func _refresh_gold_label() -> void:
+	var team := GameManager.team_of(player_id)
+	var text := "Or : %d  (+%d/20s)" % [GameManager.player(player_id).gold, _income_per_tick]
+	if team.player_ids.size() > 1:
+		text += "  ·  Équipe : %d" % team.get_team_gold()
+	gold_label.text = text
 
 func _on_hero_leveled_up(pid: int, new_level: int) -> void:
 	if pid != player_id:

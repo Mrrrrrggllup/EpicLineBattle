@@ -36,6 +36,15 @@ func team_of(player_id: int) -> TeamState:
 			return t
 	return null
 
+## Équipe adverse (jeu à 2 équipes) : c'est SES améliorations de vagues qui
+## renforcent les vagues neutres reçues par player_id.
+func opponent_team_of(player_id: int) -> TeamState:
+	var mine := team_of(player_id)
+	for t in teams:
+		if t != mine:
+			return t
+	return null
+
 func get_winning_team() -> int:
 	var alive: Array = teams.filter(func(t: TeamState) -> bool: return not t.is_eliminated)
 	if alive.size() == 1:

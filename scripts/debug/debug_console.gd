@@ -159,6 +159,9 @@ func _execute(raw: String) -> void:
 		"ulti": _cmd_ulti(arg)
 		"rank": _cmd_rank(arg)
 		"spells": _cmd_spells()
+		"teammate": _cmd_teammate()
+		"vote": _cmd_vote(arg)
+		"propose": _cmd_propose(arg)
 		_: _error("Commande inconnue : %s (tape help)" % cmd)
 
 # --- Commandes ---
@@ -187,6 +190,10 @@ func _cmd_help(arg: String = "") -> void:
 	_print("  spell <id> [1-4] équipe un spell (slot libre ou slot donné)")
 	_print("  ulti <id>        équipe un ulti")
 	_print("  rank <1-4|r>     +1 rang au spell du slot (r = ulti)")
+	_print("[b]Améliorations de vagues (vote d'équipe)[/b]  — U pour ouvrir le panneau")
+	_print("  teammate         ajoute/retire un coéquipier simulé (J2, 200 or)")
+	_print("  vote o / vote n  J2 répond au vote en cours")
+	_print("  propose <option> J2 propose une amélioration (swarm, brutes, siege, elite)")
 	_print("[b]Console[/b]  clear, ↑/↓ historique, Échap ou ² pour fermer")
 
 func _cmd_level(op: String, arg: String) -> void:
@@ -383,6 +390,44 @@ func _cmd_spells() -> void:
 				line += "  [color=#f77](non codé)[/color]"
 			_print(line)
 	_print("[color=gray]Équiper : spell <id> [1-4]  ·  ulti <id>[/color]")
+
+## Simule un 2v2 côté joueur : J2 (PlayerState 1, sans héros ni lane) rejoint
+## l'équipe 0 → le vote devient nécessaire (2/2). Relancer pour annuler.
+func _cmd_teammate() -> void:
+	const MATE_ID := 1
+	var mine := GameManager.team(0)
+	var other := GameManager.team(1)
+	if MATE_ID in mine.player_ids:
+		mine.player_ids.erase(MATE_ID)
+		if MATE_ID not in other.player_ids:
+			other.player_ids.append(MATE_ID)
+		_ok("Coéquipier simulé retiré.")
+	else:
+		other.player_ids.erase(MATE_ID)
+		mine.player_ids.append(MATE_ID)
+		var mate := GameManager.player(MATE_ID)
+		mate.gold = maxi(mate.gold, 200)
+		EventBus.gold_changed.emit(MATE_ID, mate.gold)
+		_ok("J2 simulé ajouté à ton équipe (%d or). Votes : vote o / vote n." % mate.gold)
+	EventBus.gold_changed.emit(PLAYER_ID, GameManager.player(PLAYER_ID).gold)
+
+func _cmd_vote(arg: String) -> void:
+	var team := GameManager.team_of(1)
+	if not team.is_vote_active():
+		_error("Aucun vote en cours dans l'équipe de J2.")
+		return
+	if arg != "o" and arg != "n":
+		_error("Usage : vote o (valider) / vote n (refuser).")
+		return
+	team.cast_vote(1, arg == "o")
+	_ok("J2 a voté %s." % ("OUI" if arg == "o" else "NON"))
+
+func _cmd_propose(arg: String) -> void:
+	var err := GameManager.team_of(1).propose_upgrade(1, StringName(arg))
+	if err != "":
+		_error(err)
+	else:
+		_ok("J2 propose %s : réponds dans la notification (O / N)." % WaveUpgrades.get_display_name(StringName(arg)))
 
 # --- Utilitaires ---
 

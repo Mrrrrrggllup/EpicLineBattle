@@ -113,6 +113,13 @@ Récompense / kill en T3 : ×1.5 (par-dessus le multiplicateur T2).
   *"Amélioration refusée : or insuffisant"*.
 - En 1v1 (équipe d'un joueur) : achat immédiat, pas de vote.
 
+### Contrôles (implémenté Phase 21.2)
+- Panneau d'achat : **U** (clavier/souris) / **Select** (manette ; croix ←/→ choisir,
+  A acheter, B fermer). Rappel permanent en haut à gauche : vagues reçues / envoyées.
+- Vote : boutons Valider / Refuser, ou **O / N** au clavier, **croix ← / →** à la manette.
+- Code : données `scripts/core/wave_upgrades.gd`, logique `TeamState`
+  (`propose_upgrade`, `cast_vote`, `_charge_team`), UI `scripts/ui/wave_upgrade_ui.gd`.
+
 ---
 
 ## 5. Roster envoyable (par joueur) — à concevoir
