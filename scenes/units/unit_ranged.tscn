@@ -1,7 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/units/unit.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="2"]
+[ext_resource type="Script" path="res://scripts/units/unit_visual.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://bclokgqensk4c" path="res://assets/sprites/creature-sheet (1).png" id="4"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_unit_ranged"]
 size = Vector2(24, 24)
@@ -26,9 +28,10 @@ direction = 1
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_unit_ranged")
 
-[node name="Visual" type="Polygon2D" parent="."]
-polygon = PackedVector2Array(0, -12, 12, 12, -12, 12)
-color = Color(0.3, 0.8, 0.8, 1)
+[node name="Visual" type="AnimatedSprite2D" parent="."]
+scale = Vector2(1.5, 1.5)
+script = ExtResource("3")
+sprite_sheet = ExtResource("4")
 
 [node name="AttackArea" type="Area2D" parent="."]
 collision_layer = 0
@@ -49,4 +52,4 @@ wait_time = 1.0
 autostart = true
 
 [node name="HealthBar" parent="." instance=ExtResource("2")]
-position = Vector2(0, -22)
+position = Vector2(0, -24)

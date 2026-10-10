@@ -10,7 +10,7 @@ librement sur le terrain pour les intercepter.
 - **SceneManager** (`scripts/autoload/scene_manager.gd`) : centralise la
   navigation entre scènes.
   - `SCENES: Dictionary` : map `scene_name → res://...tscn` (main_menu, solo,
-    splitscreen).
+    splitscreen, survival).
   - `goto(scene_name)` : `change_scene_to_file(SCENES[scene_name])`.
   - `reload()` : `reload_current_scene()` — utilisé par `game_over_screen.gd`
     pour le bouton "Recommencer".
@@ -73,7 +73,7 @@ librement sur le terrain pour les intercepter.
   état per-joueur. Instancié et géré par `GameManager`.
   - Champs : `player_id`, `gold`, `hero_level`, `hero_xp`, `current_wave`,
     `spell_book: SpellBook`, `stats: MatchStats`.
-  - Constantes : `PASSIVE_INCOME_AMOUNT/INTERVAL`, `BASE_XP` (20),
+  - Constantes : `PASSIVE_INCOME_AMOUNT/INTERVAL` (**20s** depuis Phase 18.2), `BASE_XP` (20),
     `XP_LEVEL_EXPONENT` (1.5).
   - Méthodes : `add_gold()`, `spend_gold()`, `add_xp()`, `start_next_wave()`,
     `xp_required_for_level()`, `reset()`.
@@ -144,12 +144,14 @@ librement sur le terrain pour les intercepter.
 
 ## Scènes
 - `scenes/main_menu/main_menu.tscn` : écran de démarrage (scène par défaut).
-  Fond sombre (#0D0D0D), titre 64px, sous-titre, 5 boutons (280×52, styles
-  `StyleBoxFlat` appliqués en GDScript). "Solo" et "Split Screen" actifs ;
-  "Multijoueur" désactivé. `OptionsOverlay` (Control, caché par défaut) :
-  popup Options avec 2 sliders + section contrôles statique.
+  Fond sombre (#0D0D0D), titre 64px, sous-titre, 6 boutons (280×52, styles
+  `StyleBoxFlat` appliqués en GDScript). "Solo", "Survie" et "Split Screen" actifs ;
+  "Multijoueur" désactivé. `ContentBox` 640px de large (élargi pour contenir le titre
+  64px sans débordement). `OptionsOverlay` (Control, caché par défaut) : popup Options
+  avec 2 sliders + section contrôles statique.
   `scripts/main_menu/main_menu.gd` gère la navigation (`SceneManager.goto()`),
   le volume (`AudioServer` + `ConfigFile user://settings.cfg`) et les styles.
+  Bouton "Survie" → `SceneManager.goto("survival")`.
 - `scenes/main/main.tscn` : wrapper solo — simple `Node2D "Main"` contenant
   une instance de `scenes/game/lane.tscn` (player_id 0 implicite).
 - `scenes/game/lane.tscn` : la scène de jeu réelle, réutilisée en solo et en
@@ -178,15 +180,23 @@ librement sur le terrain pour les intercepter.
       restent cliquables même quand `get_tree().paused = true`.
     - Expose `receive_unit(unit_scene: PackedScene)` : instancie l'unité dans
       le monde local (bon SubViewport), la positionne au SpawnPoint.
-- `scenes/splitscreen/splitscreen.tscn` : mode 2 joueurs côte à côte.
-  - Racine `HBoxContainer` (`anchor_right/bottom = 1.0`), script
+- `scenes/splitscreen/splitscreen.tscn` : mode 2 joueurs haut/bas.
+  - Racine `VBoxContainer` (`anchor_right/bottom = 1.0`), script
     `scripts/splitscreen/splitscreen.gd`.
-  - 2 × `SubViewportContainer` (`size_flags_horizontal = FILL|EXPAND`,
+  - 2 × `SubViewportContainer` (`size_flags_vertical = FILL|EXPAND`,
     `process_mode = PROCESS_MODE_ALWAYS`, `stretch = true`) chacun contenant
-    un `SubViewport` (640×720, `render_target_update_mode = UPDATE_ALWAYS`)
+    un `SubViewport` (1280×360, `render_target_update_mode = UPDATE_ALWAYS`)
     avec une instance de `lane.tscn` (`player_id` 0 et 1).
   - `process_mode = ALWAYS` sur les conteneurs : garantit le forwarding des
     events souris vers les SubViewports même quand l'arbre est pausé.
+  - Confinement souris : zone joueur 1 = `y > 360` (haut → bas au lieu de `x > 640`).
+- `scenes/survival/survival.tscn` : mode solo contre IA.
+  - Racine `Node2D` + `scripts/survival/survival.gd`.
+  - `Lane0` : instance de `lane.tscn`, export `spawn_enabled = false` (roue radiale
+    et gold HUD joueur désactivés).
+  - `AIOpponent` : Node + `scripts/ai/ai_opponent.gd`. `survival.gd._ready()` appelle
+    `ai.init($Lane0)`, puis construit un panneau HUD IA (CanvasLayer bas-gauche)
+    affichant l'or et l'income de l'ordinateur via le signal `ai.state_changed`.
 
 ## Composants UI réutilisables
 - `scenes/ui/spell_bar.tscn` + `scripts/ui/spell_bar.gd` (`CanvasLayer`,
@@ -198,12 +208,18 @@ librement sur le terrain pour les intercepter.
     remplissage de bas en haut. `HPLabel` affiche "current/max" centré.
     Écoute `EventBus.hero_health_changed`.
   - **5 slots** (Slot1–4 + SlotUlti, `Panel` 64x64 chacun, 8px d'espacement) :
-    `KeyLabel` (numéro de touche), `SpellLabel` (nom du spell tronqué, "?" si
-    vide), `CooldownOverlay` (`ColorRect` noir 60% alpha, `offset_bottom =
+    `KeyLabel` (numéro de touche), `SpellLabel` (nom tronqué 7 chars, caché si
+    icône disponible), `CooldownOverlay` (`ColorRect` noir 60% alpha, `offset_bottom =
     64 * remaining/total` mis à jour chaque frame depuis `hero.SpellTimer`),
     `PassiveIcon` ("P", bas-droite, caché si non passif), `RankUpButton` ("+",
     haut-droite, `visible=false` par défaut).
-    Écoute `EventBus.spell_equipped` pour afficher le nom une fois équipé.
+    **Icônes SVG** : un `TextureRect` par slot créé dans `_ready()`, inséré à
+    l'index 0 (sous le `CooldownOverlay`) via `panel.move_child(icon_rect, 0)`.
+    `_set_slot_icon(slot_index, spell)` charge `"res://assets/sprites/icons/{spell.id}.svg"`
+    via `ResourceLoader.exists()` + `load()`. Icon présente → `SpellLabel` caché ;
+    absente → affiche le nom tronqué. L'animation du grisé cooldown n'est pas affectée
+    car `CooldownOverlay` reste au-dessus dans la pile.
+    Écoute `EventBus.spell_equipped` et `EventBus.spells_changed` pour mettre à jour les icônes.
   - **Barre d'XP** (8px de haut, toute la largeur) : `XPBarFill` `offset_right
     = 424 * ratio`. Écoute `EventBus.hero_xp_changed`.
   - **StatsLabel** (entre slots et barre XP, 10px gris) : affiche
@@ -321,9 +337,11 @@ librement sur le terrain pour les intercepter.
   `time_between_spawns`, puis attend `time_between_waves` avant la suivante.
   La vitesse des ennemis augmente légèrement à chaque vague.
 - `scripts/ui/hud.gd` : écoute EventBus, affiche le numéro de vague, la vie
-  de la base, l'or, le niveau du héros et une barre d'XP (`XPBarBackground`
+  de la base, l'or (+X/20s), le niveau du héros et une barre d'XP (`XPBarBackground`
   / `XPBarFill`, ColorRects en Control, remplissage proportionnel via
   `hero_xp_changed`).
+  - `set_gold_visible(v: bool)` : cache/affiche le `gold_label` — utilisé par
+    `lane.gd` quand `spawn_enabled = false` (mode Survie côté joueur).
   - Filtre `base_health_changed` sur `team_id` (via `GameManager.team_of(player_id).team_id`)
     plutôt que `player_id` directement (Phase 8.0).
   - `FamiliesContainer` (3 "chips" `ColorRect` + `Label`, en haut à droite) :
@@ -452,8 +470,11 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
 - **`_on_death(attacker_player_id)`** : virtual, implémentation vide — surcharger dans les sous-classes.
 - **`_on_start_death_sequence()`** : virtual, implémentation par défaut = `queue_free()`.
   `enemy_animated.gd` surcharge pour jouer l'animation de mort avant de libérer le nœud.
-- **`_find_hero_in_aggro_range()`**, **`_flash()`**, **`_on_attack_timer_timeout()`** :
-  communs.
+- **`_find_hero_in_aggro_range()`**, **`_flash()`** : communs.
+- **`_on_attack_timer_timeout()`** : guard stun, applique `attack_debuff` si actif,
+  applique dégâts sur les corps dans `AttackArea` (groupe `hero`). Si au moins un
+  hit : `get_node_or_null("Visual")` + guard `has_method("flash_attack")` →
+  `visual.flash_attack()` (flash orange-jaune sur l'AnimatedSprite2D de l'unité).
 
 ### Scripts spécifiques
 - `scripts/enemy/enemy.gd` (`extends BaseUnit`) : `gold_reward`, `xp_reward`,
@@ -464,11 +485,22 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   Groupe `player_units`. Les scènes `.tscn` pointent toujours vers `enemy.gd` /
   `unit.gd` — aucun changement de scène requis.
 
+### Visuels d'unités — unit_visual.gd
+`scripts/units/unit_visual.gd` (`extends AnimatedSprite2D`) :
+- Construit `SpriteFrames` à runtime depuis une texture strip 96×24px (4 frames × 24×24).
+- `FRAME_SIZE = 24`, `ANIM_FPS = 8.0`, animation `"walk"` en boucle.
+- `texture_filter = TEXTURE_FILTER_NEAREST` (pixel-art net).
+- `_process()` : `flip_h` selon `parent.velocity.x`.
+- `flash_attack()` : `modulate = Color(2.0, 1.4, 0.2)` → `Color.WHITE` en 0.18s (Tween).
+
 ### Scènes d'unités
-- `scenes/units/unit_melee.tscn` : `Visual` = `ColorRect` 24x24 (vert),
-  `max_health=30`, `speed=60`, `attack_damage=5`, `attack_range=20`, `cost=10`.
-- `scenes/units/unit_ranged.tscn` : `Visual` = `Polygon2D` triangle 24x24
-  (cyan), `max_health=15`, `speed=80`, `attack_damage=8`, `attack_range=150`, `cost=20`.
+- `scenes/units/unit_melee.tscn` : `Visual` = `AnimatedSprite2D` + `unit_visual.gd`
+  + `creature-sheet.png`, `scale = Vector2(1.5, 1.5)`.
+  Stats : `max_health=30`, `speed=60`, `attack_damage=5`, `attack_range=20`, `cost=10`.
+- `scenes/units/unit_ranged.tscn` : `Visual` = `AnimatedSprite2D` + `unit_visual.gd`
+  + `creature-sheet (1).png`, `scale = Vector2(1.5, 1.5)`.
+  Stats : `max_health=15`, `speed=80`, `attack_damage=8`, `attack_range=150`, `cost=20`.
+- `HealthBar` positionné à `y = -24` (adapté à l'échelle ×1.5).
 - Anti-stacking : `collision_layer = collision_mask = 4` (layer `player_unit`) —
   les unités se bloquent entre elles via `move_and_slide`, + décalage aléatoire
   (±20px x, ±10px y) au spawn.
@@ -525,29 +557,32 @@ PascalCase, signaux préférés aux appels directs, etc.).
 
 ## Zone de jeu et caméra (Phase 10)
 
-### Espace de jeu logique
-La lane utilise un espace monde fixe, indépendant du viewport. Les constantes
-sont centralisées dans `scripts/core/lane_constants.gd` (`class_name LaneConstants`) :
-- `LANE_WIDTH = 600.0` px
-- `LANE_HEIGHT = 1200.0` px (≈ 1.7× la hauteur d'un écran)
-- `LANE_MARGIN_TOP = 100.0` px — zone de spawn ennemis
-- `LANE_MARGIN_BOTTOM = 150.0` px — zone de la base
+### Espace de jeu logique (Phase 17 — lane horizontale)
+La lane est **horizontale** depuis Phase 17. Les constantes sont centralisées dans
+`scripts/core/lane_constants.gd` (`class_name LaneConstants`) :
+- `LANE_WIDTH = 1280.0` px (axe X)
+- `LANE_HEIGHT = 360.0` px (axe Y)
+- `LANE_MARGIN_TOP = 80.0` px — marge gauche (spawn ennemis)
+- `LANE_MARGIN_BOTTOM = 80.0` px — marge droite (base)
+
+Les ennemis spawnent à **gauche** (x ≈ 80) et marchent vers la **droite** (base à x ≈ 1200).
+`base_unit.gd` : direction fallback = `Vector2.RIGHT` (était `Vector2.DOWN`).
 
 `lane.gd` expose des alias locaux (`const LANE_WIDTH: float = LaneConstants.LANE_WIDTH`, etc.)
 pour la lisibilité interne. `minimap_draw.gd` et `hero.gd` (lane_bounds default)
 utilisent directement `LaneConstants.X`.
 
 Positions en coordonnées monde :
-- `SpawnPoint` : `(300, 100)`
-- `Base` : `(300, 1050)`
-- `Hero` (spawn) : `(300, 900)`
+- `SpawnPoint` : `(80, 180)`
+- `Base` : `(1200, 180)`
+- `Hero` (spawn) : `(1000, 180)`
 
 `_setup_lane_layout()` (call_deferred depuis `_ready()`) positionne tous les
 éléments et attend que le viewport soit valide avant d'injecter le zoom.
 
 `LaneBg` (ColorRect) couvre `(0,0)` à `(LANE_WIDTH, LANE_HEIGHT)` en
-coordonnées monde. `Background` est suffisamment large pour couvrir toute
-zone visible au-delà des limites.
+coordonnées monde. `Background` étendu (-1000 offset vertical, +2000 hauteur)
+pour couvrir la zone visible au-delà des limites.
 
 ### Camera2D
 `Camera2D` ajouté comme enfant de `Hero` dans `hero.tscn` :
@@ -557,7 +592,9 @@ zone visible au-delà des limites.
   `limit_bottom=LANE_HEIGHT`
 - **Zoom dynamique** : calculé dans `lane.gd._setup_lane_layout()` comme
   `viewport_width / LANE_WIDTH` — la lane remplit toujours le viewport en
-  largeur (solo ≈ 2.13×, splitscreen ≈ 1.07×)
+  largeur (solo 1280/1280 = 1.0×, splitscreen 1280/1280 = 1.0×, hauteur 360px)
+  - Solo 1280×720 : caméra centrée à y=180, 180px de fond visible haut/bas.
+  - Splitscreen 1280×360 : SubViewport couvre exactement y=0–360.
 - En splitscreen : chaque SubViewport a sa propre caméra active → isolation
   garantie sans configuration supplémentaire
 
@@ -569,11 +606,12 @@ clamper la position du héros aux limites monde (remplace l'ancien clamp
 `scenes/ui/minimap.tscn` + `scripts/ui/minimap.gd` (CanvasLayer, layer=5) +
 `scripts/ui/minimap_draw.gd` (Control enfant).
 
-- Ancrage bas-droit du viewport, taille fixe 140×280 px, marge 16 px
+- Ancrage bas-droit du viewport, taille fixe **280×80 px** (paysage, proportionnel à 1280×360), marge 16 px
 - **Rendu pur `_draw()`** sur le Control enfant — zéro SubViewport imbriqué
 - Rafraîchissement throttlé à 10 FPS (timer dans `minimap.gd`, appel
   `queue_redraw()` sur le Control)
 - Normalisation monde → minimap : `world_pos / (LANE_WIDTH, LANE_HEIGHT) * MINIMAP_SIZE`
+- Spawn (point bleu) à gauche, Base (carré jaune) à droite (layout horizontal)
 - Éléments dessinés :
   - Héros : carré blanc 6×6
   - Ennemis de vague : carré rouge 4×4 (groupe `"lane_enemies_{player_id}"`)
@@ -718,6 +756,25 @@ Méthode `_update_status_visuals()` appelée dans `_process()` des deux classes 
 Note : `_flash()` (rouge 0.15–0.2s) et `_update_status_visuals()` coexistent ;
 le flash l'emporte brièvement puis le modulate de statut est restauré au tick
 suivant de `_process()`.
+
+## AIOpponent — adversaire IA (Mode Survie)
+
+`scripts/ai/ai_opponent.gd` (`extends Node`) : IA simple qui envoie des unités
+dans une lane cible à intervalle régulier.
+
+- Signal `state_changed(gold: int, income_per_tick: int)` : émis après chaque tick
+  de revenu pour mettre à jour le HUD IA.
+- `init(target_lane: Node)` : crée et démarre un `Timer` calé sur
+  `PlayerState.PASSIVE_INCOME_INTERVAL` (20s).
+- Constantes : `AI_INCOME_BASE = 20` (base fixe, 4× le joueur), `MELEE_COST = 10`,
+  `RANGED_COST = 20`.
+- `income_level: int` : monte de `cost / 10` à chaque unité achetée — dépenses
+  précédentes se reflètent dans l'income futur (même logique que `add_income()` joueur).
+- `_spend_all()` : boucle `while gold >= MELEE_COST` → achète mêlée ou distance
+  (35% de chance de ranged si gold ≥ 20), appelle `target_lane.receive_unit(scene)`.
+  Vide tout l'or disponible à chaque tick.
+- L'IA ne possède pas de `PlayerState` et ne passe pas par `EventBus`. Son or et
+  son income sont gérés localement et exposés uniquement via `state_changed`.
 
 ## Notes pour les phases futures
 - **Icône héros dans SpellBar** : à gauche du globe HP, avec le niveau en

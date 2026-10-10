@@ -16,9 +16,9 @@ mouse_filter = 2
 [node name="ContentBox" type="VBoxContainer" parent="."]
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -140.0
+offset_left = -320.0
 offset_top = 120.0
-offset_right = 140.0
+offset_right = 320.0
 offset_bottom = 700.0
 theme_override_constants/separation = 16
 
@@ -44,6 +44,12 @@ custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 custom_minimum_size = Vector2(280, 52)
 text = "Solo"
+theme_override_font_sizes/font_size = 22
+
+[node name="ButtonSurvie" type="Button" parent="ContentBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(280, 52)
+text = "Survie"
 theme_override_font_sizes/font_size = 22
 
 [node name="ButtonSplit" type="Button" parent="ContentBox"]

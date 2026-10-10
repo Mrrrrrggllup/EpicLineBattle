@@ -4,6 +4,7 @@ const SCENES: Dictionary = {
 	"main_menu": "res://scenes/main_menu/main_menu.tscn",
 	"solo": "res://scenes/main/main.tscn",
 	"splitscreen": "res://scenes/splitscreen/splitscreen.tscn",
+	"survival": "res://scenes/survival/survival.tscn",
 }
 
 func goto(scene_name: String) -> void:

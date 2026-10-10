@@ -27,6 +27,7 @@ var _level_labels: Array[Label] = []
 var _passive_icons: Array[Label] = []
 var _rank_buttons: Array[Button] = []
 var _key_labels: Array[Label] = []
+var _icon_rects: Array[TextureRect] = []
 var _rank_tweens: Array = []
 var _pending_rank_up_level: int = 0
 var _hero: Node = null
@@ -64,6 +65,18 @@ func _ready() -> void:
 		_level_labels.append(panel.get_node("LevelLabel") as Label)
 		_passive_icons.append(panel.get_node("PassiveIcon") as Label)
 		_key_labels.append(panel.get_node("KeyLabel") as Label)
+
+		var icon_rect := TextureRect.new()
+		icon_rect.anchor_right = 1.0
+		icon_rect.anchor_bottom = 1.0
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.modulate = Color(1.0, 1.0, 1.0, 0.9)
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(icon_rect)
+		panel.move_child(icon_rect, 0)
+		_icon_rects.append(icon_rect)
+
 		var btn := panel.get_node("RankUpButton") as Button
 		_rank_buttons.append(btn)
 		btn.pressed.connect(try_rank_up_slot.bind(i))
@@ -147,10 +160,10 @@ func _on_spell_equipped(pid: int, slot_index: int, spell: SpellData) -> void:
 		return
 	if slot_index >= _spell_labels.size():
 		return
-	_spell_labels[slot_index].text = spell.name.substr(0, 7)
 	_passive_icons[slot_index].visible = spell.is_passive
 	_level_labels[slot_index].text = "★ %d" % spell.level
 	_level_labels[slot_index].visible = true
+	_set_slot_icon(slot_index, spell)
 
 func _on_spells_changed(pid: int) -> void:
 	if pid != player_id or spell_book == null:
@@ -160,11 +173,27 @@ func _on_spells_changed(pid: int) -> void:
 		if spell != null:
 			_level_labels[i].text = "★ %d" % spell.level
 			_level_labels[i].visible = true
+			_set_slot_icon(i, spell)
 	if spell_book.ulti_spell != null:
-		_spell_labels[4].text = spell_book.ulti_spell.name.substr(0, 7)
-		_passive_icons[4].visible = spell_book.ulti_spell.is_passive
-		_level_labels[4].text = "★ %d" % spell_book.ulti_spell.level
+		var ulti := spell_book.ulti_spell
+		_passive_icons[4].visible = ulti.is_passive
+		_level_labels[4].text = "★ %d" % ulti.level
 		_level_labels[4].visible = true
+		_set_slot_icon(4, ulti)
+
+func _set_slot_icon(slot_index: int, spell: SpellData) -> void:
+	var icon_rect := _icon_rects[slot_index]
+	var tex: Texture2D = null
+	var icon_path := "res://assets/sprites/icons/%s.svg" % spell.id
+	if ResourceLoader.exists(icon_path):
+		tex = load(icon_path)
+	if tex:
+		icon_rect.texture = tex
+		_spell_labels[slot_index].visible = false
+	else:
+		icon_rect.texture = null
+		_spell_labels[slot_index].text = spell.name.substr(0, 7)
+		_spell_labels[slot_index].visible = true
 
 func show_rank_up_buttons(level: int) -> void:
 	if spell_book == null:

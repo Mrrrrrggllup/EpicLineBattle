@@ -52,6 +52,8 @@ func _on_archetype_loaded(arch: HeroArchetype) -> void:
 			atlas.region = Rect2(i * fw, 0, fw, fh)
 			frames.add_frame(anim_name, atlas)
 	_anim.sprite_frames = frames
+	var s := arch.sprite_scale if arch.sprite_scale > 0.0 else 1.0
+	_anim.scale = Vector2(s, s)
 	_anim.play(&"idle")
 
 func _process(delta: float) -> void:

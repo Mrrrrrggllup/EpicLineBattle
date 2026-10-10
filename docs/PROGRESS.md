@@ -1026,6 +1026,69 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 18 — Mode Survie & Améliorations visuelles
+
+### 18.1 Mode Survie (fait)
+- Nouveau `scenes/survival/survival.tscn` : `Node2D` + `survival.gd` + `Lane0` (instance `lane.tscn`,
+  `spawn_enabled = false`) + `AIOpponent` (Node + `ai_opponent.gd`).
+- `scripts/survival/survival.gd` : `_ready()` → `ai.init($Lane0)`, puis construit dynamiquement
+  un `PanelContainer` (via `CanvasLayer`) ancré bas-gauche pour afficher l'or et l'income de l'IA.
+  `ai.state_changed` → `_update_ai_label(gold, income_per_tick)`.
+- `scripts/ai/ai_opponent.gd` :
+  - Signal `state_changed(gold, income_per_tick)`.
+  - `init(target_lane)` : crée un `Timer` calé sur `PlayerState.PASSIVE_INCOME_INTERVAL`, autostart.
+  - `const AI_INCOME_BASE = 20` (4× le joueur) ; income réel = `AI_INCOME_BASE + income_level`.
+  - `_spend_all()` : boucle `while gold >= MELEE_COST` → achète mêlée (10g) ou distance (20g, 35%
+    aléatoire), `income_level += cost / 10` pour monter le palier IA, appelle `receive_unit()`.
+  - L'IA dépense TOUT son or chaque tick, montée en puissance graduelle.
+- `lane.gd` : export `spawn_enabled = true`. Si `false` : roue radiale Tab/LT désactivée,
+  `hud.set_gold_visible(false)` dans `_ready()` et dans le guard `else`.
+- `hud.gd` : `set_gold_visible(v: bool)` → `gold_label.visible = v`.
+- `SceneManager` : `"survival"` ajouté au dict `SCENES`.
+- `main_menu.gd` + `main_menu.tscn` : bouton "Survie" entre Solo et Split Screen,
+  styles identiques aux autres boutons, `_on_survie_pressed()` → `SceneManager.goto("survival")`.
+- En survie le joueur voit l'or / l'income de l'ordinateur (HUD bas-gauche) plutôt que son propre or.
+
+### 18.2 Système d'income révisé (fait)
+- `player_state.gd` : `PASSIVE_INCOME_INTERVAL 30.0 → 20.0`.
+- `hud.gd` : chaînes "+%d/30s" → "+%d/20s" (2 occurrences).
+- IA : `AI_INCOME_BASE = 20` (garantit 2 mêlées dès le premier tick + montée via `income_level`).
+
+### 18.3 Visuels unités animées (fait)
+- Nouveau `scripts/units/unit_visual.gd` (`extends AnimatedSprite2D`) :
+  - Construit `SpriteFrames` à runtime depuis une texture strip 96×24 (4 frames × 24×24).
+  - `FRAME_SIZE = 24`, `ANIM_FPS = 8.0`, animation `"walk"` en boucle.
+  - `_process()` : flip_h selon `parent.velocity.x` (>5 → droite, <-5 → gauche).
+  - `flash_attack()` : `modulate = Color(2.0, 1.4, 0.2)` → WHITE en 0.18s via Tween.
+  - `texture_filter = TEXTURE_FILTER_NEAREST` pour rendu pixel-art net.
+- `scenes/units/unit_melee.tscn` : `Visual` remplacé par `AnimatedSprite2D` + `unit_visual.gd`
+  + `creature-sheet.png` (uid `h0crgnxkymcy`), `scale = Vector2(1.5, 1.5)`.
+- `scenes/units/unit_ranged.tscn` : `Visual` remplacé par `AnimatedSprite2D` + `unit_visual.gd`
+  + `creature-sheet (1).png` (uid `bclokgqensk4c`), `scale = Vector2(1.5, 1.5)`.
+- `HealthBar` repositionné à `y = -24` (adapté à la taille ×1.5).
+
+### 18.4 Flash d'attaque unités (fait)
+- `base_unit.gd._on_attack_timer_timeout()` : track `var hit: bool`. Si `hit` → `get_node_or_null("Visual")`
+  + guard `has_method("flash_attack")` → `visual.flash_attack()`. Flash orange-jaune `Color(2.0, 1.4, 0.2)`.
+
+### 18.5 Icônes spell bar (fait)
+- `spell_bar.gd` : ajout `_icon_rects: Array[TextureRect]`.
+- Dans la boucle `_ready()` : crée un `TextureRect` par slot (`anchor_right/bottom = 1.0`,
+  `EXPAND_IGNORE_SIZE`, `STRETCH_KEEP_ASPECT_CENTERED`, alpha 0.9, `MOUSE_FILTER_IGNORE`),
+  ajouté via `panel.add_child()` puis `panel.move_child(icon_rect, 0)` pour le placer SOUS
+  le `CooldownOverlay` (qui reste à l'index supérieur → grisé animé intact).
+- `_set_slot_icon(slot_index, spell)` :
+  - Construit `"res://assets/sprites/icons/{spell.id}.svg"`.
+  - `ResourceLoader.exists(icon_path)` → `load()` si présent.
+  - Icon trouvée : `icon_rect.texture = tex`, `SpellLabel.visible = false`.
+  - Icon absente : `icon_rect.texture = null`, `SpellLabel.text = nom.substr(0,7)`, visible.
+- `_on_spell_equipped` et `_on_spells_changed` appellent `_set_slot_icon()`.
+- SVG importés via Godot depuis `assets/sprites/icons/` au premier lancement.
+
+### Fix — Main menu centrage (fait)
+- `ContentBox` (VBoxContainer du menu principal) : `offset_left = -320`, `offset_right = 320`
+  (640px de large, était 280px). Titre 64px (~600px) débordait à droite → apparaissait décalé.
+
 ## Phase 17 — Lane horizontale
 
 ### 17.1 Refactor orientation lane (fait)

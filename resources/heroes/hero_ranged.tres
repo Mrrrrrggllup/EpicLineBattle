@@ -23,6 +23,7 @@ sprite_run = ExtResource("3")
 sprite_attack = ExtResource("4")
 sprite_frame_width = 148
 sprite_frame_height = 96
+sprite_scale = 0.7
 health_per_level = 3.0
 armor_per_level = 0.005
 attack_damage_per_level = 1.0

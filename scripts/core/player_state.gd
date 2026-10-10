@@ -1,14 +1,15 @@
 class_name PlayerState
 extends Node
 
-const PASSIVE_INCOME_AMOUNT: int = 1
-const PASSIVE_INCOME_INTERVAL: float = 5.0
+const PASSIVE_INCOME_BASE: int = 5
+const PASSIVE_INCOME_INTERVAL: float = 20.0
 const BASE_XP: float = 20.0
 const XP_LEVEL_EXPONENT: float = 1.5
 
 var player_id: int = 0
 var current_wave: int = 0
 var gold: int = 0
+var income_level: int = 0
 var hero_level: int = 1
 var hero_xp: float = 0.0
 var spell_book: SpellBook
@@ -59,10 +60,18 @@ func start_next_wave() -> int:
 func reset() -> void:
 	current_wave = 0
 	gold = 0
+	income_level = 0
 	hero_level = 1
 	hero_xp = 0.0
 	stats = MatchStats.new()
 	spell_book.reset()
 
+func add_income(cost: int) -> void:
+	income_level += cost / 10
+	EventBus.income_changed.emit(player_id, get_income_per_tick())
+
+func get_income_per_tick() -> int:
+	return PASSIVE_INCOME_BASE + income_level
+
 func _on_passive_income() -> void:
-	add_gold(PASSIVE_INCOME_AMOUNT)
+	add_gold(get_income_per_tick())

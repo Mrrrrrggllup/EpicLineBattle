@@ -72,19 +72,36 @@ func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 	_hurt_timer = HURT_LOCK
 
 func _on_attack_timer_timeout() -> void:
+	if status_manager.has_status(&"stun") or _is_dying:
+		return
+	var has_target := false
+	for body in attack_area.get_overlapping_bodies():
+		if body.is_in_group("hero"):
+			has_target = true
+			break
+	if not has_target:
+		return
+	_is_attacking = true
+	_anim.play(&"attack")
+	get_tree().create_timer(_attack_hit_delay()).timeout.connect(_apply_attack_damage)
+
+func _attack_hit_delay() -> float:
+	if _anim.sprite_frames and _anim.sprite_frames.has_animation(&"attack"):
+		var count := _anim.sprite_frames.get_frame_count(&"attack")
+		return (count / ANIM_FPS.get(&"attack", 12.0)) * 0.5
+	return 0.2
+
+func _apply_attack_damage() -> void:
+	if _is_dying or not is_instance_valid(self):
+		return
 	if status_manager.has_status(&"stun"):
 		return
 	var final_damage := attack_damage
 	if status_manager.has_status(&"attack_debuff"):
 		final_damage *= (1.0 - status_manager.get_status_value(&"attack_debuff"))
-	var did_attack := false
 	for body in attack_area.get_overlapping_bodies():
 		if body.is_in_group("hero"):
 			body.take_damage(final_damage)
-			did_attack = true
-	if did_attack:
-		_is_attacking = true
-		_anim.play(&"attack")
 
 func _on_start_death_sequence() -> void:
 	_is_dying = true

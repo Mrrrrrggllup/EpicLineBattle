@@ -33,6 +33,7 @@ var archetype: HeroArchetype:
 		archetype_loaded.emit(v)
 		if is_node_ready():
 			_recalculate_base_stats()
+			attack_timer.start()
 
 var status_manager: StatusEffectManager
 var _spell_timers: Array[Timer] = []
@@ -405,23 +406,25 @@ func _flash() -> void:
 	var tween := create_tween()
 	tween.tween_property(visual, "modulate", Color.WHITE, 0.2)
 
+const ATTACK_HIT_DELAY: float = 0.25
+
 func _on_attack_timer_timeout() -> void:
 	if is_dead:
 		return
 	var target := _find_nearest_enemy()
 	if target:
-		target.take_damage(attack_damage, player_id)
 		hero_attacked.emit()
+		get_tree().create_timer(ATTACK_HIT_DELAY).timeout.connect(func() -> void:
+			if is_dead or not is_instance_valid(target):
+				return
+			target.take_damage(attack_damage, player_id)
+		)
 
 func _find_nearest_enemy() -> Node2D:
-	var facing := Vector2.from_angle(visual.rotation)
 	var nearest: Node2D = null
 	var nearest_distance := INF
 	for body in attack_area.get_overlapping_bodies():
 		if body.is_in_group("enemies") or body.is_in_group("player_units"):
-			var to_body := (body.global_position - global_position).normalized()
-			if facing.dot(to_body) < 0.0:
-				continue
 			var distance := global_position.distance_to(body.global_position)
 			if distance < nearest_distance:
 				nearest_distance = distance

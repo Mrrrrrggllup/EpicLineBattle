@@ -32,13 +32,17 @@ func _on_gold_changed(pid: int, new_gold: int) -> void:
 	ranged_max_button.disabled = new_gold < RANGED_COST
 
 func _on_spawn_pressed(scene: PackedScene, cost: int) -> void:
-	if GameManager.player(player_id).spend_gold(cost):
+	var ps := GameManager.player(player_id)
+	if ps.spend_gold(cost):
+		ps.add_income(cost)
 		_spawn_unit(scene)
 
 func _on_max_pressed(scene: PackedScene, cost: int) -> void:
-	var count := int(floor(GameManager.player(player_id).gold / float(cost)))
+	var ps := GameManager.player(player_id)
+	var count := int(floor(ps.gold / float(cost)))
 	for i in count:
-		if GameManager.player(player_id).spend_gold(cost):
+		if ps.spend_gold(cost):
+			ps.add_income(cost)
 			_spawn_unit(scene)
 
 func get_wheel_entries() -> Array:
@@ -58,9 +62,11 @@ func get_wheel_entries() -> Array:
 	return entries
 
 func spawn_unit_from_entry(entry: RadialWheelEntry, count: int) -> void:
+	var ps := GameManager.player(player_id)
 	for i in count:
-		if GameManager.player(player_id).spend_gold(entry.cost):
-			GameManager.player(player_id).stats.record_unit_sent()
+		if ps.spend_gold(entry.cost):
+			ps.add_income(entry.cost)
+			ps.stats.record_unit_sent()
 			_spawn_unit(entry.unit_scene)
 
 func _spawn_unit(scene: PackedScene) -> void:

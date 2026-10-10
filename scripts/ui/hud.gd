@@ -9,6 +9,7 @@ const FAMILY_COLORS: Dictionary = {
 }
 
 var player_id: int = 0
+var _income_per_tick: int = 0
 
 @onready var wave_label: Label = $WaveLabel
 @onready var wave_timer_label: Label = $WaveTimerLabel
@@ -25,11 +26,13 @@ func _ready() -> void:
 	EventBus.wave_started.connect(_on_wave_started)
 	EventBus.base_health_changed.connect(_on_base_health_changed)
 	EventBus.gold_changed.connect(_on_gold_changed)
+	EventBus.income_changed.connect(_on_income_changed)
 	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	EventBus.families_chosen.connect(_on_families_chosen)
 	EventBus.wave_countdown.connect(_on_wave_countdown)
 	var ps := GameManager.player(player_id)
 	var ts := GameManager.team_of(player_id)
+	_income_per_tick = ps.get_income_per_tick()
 	_on_wave_started(player_id, ps.current_wave)
 	_on_base_health_changed(ts.team_id, ts.base_health, TeamState.BASE_MAX_HEALTH)
 	_on_gold_changed(player_id, ps.gold)
@@ -54,15 +57,24 @@ func _on_base_health_changed(tid: int, current_health: int, max_health: int) -> 
 		return
 	base_health_label.text = "Base : %d / %d" % [current_health, max_health]
 
+func _on_income_changed(pid: int, income_per_tick: int) -> void:
+	if pid != player_id:
+		return
+	_income_per_tick = income_per_tick
+	gold_label.text = "Or : %d  (+%d/20s)" % [GameManager.player(player_id).gold, _income_per_tick]
+
 func _on_gold_changed(pid: int, new_gold: int) -> void:
 	if pid != player_id:
 		return
-	gold_label.text = "Or : %d" % new_gold
+	gold_label.text = "Or : %d  (+%d/20s)" % [new_gold, _income_per_tick]
 
 func _on_hero_leveled_up(pid: int, new_level: int) -> void:
 	if pid != player_id:
 		return
 	hero_level_label.text = "Héros · Lvl %d" % new_level
+
+func set_gold_visible(v: bool) -> void:
+	gold_label.visible = v
 
 func _on_families_chosen(pid: int, families: Array[StringName]) -> void:
 	if pid != player_id:

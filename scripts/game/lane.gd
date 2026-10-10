@@ -8,6 +8,7 @@ const LANE_MARGIN_TOP: float = LaneConstants.LANE_MARGIN_TOP
 const LANE_MARGIN_BOTTOM: float = LaneConstants.LANE_MARGIN_BOTTOM
 
 @export var player_id: int = 0
+@export var spawn_enabled: bool = true
 
 @onready var hero: Node2D = $Hero
 @onready var base: Node2D = $Base
@@ -38,10 +39,14 @@ func _ready() -> void:
 	spawn_panel.spawn_point = spawn_point
 	spell_bar.player_id = player_id
 	game_over_screen.player_id = player_id
-	radial_wheel.player_id = player_id
-	radial_wheel.process_mode = Node.PROCESS_MODE_ALWAYS
-	if player_id == 0:
-		radial_wheel.mouse_spawn_pressed.connect(_on_wheel_mouse_spawn)
+	if spawn_enabled:
+		radial_wheel.player_id = player_id
+		radial_wheel.process_mode = Node.PROCESS_MODE_ALWAYS
+		if player_id == 0:
+			radial_wheel.mouse_spawn_pressed.connect(_on_wheel_mouse_spawn)
+	else:
+		radial_wheel.process_mode = Node.PROCESS_MODE_DISABLED
+		hud.set_gold_visible(false)
 	minimap.player_id = player_id
 
 	hero.add_to_group("hero_" + str(player_id))
@@ -143,13 +148,14 @@ func _on_spell_ranked_up() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if player_id == 0:
-		# Roue radiale — Tab pour ouvrir/fermer
-		if event is InputEventKey:
-			if event.physical_keycode == KEY_TAB:
-				if event.pressed and not radial_wheel.visible:
-					radial_wheel.open(spawn_panel.get_wheel_entries())
-				elif not event.pressed and radial_wheel.visible:
-					radial_wheel.close()
+		if spawn_enabled:
+			# Roue radiale — Tab pour ouvrir/fermer
+			if event is InputEventKey:
+				if event.physical_keycode == KEY_TAB:
+					if event.pressed and not radial_wheel.visible:
+						radial_wheel.open(spawn_panel.get_wheel_entries())
+					elif not event.pressed and radial_wheel.visible:
+						radial_wheel.close()
 		# Rank-up — Ctrl + 1/2/3/4
 		if not radial_wheel.visible and event is InputEventKey and event.pressed and not event.echo:
 			if Input.is_key_pressed(KEY_CTRL):
@@ -159,19 +165,20 @@ func _unhandled_input(event: InputEvent) -> void:
 					KEY_3: spell_bar.try_rank_up_slot(2)
 					KEY_4: spell_bar.try_rank_up_slot(3)
 	else:
-		# Roue radiale — LT pour ouvrir/fermer
-		if event.is_action_pressed("p2_wheel_open"):
-			radial_wheel.open(spawn_panel.get_wheel_entries())
-		elif event.is_action_released("p2_wheel_open"):
-			radial_wheel.close()
-		# Spawner depuis la roue — A (spell_1) ou Y (spell_3), roue reste ouverte
-		if radial_wheel.visible:
-			if event.is_action_pressed("p2_spell_1"):
-				_wheel_spawn(1, false)
-			elif event.is_action_pressed("p2_spell_3"):
-				_wheel_spawn_max(false)
+		if spawn_enabled:
+			# Roue radiale — LT pour ouvrir/fermer
+			if event.is_action_pressed("p2_wheel_open"):
+				radial_wheel.open(spawn_panel.get_wheel_entries())
+			elif event.is_action_released("p2_wheel_open"):
+				radial_wheel.close()
+			# Spawner depuis la roue — A (spell_1) ou Y (spell_3), roue reste ouverte
+			if radial_wheel.visible:
+				if event.is_action_pressed("p2_spell_1"):
+					_wheel_spawn(1, false)
+				elif event.is_action_pressed("p2_spell_3"):
+					_wheel_spawn_max(false)
 		# Rank-up — RT + A/B/X/Y (quand roue fermée)
-		elif not radial_wheel.visible and Input.is_action_pressed("p2_modifier"):
+		if not radial_wheel.visible and Input.is_action_pressed("p2_modifier"):
 			if event.is_action_pressed("p2_spell_1"): spell_bar.try_rank_up_slot(0)
 			elif event.is_action_pressed("p2_spell_2"): spell_bar.try_rank_up_slot(1)
 			elif event.is_action_pressed("p2_spell_3"): spell_bar.try_rank_up_slot(2)

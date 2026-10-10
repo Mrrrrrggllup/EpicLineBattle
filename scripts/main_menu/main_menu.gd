@@ -4,6 +4,7 @@ const SETTINGS_PATH: String = "user://settings.cfg"
 const MUSIC_BUS: int = 0
 
 @onready var button_solo: Button = $ContentBox/ButtonSolo
+@onready var button_survie: Button = $ContentBox/ButtonSurvie
 @onready var button_split: Button = $ContentBox/ButtonSplit
 @onready var button_multi: Button = $ContentBox/ButtonMulti
 @onready var button_options: Button = $ContentBox/ButtonOptions
@@ -18,6 +19,7 @@ var _smartcast_checkbox: CheckBox
 
 func _ready() -> void:
 	_style_active_button(button_solo)
+	_style_active_button(button_survie)
 	_style_active_button(button_split)
 	button_split.disabled = false
 	_style_active_button(button_options)
@@ -26,6 +28,7 @@ func _ready() -> void:
 	_style_active_button(close_button)
 
 	button_solo.pressed.connect(_on_solo_pressed)
+	button_survie.pressed.connect(_on_survie_pressed)
 	button_split.pressed.connect(_on_split_pressed)
 	button_options.pressed.connect(_on_options_pressed)
 	button_quit.pressed.connect(_on_quit_pressed)
@@ -44,6 +47,9 @@ func _ready() -> void:
 
 func _on_solo_pressed() -> void:
 	SceneManager.goto("solo")
+
+func _on_survie_pressed() -> void:
+	SceneManager.goto("survival")
 
 func _on_split_pressed() -> void:
 	SceneManager.goto("splitscreen")

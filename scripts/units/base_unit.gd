@@ -127,6 +127,12 @@ func _on_attack_timer_timeout() -> void:
 	var final_damage := attack_damage
 	if status_manager.has_status(&"attack_debuff"):
 		final_damage *= (1.0 - status_manager.get_status_value(&"attack_debuff"))
+	var hit := false
 	for body in attack_area.get_overlapping_bodies():
 		if body.is_in_group("hero"):
 			body.take_damage(final_damage)
+			hit = true
+	if hit:
+		var visual := get_node_or_null("Visual")
+		if visual and visual.has_method("flash_attack"):
+			visual.flash_attack()
