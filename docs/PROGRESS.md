@@ -1029,6 +1029,24 @@ confirmer que tout fonctionne ensemble sans régression.
 
 ## Phase 21 — Monstres (cf. `docs/MONSTERS.md`)
 
+### 21.3 Effets des améliorations sur les vagues (fait — à valider en jeu)
+- Les vagues d'une lane prennent les choix de l'équipe **adverse** (`_incoming_choices()`).
+- **Nuée** : ×2.5 monstres (plafond appliqué au nombre de base → jusqu'à 30), PV/dégâts
+  ×0.8, vitesse ×1.3, récompense ×0.8. **Brutes** : ×0.5 monstres, PV ×4, dégâts ×2,
+  vitesse ×0.8, récompense ×4.
+- **Siège** (T3) : PV/dégâts ×1.6, ciblent les tours avant le héros, dégâts ×3 contre
+  les tours. **Élites** (T3) : PV/dégâts ×1.6, bouclier 30% PV à l'apparition, slows
+  (valeur) et stuns (durée) réduits de 50%. Récompense ×1.5.
+- Visuels provisoires (teinte + taille du sprite) en attendant les sprites dédiés.
+- Console : `incoming <t2> [t3]` / `incoming reset` force les vagues reçues en solo.
+- À tester :
+  - `incoming swarm` → prochaine vague : beaucoup de petits monstres verts, rapides.
+  - `incoming brutes` → peu de gros monstres rouges, lents et très résistants.
+  - `incoming brutes siege` + poser une tour → les brutes l'attaquent même si tu es là,
+    et elle fond vite.
+  - `incoming swarm elite` → monstres dorés (bouclier) ; Slow Field / Champ de Stun moins
+    efficaces sur eux.
+
 ### 21.2 Cagnotte d'équipe + vote d'amélioration (fait — à valider en jeu)
 - `WaveUpgrades` (données : coûts T2 300 / T3 900, options Nuée/Brutes puis Siège/Élites).
 - `TeamState` : `wave_tier` / `wave_choices`, vote (`propose_upgrade`, `cast_vote`,
@@ -1593,6 +1611,10 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    acté et fonctionnel hors splitscreen (états par joueur / équipe, passifs et ultis
    d'équipe, cagnotte + vote, lanes adverses, unités envoyées, console désactivée…).
    Les valeurs d'équilibrage (monstres, sorts) seront réajustées après ces tests.
+3. **Ensuite : phase polish visuel.** Sprites dédiés pour tous les monstres (neutres
+   par type Nuée / Brutes / Siège / Élites, roster envoyable), tours, Muraille, et
+   **icônes de sorts manquantes** (`assets/sprites/icons/<spell_id>.svg` : Assist,
+   Fortify et les 15 ultis n'en ont pas — la SpellBar affiche le nom en attendant).
 
 ### Améliorations de spell par rang (SpellModifier)
 - Tous les X rangs d'un spell, choix d'une **amélioration passive** sur ce spell

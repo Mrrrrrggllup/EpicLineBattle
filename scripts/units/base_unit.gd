@@ -22,6 +22,9 @@ var _slot_angle: float = 0.0
 var _stun_label: Label
 var _knockback_velocity: Vector2 = Vector2.ZERO
 const KNOCKBACK_FRICTION: float = 800.0
+# Trait Siège (vagues T3) : tours ciblées AVANT le héros, dégâts multipliés contre elles
+var prioritize_towers: bool = false
+var tower_damage_multiplier: float = 1.0
 
 func _ready() -> void:
 	health = max_health
@@ -74,10 +77,16 @@ func _physics_process(delta: float) -> void:
 			velocity = global_position.direction_to(taunt_target.global_position) * effective_speed
 			move_and_slide()
 			return
-	# Priorité de ciblage : héros > tour > base
-	var target_node := _find_hero_in_aggro_range()
-	if target_node == null:
+	# Priorité de ciblage : héros > tour > base (Siège : tour > héros > base)
+	var target_node: Node2D
+	if prioritize_towers:
 		target_node = _find_tower_in_aggro_range()
+		if target_node == null:
+			target_node = _find_hero_in_aggro_range()
+	else:
+		target_node = _find_hero_in_aggro_range()
+		if target_node == null:
+			target_node = _find_tower_in_aggro_range()
 	if target_node:
 		var dist := global_position.distance_to(target_node.global_position)
 		if dist > attack_range:
@@ -118,9 +127,26 @@ func _get_attack_targets() -> Array[Node2D]:
 			heroes.append(body)
 		elif tower == null and body.is_in_group(&"towers"):
 			tower = body
-	if heroes.is_empty() and tower != null:
-		heroes.append(tower)
+	if tower != null and (heroes.is_empty() or prioritize_towers):
+		var only_tower: Array[Node2D] = [tower]
+		return only_tower
 	return heroes
+
+## Dégâts réellement infligés à une cible (Siège : ×tower_damage_multiplier sur les tours).
+func _damage_against(body: Node, base_damage: float) -> float:
+	return base_damage * tower_damage_multiplier if body.is_in_group(&"towers") else base_damage
+
+## Visuel provisoire d'un type de vague (en attendant les sprites dédiés) : teinte et
+## échelle appliquées au sprite seulement — pas au corps (collisions et portée inchangées).
+func apply_variant_visual(tint: Color, visual_scale: float) -> void:
+	var sprite := get_node_or_null("AnimatedSprite2D") as CanvasItem
+	if sprite == null:
+		sprite = get_node_or_null("Visual") as CanvasItem
+	if sprite == null:
+		return
+	sprite.self_modulate = sprite.self_modulate * tint
+	if sprite is Node2D:
+		(sprite as Node2D).scale *= visual_scale
 
 func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 	# Statut "vulnerable" (Tour de Brèche) : dégâts reçus augmentés, toutes sources
@@ -173,7 +199,7 @@ func _on_attack_timer_timeout() -> void:
 	var final_damage := _compute_attack_damage()
 	var hit := false
 	for body in _get_attack_targets():
-		body.take_damage(final_damage)
+		body.take_damage(_damage_against(body, final_damage))
 		hit = true
 	if hit:
 		var visual := get_node_or_null("Visual")

@@ -93,7 +93,7 @@ func _apply_attack_damage() -> void:
 		return
 	var final_damage := _compute_attack_damage()
 	for body in _get_attack_targets():
-		body.take_damage(final_damage)
+		body.take_damage(_damage_against(body, final_damage))
 
 func _on_start_death_sequence() -> void:
 	_is_dying = true

@@ -162,6 +162,7 @@ func _execute(raw: String) -> void:
 		"teammate": _cmd_teammate()
 		"vote": _cmd_vote(arg)
 		"propose": _cmd_propose(arg)
+		"incoming": _cmd_incoming(arg)
 		_: _error("Commande inconnue : %s (tape help)" % cmd)
 
 # --- Commandes ---
@@ -194,6 +195,8 @@ func _cmd_help(arg: String = "") -> void:
 	_print("  teammate         ajoute/retire un coéquipier simulé (J2, 200 or)")
 	_print("  vote o / vote n  J2 répond au vote en cours")
 	_print("  propose <option> J2 propose une amélioration (swarm, brutes, siege, elite)")
+	_print("  incoming <t2> [t3] force les vagues que TU reçois, ex. incoming brutes siege")
+	_print("  incoming reset   vagues reçues remises en T1")
 	_print("[b]Console[/b]  clear, ↑/↓ historique, Échap ou ² pour fermer")
 
 func _cmd_level(op: String, arg: String) -> void:
@@ -428,6 +431,30 @@ func _cmd_propose(arg: String) -> void:
 		_error(err)
 	else:
 		_ok("J2 propose %s : réponds dans la notification (O / N)." % WaveUpgrades.get_display_name(StringName(arg)))
+
+## Force les améliorations de l'équipe ADVERSE = les vagues que le joueur reçoit
+## (en solo l'équipe adverse n'achète jamais rien). S'applique dès la vague suivante.
+func _cmd_incoming(arg: String) -> void:
+	var opp := GameManager.opponent_team_of(PLAYER_ID)
+	if opp == null:
+		_error("Pas d'équipe adverse.")
+		return
+	var choices: Array[StringName] = []
+	if arg != "reset":
+		var parts := arg.split(" ", false)
+		if parts.is_empty() or parts.size() > 2:
+			_error("Usage : incoming <swarm|brutes> [siege|elite]  ou  incoming reset")
+			return
+		for i in parts.size():
+			var opt := StringName(parts[i])
+			if opt not in WaveUpgrades.get_options(i + 2):
+				_error("Option T%d invalide : %s (choix : %s)" % [i + 2, parts[i], WaveUpgrades.get_options(i + 2)])
+				return
+			choices.append(opt)
+	opp.wave_choices = choices
+	opp.wave_tier = 1 + choices.size()
+	EventBus.wave_upgrade_purchased.emit(opp.team_id, opp.wave_tier, choices.back() if not choices.is_empty() else &"")
+	_ok("Vagues reçues : %s (dès la prochaine vague)." % WaveUpgrades.describe(opp.wave_tier, choices))
 
 # --- Utilitaires ---
 

@@ -407,6 +407,16 @@ librement sur le terrain pour les intercepter.
   `_configure_enemy()` **avant** `add_child` ; PV et dégâts × `(1 + 0.06 × (L − 1))` avec
   `L = _defending_team_level()` (niveau moyen des héros de l'équipe propriétaire de la
   lane). Vitesse et récompenses fixes (indépendantes du niveau et de la vague).
+  Phase 21.3 : `_incoming_choices()` = `wave_choices` de l'équipe **adverse** →
+  multiplicateurs `WaveUpgrades.get_multiplier()` (count, health, damage, speed, reward)
+  dans `_configure_enemy()` ; traits après `add_child` dans `_apply_post_spawn_traits()`
+  (Siège : `prioritize_towers` + `tower_damage_multiplier` ; Élites :
+  `status_manager.cc_resistance` + bouclier INF ; visuel `apply_variant_visual()`).
+- `BaseUnit` (21.3) : `prioritize_towers` (ciblage tour > héros), `_damage_against(body,
+  dmg)` (×`tower_damage_multiplier` sur les tours, utilisé par BaseUnit et
+  enemy_animated), `apply_variant_visual(tint, scale)` (sprite seulement, pas le corps).
+- `StatusEffectManager.cc_resistance` (21.3) : réduit la valeur des `slow` et la durée
+  des `stun` appliqués.
 - `scripts/ui/hud.gd` : écoute EventBus, affiche le numéro de vague, la vie
   de la base, l'or (+X/20s), le niveau du héros et une barre d'XP (`XPBarBackground`
   / `XPBarFill`, ColorRects en Control, remplissage proportionnel via

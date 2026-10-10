@@ -36,7 +36,7 @@ son propriétaire.
 | Niveau de référence | `L = niveau moyen des héros de l'équipe qui DÉFEND` | arrondi à l'inférieur |
 | PV d'un monstre | `base_health × (1 + 0.06 × (L − 1)) × mult_tier_type` | |
 | Dégâts d'un monstre | `base_damage × (1 + 0.06 × (L − 1)) × mult_tier_type` | |
-| Nombre par vague | `(3 + floor(vague / 2)) × mult_nombre_type`, plafonné à 12 | min 1 |
+| Nombre par vague | `min(3 + floor(vague / 2), 12) × mult_nombre_type` | plafond sur le nombre **de base** (Nuée : jusqu'à 30), min 1 |
 | Vitesse | `base_speed × mult_vitesse_type` | plus de +5/vague |
 | Or / XP par kill | `base_reward × mult_récompense_type` | **indépendant de L** |
 
@@ -81,6 +81,12 @@ S'ajoute au type T2. Multiplicateurs supplémentaires sur PV et dégâts : ×1.6
 | **Élites** | Bouclier = 30% PV max à l'apparition, slow / stun subis réduits de 50% | contrôle (Tank, Givre, Slow Field) |
 
 Récompense / kill en T3 : ×1.5 (par-dessus le multiplicateur T2).
+
+Implémenté (Phase 21.3) : multiplicateurs, constantes des traits et visuels provisoires
+dans `scripts/core/wave_upgrades.gd` ; application dans `WaveSpawner._configure_enemy()` /
+`_apply_post_spawn_traits()` à partir de `GameManager.opponent_team_of(lane).wave_choices`.
+Visuels provisoires (teinte + échelle du sprite seulement) : Nuée vert pâle ×0.75,
+Brutes rouge ×1.45, Siège ocre, Élites violet (+ teinte dorée tant que le bouclier tient).
 
 ---
 

@@ -2,8 +2,16 @@ class_name StatusEffectManager
 extends Node
 
 var active_statuses: Array[StatusEffect] = []
+## Résistance au contrôle (trait Élites) : réduit la VALEUR des slows et la DURÉE
+## des stuns reçus. 0 = aucune, 0.5 = moitié.
+var cc_resistance: float = 0.0
 
 func apply_status(id: StringName, duration: float, value: float, source_player_id: int = -1, stacks: bool = false) -> void:
+	if cc_resistance > 0.0:
+		if id == &"slow":
+			value *= 1.0 - cc_resistance
+		elif id == &"stun":
+			duration *= 1.0 - cc_resistance
 	if stacks:
 		active_statuses.append(StatusEffect.new(id, duration, value, source_player_id, true))
 		return
