@@ -1,8 +1,8 @@
 extends Node2D
 
 # Monstre neutre de base (T1) et scaling — source de vérité : docs/MONSTERS.md §2
-const BASE_HEALTH: float = 25.0
-const BASE_DAMAGE: float = 4.0
+const BASE_HEALTH: float = 16.0
+const BASE_DAMAGE: float = 1.2
 const BASE_ATTACK_COOLDOWN: float = 1.0
 const BASE_SPEED: float = 100.0
 const BASE_GOLD: int = 5

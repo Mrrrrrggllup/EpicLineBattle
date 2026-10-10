@@ -26,6 +26,31 @@ demande une resynchronisation du code / des ressources.
 
 ---
 
+## 1b. Courbe de difficulté — principe d'équilibrage
+
+Objectif : **le joueur meurt s'il se fait déborder**, pas parce qu'un petit groupe de
+monstres est fort. Avec le focus (le héros tue les monstres un par un), les dégâts subis
+sur un groupe de `n` monstres valent environ :
+
+```
+dégâts ≈ dégâts_monstre × (PV_monstre / DPS_héros) × n(n+1)/2 × (1 − armure)
+```
+
+Le terme `n(n+1)/2` croît **au carré du nombre** de monstres → on garde des monstres
+**individuellement faibles** (peu de dégâts) : quelques-uns sont anodins, une masse est
+mortelle. La pression vient du **nombre** (vagues qui grossissent, envois adverses,
+améliorations Nuée), pas de la force unitaire.
+
+Repères (Bruiser niv. 1 : 50 PV, 6 DPS, 10% armure) :
+- Vague 1 (3 neutres 16 PV / 1.2 dégât) : ~10-17 PV perdus (20-35%).
+- Vague 10 (8 neutres +30% via le niveau) contre un héros niv. ~6 : débordé à
+  l'auto-attaque seule → il faut ses sorts de zone / tours.
+
+Rééquilibrage 2026-10 (retour de test : "trop violent dès le niveau 1") : dégâts de tous
+les monstres divisés par ~2, PV un peu baissés.
+
+---
+
 ## 2. Vagues neutres — scaling
 
 Chaque lane a ses propres vagues neutres (`WaveSpawner`), qui attaquent la base de
@@ -44,11 +69,11 @@ Monstre neutre de base (T1) :
 
 | Stat | Valeur | (actuel) |
 |---|---|---|
-| `base_health` | 25 | 10 — trop fragile, tout sort ≥ 10 l'one-shot |
+| `base_health` | 16 | 10 — trop fragile. (25 en 21.1, 20 en 21.4b : trop dur au niveau 1, cf. §1b) |
 
 Implémenté (Phase 21.1) : constantes en tête de `scripts/wave_spawner/wave_spawner.gd`,
 appliquées par `_configure_enemy()` avant `add_child`.
-| `base_damage` | 4 | 3 |
+| `base_damage` | 1.2 | 3 (4 en 21.1, 2.5 en 21.4b : trop fort au niveau 1, cf. §1b) |
 | `attack_cooldown` | 1.0 s | 1.0 s |
 | `base_speed` | 100 | 80 + 5/vague (valeur par défaut de `BaseUnit`) |
 | `base_gold` | 5 | 5 |
@@ -128,12 +153,86 @@ Brutes rouge ×1.45, Siège ocre, Élites violet (+ teinte dorée tant que le bo
 
 ---
 
-## 5. Roster envoyable (par joueur) — à concevoir
+## 5. Roster envoyable (par joueur)
 
-- ~10 monstres de base (T1), arbre de tiers **par joueur** (cohérent avec l'income
-  par joueur).
-- Prévoir des **monstres de siège** envoyables (cibles prioritaires : tours).
-- À cadrer dans une prochaine discussion.
+### Décisions (2026-10)
+- **Envoyer = investir** : chaque envoi coûte de l'or et augmente l'income du joueur
+  (`PlayerState.add_income(cost)` → +`cost / 10` par tick de 20 s). Cœur de l'économie.
+- **Paliers globaux, par joueur = arbre de technologie** : chaque palier **débloque de
+  nouveaux monstres** ET améliore **tous** les monstres du joueur. Au départ (T1) :
+  seulement Grunt et Archer. Arbitrage central : envoyer un maximum de Grunts/Archers
+  (pression + income) **ou** économiser pour débloquer le palier suivant.
+- **Début de partie = surtout les neutres** : les envois coûtent cher par rapport aux
+  revenus du début (~80-90 or/min → ~3 Grunts/min).
+- **Stock limité par monstre** (anti-flood, façon Hero Line Wars) : un stock max qui se
+  reconstitue d'**une unité** toutes les X secondes (pas d'autre cooldown).
+- **Roue radiale à pages** : 1 page = un groupe de monstres, on change de page ;
+  ajouter des monstres = ajouter des pages.
+
+### Monstres (stats T1, valeurs de départ à régler en jeu)
+
+Rééquilibrages 2026-10 (retours de test) : envois trop bon marché (coûts ×2.5 à ×3),
+puis monstres trop violents dès le niveau 1 (dégâts ÷2, cf. §1b). Grunt / Archer =
+**à peine plus forts que les neutres** (16 PV, 1.2 dégât).
+
+| Monstre | Palier | Coût | Stock | +1 toutes les | PV | Dégâts | Vitesse | Portée | Spécial |
+|---|---|---|---|---|---|---|---|---|---|
+| **Grunt** | T1 | 25 | 12 | 2 s | 24 | 1.8 | 90 | 20 | Mêlée de base |
+| **Archer** | T1 | 30 | 8 | 3 s | 18 | 1.5 | 90 | 150 | Distance |
+| **Coureur** | T2 | 60 | 8 | 4 s | 15 | 1.5 | 180 | 20 | Ignore le héros, fonce vers la base |
+| **Essaim** | T2 | 70 | 4 | 6 s | 8 ×5 | 1 | 130 | 20 | Un envoi = 5 petits monstres |
+| **Sapeur** | T2 | 80 | 4 | 8 s | 35 | 3 | 80 | 20 | Siège : cible les tours en priorité, dégâts ×3 contre elles |
+| **Brute** | T2 | 100 | 4 | 8 s | 100 | 3 | 60 | 25 | Encaisse |
+| **Chaman** | T2 | 120 | 3 | 12 s | 30 | 1 | 80 | 120 | Soigne les monstres alliés proches (6 PV/s, rayon 120) |
+| **Kamikaze** | T3 | 75 | 5 | 6 s | 20 | — | 140 | 20 | Explose au contact du héros ou d'une tour : 30 dégâts, rayon 60, meurt |
+| **Assassin** | T3 | 180 | 2 | 20 s | 40 | 8 | 120 | 20 | Ignore les tours, aggro large (400) sur le héros |
+| **Saboteur** | T3 | 300 | 1 | 30 s | 50 | 2 | 90 | 20 | Voir ci-dessous |
+
+Implémentés : les 10 (Grunt, Archer, Coureur, Brute, Essaim en 21.4 ; Sapeur, Chaman,
+Kamikaze, Assassin, Saboteur en 21.5) — données dans `scripts/core/monster_roster.gd`,
+comportements dans `unit.gd` / `BaseUnit`. Roue : page 1 = Grunt → Brute, page 2 =
+Sapeur → Saboteur.
+
+Roue (souris) : **Tab** ouvre / ferme ; clic gauche sur un segment = 1 envoi, clic droit
+= max, la roue reste ouverte ; **molette** ou **flèches** sous la roue = page ; clic hors
+de la roue ou Échap = fermer. Manette : LT maintenu, L1 / R1 = page.
+
+**Saboteur** : à son **premier coup sur le héros**, bloque un sort actif au hasard parmi
+les slots 1-4 (jamais l'ulti ni un passif) pendant **4 s**. **Non cumulable** : tant
+qu'un sort du héros est bloqué, aucun autre Saboteur ne bloque. Contre-jeu : le tuer
+avant qu'il n'arrive au contact.
+
+### Paliers globaux (par joueur)
+
+Les stats et coûts du tableau des monstres sont ceux **au palier de déblocage** du
+monstre ; les multiplicateurs ci-dessous sont **relatifs** à ce palier (une Brute,
+débloquée en T2, a 100 PV en T2 et 100 × 3.2/1.8 ≈ 178 PV en T3). Implémenté par
+`MonsterRoster._relative_mult()`.
+
+| Palier | Coût de déblocage | Monstres débloqués | PV / dégâts | Coût d'envoi (et donc income) |
+|---|---|---|---|---|
+| T1 | — (départ) | Grunt, Archer | ×1 | ×1 |
+| T2 | 500 or | + Coureur, Essaim, Sapeur, Brute, Chaman | ×1.8 | ×1.6 |
+| T3 | 1500 or | + Kamikaze, Assassin, Saboteur | ×3.2 | ×2.5 |
+
+Achat : panneau **U / Select** (section "Vos monstres"), avec son or personnel.
+Les monstres verrouillés apparaissent grisés dans la roue avec leur palier requis.
+
+Le stock et la recharge ne changent pas avec le palier. Le paiement est personnel (pas
+de cagnotte) : c'est l'arbre **du joueur**.
+
+- **Stock et palier** (décidé) : le stock est un simple compteur, le palier s'applique
+  au moment de l'envoi → les monstres en stock partent directement au nouveau palier.
+
+### Idées d'équilibrage futur
+- Bonus spécifiques par monstre aux paliers supérieurs (ex. Chaman T3 qui soigne en
+  zone plus large, Essaim T3 à 7 monstres…) si le ×1.8 / ×3.2 générique ne suffit pas.
+- **Palier infini après T3** (à décider après les tests multi) : achats répétables qui
+  n'augmentent que les stats, coût croissant. Utile si les joueurs atteignent T3 avec
+  de l'or qui s'accumule sans usage. Garde-fous si on le fait : petits pas (ex. +15%
+  PV / dégâts par niveau, coût ×1.5 par niveau) pour ne pas contredire §1b (la menace
+  doit venir du nombre, pas de monstres individuellement énormes) et limiter l'effet
+  boule de neige du joueur le plus riche.
 
 ---
 

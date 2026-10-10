@@ -2,11 +2,8 @@ extends Node
 
 signal state_changed(gold: int, income_per_tick: int)
 
-const MELEE_SCENE: PackedScene = preload("res://scenes/units/unit_melee.tscn")
-const RANGED_SCENE: PackedScene = preload("res://scenes/units/unit_ranged.tscn")
-const MELEE_COST: int = 10
-const RANGED_COST: int = 20
-const AI_INCOME_BASE: int = 20
+# 20 → 50 avec la hausse des coûts d'envoi (Grunt 10 → 25) : ~2 monstres par tick
+const AI_INCOME_BASE: int = 50
 
 var gold: int = 0
 var income_level: int = 0
@@ -32,15 +29,15 @@ func _on_income_tick() -> void:
 func _spend_all() -> void:
 	if not is_instance_valid(_target_lane):
 		return
-	while gold >= MELEE_COST:
-		var scene: PackedScene
-		var cost: int
-		if gold >= RANGED_COST and randf() < 0.35:
-			scene = RANGED_SCENE
-			cost = RANGED_COST
-		else:
-			scene = MELEE_SCENE
-			cost = MELEE_COST
+	# L'IA envoie des Grunts / Archers du roster (T1, sans limite de stock)
+	var melee_cost := MonsterRoster.get_cost(&"grunt")
+	var ranged_cost := MonsterRoster.get_cost(&"archer")
+	while gold >= melee_cost:
+		var monster_id: StringName = &"grunt"
+		var cost := melee_cost
+		if gold >= ranged_cost and randf() < 0.35:
+			monster_id = &"archer"
+			cost = ranged_cost
 		gold -= cost
 		income_level += cost / 10
-		_target_lane.receive_unit(scene)
+		_target_lane.receive_monster(monster_id)

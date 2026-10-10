@@ -25,6 +25,10 @@ const KNOCKBACK_FRICTION: float = 800.0
 # Trait Siège (vagues T3) : tours ciblées AVANT le héros, dégâts multipliés contre elles
 var prioritize_towers: bool = false
 var tower_damage_multiplier: float = 1.0
+# Coureur : ignore héros et tours, fonce vers la base (le taunt reste prioritaire)
+var rush_base: bool = false
+# Assassin : ne cible ni n'attaque les tours
+var ignore_towers: bool = false
 
 func _ready() -> void:
 	health = max_health
@@ -42,6 +46,12 @@ func _ready() -> void:
 		var shape := cs.shape.duplicate() as CircleShape2D
 		shape.radius = attack_range
 		cs.shape = shape
+	# Portée d'aggro réglable par unité (Assassin : 400) — forme dupliquée, pas partagée
+	var aggro_cs := $AggroArea/CollisionShape2D as CollisionShape2D
+	if aggro_cs and aggro_cs.shape is CircleShape2D:
+		var aggro_shape := aggro_cs.shape.duplicate() as CircleShape2D
+		aggro_shape.radius = aggro_range
+		aggro_cs.shape = aggro_shape
 	_slot_angle = fmod(float(get_instance_id() % 100) * 2.39996, TAU)
 	status_manager = StatusEffectManager.new()
 	add_child(status_manager)
@@ -79,7 +89,9 @@ func _physics_process(delta: float) -> void:
 			return
 	# Priorité de ciblage : héros > tour > base (Siège : tour > héros > base)
 	var target_node: Node2D
-	if prioritize_towers:
+	if rush_base:
+		target_node = null
+	elif prioritize_towers:
 		target_node = _find_tower_in_aggro_range()
 		if target_node == null:
 			target_node = _find_hero_in_aggro_range()
@@ -107,6 +119,8 @@ func _find_hero_in_aggro_range() -> Node2D:
 	return null
 
 func _find_tower_in_aggro_range() -> Node2D:
+	if ignore_towers:
+		return null
 	var nearest: Node2D = null
 	var nearest_dist := INF
 	for body in aggro_area.get_overlapping_bodies():
@@ -121,11 +135,13 @@ func _find_tower_in_aggro_range() -> Node2D:
 ## Seul point de choix des cibles — aussi utilisé par enemy_animated.gd.
 func _get_attack_targets() -> Array[Node2D]:
 	var heroes: Array[Node2D] = []
+	if rush_base:
+		return heroes  # le Coureur n'attaque rien : il ne fait que des dégâts à la base
 	var tower: Node2D = null
 	for body in attack_area.get_overlapping_bodies():
 		if body.is_in_group("hero"):
 			heroes.append(body)
-		elif tower == null and body.is_in_group(&"towers"):
+		elif tower == null and not ignore_towers and body.is_in_group(&"towers"):
 			tower = body
 	if tower != null and (heroes.is_empty() or prioritize_towers):
 		var only_tower: Array[Node2D] = [tower]
@@ -166,6 +182,17 @@ func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 func _on_death(_attacker_player_id: int) -> void:
 	pass
 
+## Soin (Chaman) : clampé aux PV max, sans effet sur une unité morte.
+func heal(amount: float) -> void:
+	if health <= 0.0 or amount <= 0.0:
+		return
+	health = minf(health + amount, max_health)
+	health_bar.set_ratio(health / max_health)
+
+## Virtuel : appelé pour chaque cible touchée par une attaque (Saboteur).
+func _on_hit(_body: Node) -> void:
+	pass
+
 func _on_start_death_sequence() -> void:
 	queue_free()
 
@@ -200,6 +227,7 @@ func _on_attack_timer_timeout() -> void:
 	var hit := false
 	for body in _get_attack_targets():
 		body.take_damage(_damage_against(body, final_damage))
+		_on_hit(body)
 		hit = true
 	if hit:
 		var visual := get_node_or_null("Visual")

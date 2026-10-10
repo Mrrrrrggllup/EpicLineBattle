@@ -55,6 +55,7 @@ var _dpad_up_prev: bool = false
 var _dpad_down_prev: bool = false
 var _stun_label: Label
 var _frost_hit_count: int = 0
+var _attack_target: Node2D = null  # cible actuelle de l'auto-attaque (focus)
 # Rayon Ardent (ulti DPS, canalisé)
 var _ray_line: Line2D = null
 var _ray_time_left: float = 0.0
@@ -283,6 +284,8 @@ func _try_cast_slot(slot_index: int) -> void:
 	var spell: SpellData = sb.get_spell_in_slot(slot_index)
 	if spell == null or spell.is_passive:
 		return
+	if slot_index == get_silenced_slot():
+		return  # bloqué par un Saboteur
 	if _zone_spell_ids.has(spell.id):
 		_handle_zone_cast(spell, slot_index)
 		return
@@ -296,6 +299,32 @@ func _try_cast_slot(slot_index: int) -> void:
 			return
 	if _cast_handlers.has(spell.id):
 		_cast_handlers[spell.id].call(spell, slot_index)
+
+## Saboteur : bloque un sort actif au hasard (slots 1-4, jamais l'ulti ni un passif).
+## Non cumulable : renvoie false si un sort est déjà bloqué ou s'il n'y a rien à bloquer.
+## Statut "silence", valeur = index du slot bloqué.
+func silence_random_spell(duration: float) -> bool:
+	if is_dead or status_manager.has_status(&"silence"):
+		return false
+	var sb := GameManager.player(player_id).spell_book
+	var candidates: Array[int] = []
+	for i in SpellBook.ACTIVE_SLOT_COUNT:
+		var s: SpellData = sb.active_spells[i]
+		if s != null and not s.is_passive:
+			candidates.append(i)
+	if candidates.is_empty():
+		return false
+	var slot: int = candidates.pick_random()
+	status_manager.apply_status(&"silence", duration, float(slot))
+	if _pending_zone_slot == slot:
+		_destroy_zone_indicator()
+	return true
+
+## Index du slot bloqué par un Saboteur, ou -1.
+func get_silenced_slot() -> int:
+	if not status_manager.has_status(&"silence"):
+		return -1
+	return int(status_manager.get_status_value(&"silence"))
 
 func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 	if not _spell_timers[slot_index].is_stopped():
@@ -499,7 +528,7 @@ func _on_attack_timer_timeout() -> void:
 	attack_timer.wait_time = _current_attack_interval()
 	if is_dead:
 		return
-	var target := _find_nearest_enemy()
+	var target := _pick_attack_target()
 	if target:
 		hero_attacked.emit()
 		get_tree().create_timer(ATTACK_HIT_DELAY).timeout.connect(func() -> void:
@@ -514,8 +543,24 @@ func _on_attack_timer_timeout() -> void:
 			var lifesteal := status_manager.get_status_value(&"lifesteal")
 			if lifesteal > 0.0:
 				_heal(dmg * lifesteal)
+			_cleave(target, hit_pos, dmg)
 			_on_auto_attack_landed(hit_pos)
 		)
+
+## Balayage (passif d'archétype, Tank — cf. STATS.md) : les monstres proches de la
+## cible prennent cleave_ratio des dégâts. Pas de vol de vie ni de Frappes Givrantes.
+func _cleave(main_target: Node, hit_pos: Vector2, dmg: float) -> void:
+	if archetype == null or archetype.cleave_ratio <= 0.0:
+		return
+	var hit_any := false
+	for body in get_lane_hostiles():
+		if body == main_target:
+			continue
+		if hit_pos.distance_to(body.global_position) <= archetype.cleave_radius:
+			body.take_damage(dmg * archetype.cleave_ratio, player_id)
+			hit_any = true
+	if hit_any:
+		_spawn_nova_fx(hit_pos, archetype.cleave_radius, Color(0.85, 0.85, 0.95))
 
 func _current_attack_interval() -> float:
 	return attack_cooldown / (1.0 + status_manager.get_status_value(&"attack_speed_buff"))
@@ -550,16 +595,36 @@ func _on_auto_attack_landed(hit_pos: Vector2) -> void:
 			body.status_manager.apply_status(&"slow", duration, slow_pct, player_id)
 	_spawn_nova_fx(hit_pos, radius, Color(0.5, 0.8, 1.0))
 
-func _find_nearest_enemy() -> Node2D:
-	var nearest: Node2D = null
-	var nearest_distance := INF
+## Focus de l'auto-attaque : monstre à portée avec le MOINS de PV. Égalité → on garde
+## la cible actuelle, puis le plus proche. Évite de répartir les coups sur des monstres
+## à même distance (ils encerclent le héros) : chaque kill arrive plus vite.
+func _pick_attack_target() -> Node2D:
+	if not is_instance_valid(_attack_target):
+		_attack_target = null
+	var best: Node2D = null
+	var best_hp := INF
+	var best_dist := INF
 	for body in attack_area.get_overlapping_bodies():
-		if body.is_in_group("enemies") or body.is_in_group("player_units"):
-			var distance := global_position.distance_to(body.global_position)
-			if distance < nearest_distance:
-				nearest_distance = distance
-				nearest = body
-	return nearest
+		if not (body.is_in_group("enemies") or body.is_in_group("player_units")):
+			continue
+		var hp: float = body.get("health") if body.get("health") != null else INF
+		if hp <= 0.0:
+			continue  # déjà en train de mourir (animation de mort)
+		var dist := global_position.distance_to(body.global_position)
+		var better := false
+		if hp < best_hp - 0.01:
+			better = true
+		elif absf(hp - best_hp) <= 0.01:
+			if body == _attack_target:
+				better = true
+			elif best != _attack_target and dist < best_dist:
+				better = true
+		if better:
+			best = body
+			best_hp = hp
+			best_dist = dist
+	_attack_target = best
+	return best
 
 func setup_camera_limits(width: float, height: float, vp_size: Vector2) -> void:
 	camera.limit_left = 0

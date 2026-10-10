@@ -319,10 +319,11 @@ librement sur le terrain pour les intercepter.
     en temps réel pour faire face à la cible (souris ou stick droit).
     Un `FrontIndicator` (ColorRect blanc, côté droit du Visual) matérialise
     le sens du regard.
-  - Attaque automatique : toutes les `attack_cooldown` secondes, cible le
-    corps le plus proche dans `AttackArea` (rayon `attack_range`,
-    `collision_mask = 6`) appartenant au groupe `enemies` ou `player_units`,
-    **dans toutes les directions** (plus de restriction au demi-espace avant).
+  - Attaque automatique : toutes les `attack_cooldown` secondes, cible via
+    `_pick_attack_target()` (**focus**, Phase 21.4b) le corps de `AttackArea` (rayon
+    `attack_range`, `collision_mask = 6`, groupes `enemies` / `player_units`) qui a le
+    **moins de PV** ; égalité → garde `_attack_target` (cible actuelle), puis le plus
+    proche ; ignore les corps à 0 PV (animation de mort). Dans toutes les directions.
     `hero_attacked` est émis immédiatement (lance l'anim d'attaque), puis les
     dégâts sont appliqués après `ATTACK_HIT_DELAY = 0.25s` pour coller à
     l'animation — annulés si le héros meurt ou si la cible n'est plus valide
@@ -467,7 +468,8 @@ librement sur le terrain pour les intercepter.
     à l'`AnimatedSprite2D` par `hero_visual.gd` — 0.7 pour le Distance).
 - Archétypes disponibles (3 `.tres` dans `resources/heroes/`) :
   - **Tank** (`hero_tank`) : PV 80 (+8/niv), armor 20% (+1%/niv),
-    ATK 4 (+0.5/niv), portée 60 — résistant, soutien de ligne.
+    ATK 5 (+0.5/niv), portée 60 — résistant, soutien de ligne. Passif d'archétype
+    **Balayage** (`cleave_ratio` 0.5, `cleave_radius` 50 → `hero._cleave()`).
   - **Bruiser** (`hero_bruiser`) : PV 50 (+4/niv), armor 10% (+0.5%/niv),
     ATK 6 (+0.9/niv), portée 60 — équilibré DPS/résistance.
   - **Distance** (`hero_ranged`) : PV 35 (+3/niv), armor 0%,
@@ -573,7 +575,7 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   - `"speed_buff"` (`_physics_process`) : `effective_speed *= (1 + valeur)`.
   - `"stun"`, `"slow"`, `"shield"` : voir Phase 11.
 - **`unit.gd`** : `sender_team_id` = équipe qui a envoyé l'unité (≠ `player_id`, la lane
-  où elle se trouve). Renseigné par `SpawnPanel._spawn_unit()` / `lane.receive_unit()`.
+  où elle se trouve), `monster_id` (type du roster). Renseignés par `lane.receive_monster()`.
 - **`take_damage(amount, attacker_player_id=-1)`** : réduit `health`, met à jour
   la `HealthBar`, émet `damage_dealt`, flash rouge. À 0 PV : appelle `_on_death()`
   puis `_on_start_death_sequence()`.
@@ -610,28 +612,58 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
 - `scenes/units/unit_ranged.tscn` : `Visual` = `AnimatedSprite2D` + `unit_visual.gd`
   + `creature-sheet (1).png`, `scale = Vector2(1.5, 1.5)`.
   Stats : `max_health=15`, `speed=80`, `attack_damage=8`, `attack_range=150`, `cost=20`.
+- Depuis la Phase 21.4, les stats ci-dessus ne sont que des valeurs de gabarit :
+  `MonsterRoster.configure()` les écrase à chaque envoi.
 - `HealthBar` positionné à `y = -24` (adapté à l'échelle ×1.5).
 - Anti-stacking : `collision_layer = collision_mask = 4` (layer `player_unit`) —
   les unités se bloquent entre elles via `move_and_slide`, + décalage aléatoire
   (±20px x, ±10px y) au spawn.
-- `scripts/ui/spawn_panel.gd` (`scenes/ui/spawn_panel.tscn`, `CanvasLayer`
-  ancré bas-gauche, marge 16px) : une carte par type d'unité (visuel +
-  nom + coût + bouton "Spawn" + bouton "Max").
+- **Roster envoyable** (Phase 21.4, source `docs/MONSTERS.md` §5) :
+  `scripts/core/monster_roster.gd` (`class_name MonsterRoster`, données statiques) :
+  `IDS` (ordre de la roue), `IMPLEMENTED` (jouables), `DATA` (coût, stock, recharge,
+  stats, portée, `count`, visuel provisoire, flags), paliers (`TIER_*`), `PAGE_SIZE`.
+  Les 2 scènes `unit_melee.tscn` / `unit_ranged.tscn` servent de gabarit :
+  `MonsterRoster.configure(unit, id, tier)` écrase les stats **avant** `add_child`,
+  `apply_visual()` teinte / redimensionne le sprite après.
+  - `PlayerState` : `monster_tier`, `monster_stock` (+1 toutes les `regen` s jusqu'au max,
+    dans `_process`), `can_send_monster()`, `consume_monster_send()` (or, +income
+    `cost/10`, stock −1, `record_unit_sent`), `refill_monster_stock()`.
+  - `lane.receive_monster(id, tier, sender_team_id)` : fait apparaître le(s) monstre(s)
+    dans la lane (remplace `receive_unit`). Utilisé par `SpawnPanel` et l'IA de survie.
+  - Flag `BaseUnit.rush_base` (Coureur) : aucun ciblage ni attaque, fonce vers la base
+    (le taunt reste prioritaire).
+  - Comportements spéciaux (Phase 21.5), posés par `MonsterRoster.configure()` :
+    Sapeur = `prioritize_towers` + `tower_damage_multiplier` (comme le trait Siège) ;
+    Assassin = `BaseUnit.ignore_towers` + `aggro_range` 400 (la forme d'`AggroArea` est
+    désormais dupliquée et redimensionnée dans `BaseUnit._ready()`) ; dans `unit.gd` :
+    Chaman = `heal_aura_per_sec/radius` (soigne toutes les 0.5s les `lane_units_N` de même
+    `sender_team_id`, via `BaseUnit.heal()`), Kamikaze = `explosion_damage/radius`
+    (explose quand `_get_attack_targets()` n'est pas vide : héros `hero_N` + tours
+    `towers_N` dans le rayon, puis meurt), Saboteur = `silence_duration` (hook
+    `BaseUnit._on_hit(body)` : au premier coup sur le héros → `hero.silence_random_spell()`).
+  - `hero.silence_random_spell(duration) -> bool` : statut `silence` (valeur = slot 0-3,
+    sort actif non passif au hasard, jamais l'ulti), non cumulable ; `get_silenced_slot()` ;
+    `_try_cast_slot()` refuse le slot bloqué ; SpellBar : voile violet plein sur ce slot.
+- `scripts/ui/spawn_panel.gd` (`scenes/ui/spawn_panel.tscn`, UI de cartes **masquée**,
+  rebranchée sur Grunt / Archer) :
   - `var player_id: int` et `var spawn_point: Node2D` : injectés par `lane.gd`.
-  - Bouton "Spawn"/"Max" : cherche la lane adverse via `lane_{1-player_id}` et
-    appelle `receive_unit()` (SubViewport correct). Fallback solo: spawn local.
-  - `get_wheel_entries() -> Array[RadialWheelEntry]` : source de vérité pour la
-    roue radiale (Mêlée 10g vert, Distance 20g cyan). Ajouter un type d'unité
-    ici met à jour la roue automatiquement.
-  - `spawn_unit_from_entry(entry, count)` : appelé par `lane.gd` depuis la roue.
-    Appelle `GameManager.player(player_id).stats.record_unit_sent()` par unité
-    achetée avec succès (Phase 8.1).
-  - `_on_gold_changed(pid, new_gold)` filtre sur `player_id` et grise les boutons.
+  - `get_wheel_pages() -> Array` : pages de `RadialWheelEntry` depuis `MonsterRoster`.
+  - `send_monster(id, count) -> int` : envoie jusqu'à `count` fois (s'arrête dès que
+    l'or ou le stock manque) dans la lane adverse (`lane_{1-player_id}`), sinon dans
+    sa propre lane (solo).
 - `scripts/ui/radial_wheel_entry.gd` (`class_name RadialWheelEntry extends RefCounted`) :
-  `label`, `unit_scene: PackedScene`, `cost: int`, `color: Color`.
+  `monster_id`, `label`, `color`, `player_id` ; `get_cost()`, `get_stock()`,
+  `can_send()` lus en direct depuis `PlayerState`.
 - `scenes/ui/radial_wheel.tscn` + `scripts/ui/radial_wheel.gd` (`CanvasLayer`,
-  `layer = 10`) : roue de sélection d'unités, rendue au-dessus de toute l'UI.
-  `open(entries)` → visible ; `close()` → caché. `_process` met à jour `_selected` :
+  `layer = 10`, `class_name RadialWheel`) : roue d'envoi **à pages** (`open(pages)`,
+  dernière page mémorisée), rendue au-dessus de toute l'UI. Joueur 0 : Tab = bascule
+  (lane.gd), clic gauche/droit **sur l'anneau** (`_is_on_ring`) = 1 / max sans fermer,
+  molette ou flèches cliquables (`get_page_arrow_rects()`) = page, clic loin de la roue
+  ou Échap = fermer. Joueur 1 : LT maintenu, L1/R1 = page. Constantes de géométrie
+  (`RADIUS`, `INNER_RADIUS`, flèches) partagées avec `radial_wheel_control.gd`. Redessinée chaque
+  frame (stock, recharge, or). `radial_wheel_control.gd` : segments grisés si envoi
+  impossible, nom + stock, arc de recharge, coût au centre (rouge si or insuffisant),
+  "Page N/M". `close()` → caché. `_process` met à jour `_selected` :
   joueur 0 via angle souris, joueur 1 via stick droit (`p2_aim_*`). `get_selected()`
   retourne l'entrée courante. `_input()` consomme tous les `InputEventMouseButton`
   quand la roue est visible — les clics ne traversent pas jusqu'au spell choice
@@ -917,12 +949,12 @@ dans une lane cible à intervalle régulier.
   de revenu pour mettre à jour le HUD IA.
 - `init(target_lane: Node)` : crée et démarre un `Timer` calé sur
   `PlayerState.PASSIVE_INCOME_INTERVAL` (20s).
-- Constantes : `AI_INCOME_BASE = 20` (base fixe, 4× le joueur), `MELEE_COST = 10`,
-  `RANGED_COST = 20`.
+- Constante : `AI_INCOME_BASE = 50` (20 avant la hausse des coûts d'envoi, Phase 21.4d).
+  Coûts lus dans `MonsterRoster` (Grunt / Archer, T1).
 - `income_level: int` : monte de `cost / 10` à chaque unité achetée — dépenses
   précédentes se reflètent dans l'income futur (même logique que `add_income()` joueur).
-- `_spend_all()` : boucle `while gold >= MELEE_COST` → achète mêlée ou distance
-  (35% de chance de ranged si gold ≥ 20), appelle `target_lane.receive_unit(scene)`.
+- `_spend_all()` : boucle tant que l'or couvre un Grunt → Grunt ou Archer (35% de
+  chance d'Archer si l'or le permet), `target_lane.receive_monster(id)`. Pas de stock.
   Vide tout l'or disponible à chaque tick.
 - L'IA ne possède pas de `PlayerState` et ne passe pas par `EventBus`. Son or et
   son income sont gérés localement et exposés uniquement via `state_changed`.

@@ -20,3 +20,5 @@ signal wave_upgrade_vote_started(team_id: int, proposer_id: int, tier: int, opti
 signal wave_upgrade_vote_cast(team_id: int, player_id: int, accepted: bool)
 signal wave_upgrade_vote_resolved(team_id: int, success: bool, message: String)
 signal wave_upgrade_purchased(team_id: int, tier: int, option: StringName)
+# Arbre de monstres envoyables (palier personnel, cf. docs/MONSTERS.md §5)
+signal monster_tier_changed(player_id: int, tier: int)

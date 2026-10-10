@@ -1,14 +1,16 @@
 extends Control
 
-const RADIUS: float = 120.0
-const INNER_RADIUS: float = 40.0
+# Géométrie définie dans radial_wheel.gd (partagée avec la détection des clics)
+const RADIUS: float = RadialWheel.RADIUS
+const INNER_RADIUS: float = RadialWheel.INNER_RADIUS
 const ARC_POINTS: int = 24
 
 func _draw() -> void:
-	var wheel: Node = get_parent()
+	var wheel: RadialWheel = get_parent()
 	var entries: Array = wheel._entries
 	if entries.is_empty():
 		return
+	var font := ThemeDB.fallback_font
 	var center := size / 2.0
 	var n := entries.size()
 	var segment := TAU / n
@@ -17,8 +19,10 @@ func _draw() -> void:
 		var is_selected: bool = i == wheel._selected
 		var start_angle := -PI + i * segment
 		var end_angle := start_angle + segment
+		var sendable := entry.can_send()
 		var alpha := 1.0 if is_selected else 0.55
-		var col := Color(entry.color.r, entry.color.g, entry.color.b, alpha)
+		var base_col := entry.color if sendable else entry.color.darkened(0.6)
+		var col := Color(base_col, alpha)
 		var points: PackedVector2Array = []
 		points.append(center + Vector2.from_angle(start_angle) * INNER_RADIUS)
 		for j in ARC_POINTS + 1:
@@ -29,13 +33,50 @@ func _draw() -> void:
 		if is_selected:
 			draw_arc(center, RADIUS + 2.0, start_angle, end_angle, ARC_POINTS, Color.WHITE, 2.0)
 			draw_arc(center, INNER_RADIUS - 2.0, start_angle, end_angle, ARC_POINTS, Color.WHITE, 2.0)
+		var unlocked := entry.is_unlocked()
+		# Recharge du stock : arc extérieur qui se remplit
+		var ps := GameManager.player(entry.player_id)
+		var stock := entry.get_stock()
+		if unlocked and stock < MonsterRoster.get_max_stock(entry.monster_id):
+			var p := ps.get_stock_progress(entry.monster_id)
+			draw_arc(center, RADIUS + 6.0, start_angle, start_angle + (end_angle - start_angle) * p,
+				ARC_POINTS, Color(1.0, 1.0, 1.0, 0.7), 3.0)
+		# Nom + stock (ou palier requis si verrouillé)
 		var label_angle := start_angle + segment * 0.5
-		var label_r := (RADIUS + INNER_RADIUS) * 0.5
-		var label_pos := center + Vector2.from_angle(label_angle) * label_r
-		draw_string(ThemeDB.fallback_font, label_pos - Vector2(20, 8), entry.label,
-			HORIZONTAL_ALIGNMENT_CENTER, 40, 13)
-	# Centre : coût de l'entrée sélectionnée
+		var label_pos := center + Vector2.from_angle(label_angle) * (RADIUS + INNER_RADIUS) * 0.5
+		var text_col := Color.WHITE if sendable else Color(1.0, 1.0, 1.0, 0.5)
+		draw_string(font, label_pos - Vector2(30, 6), entry.label,
+			HORIZONTAL_ALIGNMENT_CENTER, 60, 13, text_col)
+		var sub := "%d/%d" % [stock, MonsterRoster.get_max_stock(entry.monster_id)] if unlocked \
+			else "Palier T%d" % MonsterRoster.get_unlock_tier(entry.monster_id)
+		draw_string(font, label_pos - Vector2(30, -10), sub,
+			HORIZONTAL_ALIGNMENT_CENTER, 60, 11, text_col)
+	# Centre : coût de l'entrée sélectionnée (rouge si or insuffisant)
 	var sel: RadialWheelEntry = entries[wheel._selected]
+	var cost := sel.get_cost()
+	var affordable := GameManager.player(sel.player_id).gold >= cost
 	draw_circle(center, INNER_RADIUS - 4.0, Color(0.08, 0.08, 0.08, 0.9))
-	draw_string(ThemeDB.fallback_font, center - Vector2(16, 6),
-		"%dg" % sel.cost, HORIZONTAL_ALIGNMENT_CENTER, 32, 14)
+	if sel.is_unlocked():
+		draw_string(font, center - Vector2(20, 4), "%dg" % cost, HORIZONTAL_ALIGNMENT_CENTER, 40, 15,
+			Color.WHITE if affordable else Color(1.0, 0.45, 0.45))
+	else:
+		draw_string(font, center - Vector2(20, 4), "T%d" % MonsterRoster.get_unlock_tier(sel.monster_id),
+			HORIZONTAL_ALIGNMENT_CENTER, 40, 15, Color(0.7, 0.7, 0.7))
+	# Pagination sous la roue : ◀ Page N/M ▶ (flèches cliquables, cf. radial_wheel.gd)
+	if wheel.has_multiple_pages():
+		var arrows: Array[Rect2] = wheel.get_page_arrow_rects()
+		var mouse := get_viewport().get_mouse_position()
+		for i in arrows.size():
+			var r: Rect2 = arrows[i]
+			var hovered: bool = wheel.player_id == 0 and r.has_point(mouse)
+			draw_rect(r, Color(1.0, 1.0, 1.0, 0.35 if hovered else 0.15))
+			draw_rect(r, Color(1.0, 1.0, 1.0, 0.6), false, 1.0)
+			# Triangle (pas de glyphe : la police par défaut n'a pas forcément ◀ ▶)
+			var c := r.get_center()
+			var dir := -1.0 if i == 0 else 1.0
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(7.0 * dir, 0.0), c + Vector2(-5.0 * dir, -7.0), c + Vector2(-5.0 * dir, 7.0),
+			]), Color.WHITE)
+		var hint := "molette / flèches" if wheel.player_id == 0 else "L1 / R1"
+		draw_string(font, center + Vector2(-90, RADIUS + 36.0), "%s  (%s)" % [wheel.get_page_label(), hint],
+			HORIZONTAL_ALIGNMENT_CENTER, 180, 13)

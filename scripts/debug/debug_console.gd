@@ -163,6 +163,16 @@ func _execute(raw: String) -> void:
 		"vote": _cmd_vote(arg)
 		"propose": _cmd_propose(arg)
 		"incoming": _cmd_incoming(arg)
+		"stock":
+			GameManager.player(PLAYER_ID).refill_monster_stock()
+			_ok("Stocks de monstres remplis.")
+		"tier":
+			var n := _parse_number(arg, NAN)
+			if not is_nan(n):
+				var ps := GameManager.player(PLAYER_ID)
+				ps.monster_tier = clampi(int(n), 1, MonsterRoster.MAX_TIER)
+				EventBus.monster_tier_changed.emit(PLAYER_ID, ps.monster_tier)
+				_ok("Palier de monstres : T%d." % ps.monster_tier)
 		_: _error("Commande inconnue : %s (tape help)" % cmd)
 
 # --- Commandes ---
@@ -191,6 +201,9 @@ func _cmd_help(arg: String = "") -> void:
 	_print("  spell <id> [1-4] équipe un spell (slot libre ou slot donné)")
 	_print("  ulti <id>        équipe un ulti")
 	_print("  rank <1-4|r>     +1 rang au spell du slot (r = ulti)")
+	_print("[b]Monstres envoyables[/b]  — Tab ouvre/ferme la roue, molette ou flèches = page")
+	_print("  stock            remplit tous les stocks de monstres")
+	_print("  tier=N           palier de monstres (1-3) sans payer")
 	_print("[b]Améliorations de vagues (vote d'équipe)[/b]  — U pour ouvrir le panneau")
 	_print("  teammate         ajoute/retire un coéquipier simulé (J2, 200 or)")
 	_print("  vote o / vote n  J2 répond au vote en cours")

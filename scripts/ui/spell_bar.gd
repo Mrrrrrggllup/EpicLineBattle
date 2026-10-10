@@ -33,6 +33,8 @@ var _pending_rank_up_level: int = 0
 var _hero: Node = null
 var _shield_bar: ColorRect = null
 var _slot_panels: Array[Control] = []
+const SILENCE_OVERLAY_COLOR := Color(0.45, 0.15, 0.6, 0.8)
+var _overlay_color: Color  # couleur d'origine du voile de cooldown
 # Infobulle au survol souris d'un slot (joueur 0 uniquement)
 var _tooltip: PanelContainer
 var _tooltip_label: RichTextLabel
@@ -92,6 +94,7 @@ func _ready() -> void:
 		btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.1))
 		btn.add_theme_font_size_override("font_size", 24)
 
+	_overlay_color = _cooldown_overlays[0].color
 	EventBus.hero_health_changed.connect(_on_hero_health_changed)
 	EventBus.hero_xp_changed.connect(_on_hero_xp_changed)
 	EventBus.spell_equipped.connect(_on_spell_equipped)
@@ -226,9 +229,14 @@ func _update_cooldown_overlay() -> void:
 	if _hero == null or spell_book == null:
 		return
 	# 4 slots actifs + slot ulti (SpellBook.ULTI_SLOT)
+	var silenced: int = _hero.get_silenced_slot() if _hero.has_method("get_silenced_slot") else -1
 	for i in _cooldown_overlays.size():
 		var ratio: float = _hero.get_spell_cooldown_ratio(i)
+		# Slot bloqué par un Saboteur : voile violet plein
+		if i == silenced:
+			ratio = 1.0
 		_cooldown_overlays[i].offset_bottom = GLOBE_SIZE * ratio
+		_cooldown_overlays[i].color = SILENCE_OVERLAY_COLOR if i == silenced else _overlay_color
 
 func _on_hero_health_changed(pid: int, current: float, max_hp: float) -> void:
 	if pid != player_id:

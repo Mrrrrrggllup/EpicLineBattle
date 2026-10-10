@@ -14,6 +14,12 @@ extends Resource
 @export var base_move_speed: float = 90.0
 @export var base_attack_range: float = 120.0
 
+@export_group("Passif d'archétype")
+## Balayage (Tank) : part des dégâts d'auto-attaque infligée aux monstres proches de
+## la cible (0 = pas de balayage), dans un rayon de cleave_radius autour d'elle.
+@export var cleave_ratio: float = 0.0
+@export var cleave_radius: float = 0.0
+
 @export_group("Bonus de famille de spell")
 @export var primary_spell_family: StringName = &""
 @export var primary_family_bonus: float = 1.0

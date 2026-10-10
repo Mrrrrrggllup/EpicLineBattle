@@ -160,13 +160,13 @@ func _on_spell_ranked_up() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if player_id == 0:
 		if spawn_enabled:
-			# Roue radiale — Tab pour ouvrir/fermer
-			if event is InputEventKey:
-				if event.physical_keycode == KEY_TAB:
-					if event.pressed and not radial_wheel.visible:
-						radial_wheel.open(spawn_panel.get_wheel_entries())
-					elif not event.pressed and radial_wheel.visible:
-						radial_wheel.close()
+			# Roue radiale — Tab ouvre / ferme (bascule, pas besoin de maintenir)
+			if event is InputEventKey and event.physical_keycode == KEY_TAB \
+					and event.pressed and not event.echo:
+				if radial_wheel.visible:
+					radial_wheel.close()
+				else:
+					radial_wheel.open(spawn_panel.get_wheel_pages())
 		# Rank-up — Ctrl + 1/2/3/4
 		if not radial_wheel.visible and event is InputEventKey and event.pressed and not event.echo:
 			if Input.is_key_pressed(KEY_CTRL):
@@ -179,7 +179,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if spawn_enabled:
 			# Roue radiale — LT pour ouvrir/fermer
 			if event.is_action_pressed("p2_wheel_open"):
-				radial_wheel.open(spawn_panel.get_wheel_entries())
+				radial_wheel.open(spawn_panel.get_wheel_pages())
 			elif event.is_action_released("p2_wheel_open"):
 				radial_wheel.close()
 			# Spawner depuis la roue — A (spell_1) ou Y (spell_3), roue reste ouverte
@@ -198,30 +198,37 @@ func _unhandled_input(event: InputEvent) -> void:
 func _wheel_spawn(count: int, auto_close: bool = true) -> void:
 	var entry: RadialWheelEntry = radial_wheel.get_selected()
 	if entry:
-		spawn_panel.spawn_unit_from_entry(entry, count)
+		spawn_panel.send_monster(entry.monster_id, count)
 	if auto_close:
 		radial_wheel.close()
 
+## "Max" = autant que le permettent l'or ET le stock (send_monster s'arrête au premier échec).
 func _wheel_spawn_max(auto_close: bool = true) -> void:
 	var entry: RadialWheelEntry = radial_wheel.get_selected()
-	if entry and entry.cost > 0:
-		var count := int(GameManager.player(player_id).gold / entry.cost)
-		spawn_panel.spawn_unit_from_entry(entry, count)
+	if entry:
+		spawn_panel.send_monster(entry.monster_id, MonsterRoster.get_max_stock(entry.monster_id))
 	if auto_close:
 		radial_wheel.close()
 
+## Souris : la roue reste ouverte après un envoi (on enchaîne ; Tab / Échap / clic
+## hors de la roue pour fermer).
 func _on_wheel_mouse_spawn(is_max: bool) -> void:
 	if is_max:
-		_wheel_spawn_max()
+		_wheel_spawn_max(false)
 	else:
-		_wheel_spawn(1)
+		_wheel_spawn(1, false)
 
-func receive_unit(unit_scene: PackedScene, sender_team_id: int = -1) -> void:
-	var unit := unit_scene.instantiate()
-	unit.player_id = player_id
-	unit.sender_team_id = sender_team_id
-	unit.position = spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-10.0, 10.0))
-	add_child(unit)
+## Fait apparaître dans CETTE lane un monstre du roster (MonsterRoster), au palier
+## donné, envoyé par sender_team_id (-1 = IA de survie). Essaim : plusieurs unités.
+func receive_monster(monster_id: StringName, tier: int = 1, sender_team_id: int = -1) -> void:
+	for i in MonsterRoster.get_count(monster_id):
+		var unit := MonsterRoster.get_scene(monster_id).instantiate()
+		unit.player_id = player_id
+		unit.sender_team_id = sender_team_id
+		MonsterRoster.configure(unit, monster_id, tier)
+		unit.position = spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-14.0, 14.0))
+		add_child(unit)
+		MonsterRoster.apply_visual(unit, monster_id)
 
 func _on_match_ended(winning_team_id: int) -> void:
 	var tween := create_tween()

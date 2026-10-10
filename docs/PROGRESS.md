@@ -1029,6 +1029,101 @@ confirmer que tout fonctionne ensemble sans régression.
 
 ## Phase 21 — Monstres (cf. `docs/MONSTERS.md`)
 
+### 21.5 Les 5 monstres spéciaux + roue au clic (fait — à valider)
+- **Sapeur** (T2) : cible les tours avant le héros, dégâts ×3 contre elles.
+- **Chaman** (T2) : distance ; soigne de 6 PV/s les monstres de son équipe émettrice dans
+  un rayon de 120 (petite onde verte quand il soigne).
+- **Kamikaze** (T3) : fonce, explose au contact du héros ou d'une tour (30 dégâts, rayon
+  60, onde orange) et meurt.
+- **Assassin** (T3) : ignore les tours, aggro sur le héros jusqu'à 400 px.
+- **Saboteur** (T3) : au premier coup sur le héros, bloque un sort actif au hasard (slots
+  1-4) 4 s — voile violet sur le slot, cast refusé ; non cumulable.
+- Roue : 2 pages (Grunt → Brute, Sapeur → Saboteur).
+- **Roue au clic** (retour de test) : Tab ouvre/ferme (plus besoin de maintenir) ; clic
+  gauche / droit sur un segment = 1 / max **sans fermer** ; molette ou **flèches
+  cliquables** sous la roue = page ; clic hors de la roue ou Échap = fermer. Le survol ne
+  change la sélection que sur l'anneau (viser les flèches ne la fait plus sauter).
+- Infra : `BaseUnit.ignore_towers`, aggro redimensionnable, `heal()`, hook `_on_hit()` ;
+  `hero.silence_random_spell()` / `get_silenced_slot()`.
+- À tester (console `tier=3`, `gold=5000`) : Tab → page 2 via molette ou flèches ;
+  Sapeur sur une tour ; Chaman au milieu de Grunts blessés ; Kamikaze au contact ;
+  Assassin qui t'attrape de loin ; Saboteur → un slot violet 4 s, impossible à lancer.
+
+### 21.4e Courbe de difficulté lissée (fait — à valider)
+- Retour de test : monstres trop violents dès le niveau 1 (Bruiser et Tank).
+- Principe documenté (MONSTERS.md §1b) : avec le focus, dégâts subis ≈ dégâts × temps de
+  kill × n(n+1)/2 → **monstres individuellement faibles**, la menace vient du nombre
+  ("débordé" = mort, pas "galère au niveau 1").
+- Neutres : 20 PV / 2.5 dégâts → **16 / 1.2**. Envoyables : dégâts ÷~2 (Grunt 24 / 1.8,
+  Archer 18 / 1.5, Brute 100 / 3, Assassin 40 / 8, …).
+- **Paliers relatifs au déblocage** (`MonsterRoster._relative_mult()`) : les stats du
+  tableau sont celles au palier où le monstre se débloque (avant : un monstre T3 prenait
+  toujours ×3.2 sur ses stats "T1" — Kamikaze 30 → 96 dégâts).
+- À tester : vague 1 → ~20-35% de PV perdus avec Bruiser / Tank ; une grosse vague ou un
+  gros envoi reste dangereux ; la difficulté monte avec le nombre de monstres.
+
+### 21.4d Économie des envois + paliers = arbre de technologie (fait — à valider)
+- Retour de test : envois trop bon marché, Grunt/Archer trop forts pour les héros.
+- **Coûts ×2.5 à ×3** (Grunt 25, Archer 30, … Saboteur 300) : en début de partie, ce
+  sont surtout les neutres ; ~3 Grunts/min avec les revenus de départ.
+- **Grunt 28 PV / 3.5 dégâts, Archer 22 PV / 3 dégâts** : à peine plus forts que les
+  neutres (20 / 2.5).
+- **Les paliers débloquent les monstres** : T1 = Grunt + Archer ; T2 (500) = + Coureur,
+  Essaim, Sapeur, Brute, Chaman ; T3 (1500) = + Kamikaze, Assassin, Saboteur. Le bonus
+  de stats par palier est conservé.
+- Achat du palier : panneau U / Select, nouvelle section "Vos monstres envoyables
+  (personnel)" (`PlayerState.unlock_next_monster_tier()`, signal `monster_tier_changed`).
+  Navigation manette étendue au nouveau bouton.
+- Roue : monstres verrouillés grisés avec "Palier T2/T3" (et "T2" au centre).
+- Rappel en haut à gauche : "Vos monstres : T1".
+- IA de survie : `AI_INCOME_BASE` 20 → 50 (compense la hausse des coûts).
+- Clarification : le stock se recharge d'**une unité** toutes les X s, sans autre cooldown
+  (colonne renommée "+1 toutes les" dans MONSTERS.md).
+- Console : `tier=N`.
+- À tester : début de partie → seuls Grunt / Archer envoyables, trop chers pour en
+  spammer ; `gold=500` puis U → "Débloquer T2" → Coureur / Essaim / Brute deviennent
+  envoyables dans la roue ; les Grunts envoyés sont tankables par le héros.
+
+### 21.4c Tank Balayage, Archer nerfé, fix roue radiale (fait — à valider)
+- **Tank** : ATK 4 → 5 + passif d'archétype **Balayage** (nouveaux champs
+  `HeroArchetype.cleave_ratio` / `cleave_radius`, `hero._cleave()`) : les monstres à
+  50 px de la cible prennent 50% des dégâts, nova grise. Cf. STATS.md "Passifs d'archétype".
+- **Archer** (envoyable) : dégâts 8 → 4.
+- **Fix roue radiale** : `_angle_to_index()` utilisait `posmod` (entiers en Godot 4) →
+  angle tronqué au radian : frontières de segments décalées et dernier segment (Essaim)
+  inatteignable. Remplacé par `fposmod`.
+- À tester : Tank passe la vague 1 sans trop de casse, nova grise quand le coup touche
+  plusieurs monstres ; la roue sélectionne exactement le segment survolé, Essaim compris.
+
+### 21.4b Focus du héros + neutres moins agressifs au début (fait — à valider)
+- Retour de test : Bruiser niveau 1 tué par la vague 1 (3 neutres 25 PV / 4 dégâts :
+  ~75 dégâts potentiels pour 50 PV), aggravé par le ciblage "le plus proche" qui
+  répartissait les coups entre des monstres encerclant le héros à même distance.
+- **Focus** : `hero._pick_attack_target()` → monstre à portée avec le moins de PV,
+  égalité → cible actuelle conservée, puis le plus proche.
+- Neutres T1 : PV 25 → **20**, dégâts 4 → **2.5** (MONSTERS.md §2). Stats des héros
+  inchangées (rééquilibrage après les tests multi).
+- À tester : Bruiser niveau 1 passe la vague 1 en perdant ~20-25 PV ; le héros finit
+  un monstre avant de passer au suivant.
+
+### 21.4 Roster envoyable — données, stock, roue à pages, 5 monstres (fait — à valider)
+- `MonsterRoster` (données des 10 monstres + paliers) ; jouables : **Grunt, Archer,
+  Coureur, Brute, Essaim** (les 5 autres en 21.5, avec leur comportement).
+- Stock par monstre dans `PlayerState` (max + recharge), envoi via
+  `consume_monster_send()` (or, income `cost/10`, stock, stats).
+- `lane.receive_monster()` remplace `receive_unit()` ; scènes melee / ranged utilisées
+  comme gabarit, stats écrasées par le roster, visuel provisoire (teinte + taille).
+- Coureur : flag `rush_base` (ignore héros et tours, fonce vers la base).
+- Roue radiale à pages (molette / L1-R1), redessinée en continu : stock "x/max", arc de
+  recharge, segments grisés si envoi impossible, coût rouge si or insuffisant.
+  Clic droit / Y = "max" = autant que l'or **et** le stock le permettent.
+- IA de survie : envoie des Grunts / Archers du roster (sans limite de stock).
+- Stats changées : Grunt vitesse 60 → 90, Archer 80 → 90 (MONSTERS.md).
+- Console : `stock` (remplit les stocks).
+- À tester : Tab → 5 monstres avec stock ; envoyer 12 Grunts vide le stock (0/12, grisé)
+  et l'arc se remplit (+1 toutes les 2 s) ; Essaim = 5 petits monstres verts ; Brute gros
+  et lent ; Coureur jaune qui passe à côté du héros sans s'arrêter ; HUD income qui monte.
+
 ### 21.3 Effets des améliorations sur les vagues (fait — à valider en jeu)
 - Les vagues d'une lane prennent les choix de l'équipe **adverse** (`_incoming_choices()`).
 - **Nuée** : ×2.5 monstres (plafond appliqué au nombre de base → jusqu'à 30), PV/dégâts

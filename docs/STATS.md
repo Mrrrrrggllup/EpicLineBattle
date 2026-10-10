@@ -15,10 +15,31 @@ pour une valeur listée ici.
 |-------------------|------:|--------:|---------:|
 | PV max            | 80    | 50      | 35       |
 | Armure            | 20 %  | 10 %    | 0 %      |
-| Dégâts ATK        | 4.0   | 6.0     | 8.0      |
+| Dégâts ATK        | 5.0   | 6.0     | 8.0      |
 | Vitesse d'attaque | 0.8/s | 1.0/s   | 1.3/s    |
 | Vitesse déplac.   | 90    | 105     | 115      |
 | Portée ATK        | 60 px | 60 px   | 150 px   |
+
+---
+
+## Passifs d'archétype
+
+Chaque archétype peut avoir un passif propre, inné (pas un spell, pas de slot).
+Champs dans `HeroArchetype` (groupe "Passif d'archétype").
+
+| Archétype | Passif | Valeurs |
+|-----------|--------|---------|
+| Tank | **Balayage** : chaque auto-attaque touche aussi les monstres proches de la cible, à `cleave_ratio` des dégâts | `cleave_ratio` 0.5, `cleave_radius` 50 px |
+| Bruiser | — (le focus de l'auto-attaque suffit pour l'instant) | |
+| Distance | — | |
+
+Rééquilibrage 2026-10 (retour de test) : le Tank (3.2 DPS) mettait ~19 s à tuer la
+vague 1 et perdait plus de PV que le Bruiser malgré sa résistance → ATK 4 → **5** +
+Balayage. Identités : Tank = tient la ligne face aux groupes, Bruiser = duel (focus),
+Distance = gros DPS fragile.
+
+Le Balayage ne déclenche ni vol de vie ni Frappes Givrantes (seulement le coup principal),
+et ne touche que la lane du héros (`get_lane_hostiles()`).
 
 ---
 

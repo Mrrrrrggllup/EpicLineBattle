@@ -18,6 +18,10 @@ var _gold_remainder: float = 0.0
 # Multiplicateurs de test, réglés par la console de debug (xp*N / gold*N).
 var debug_xp_multiplier: float = 1.0
 var debug_gold_multiplier: float = 1.0
+# Roster envoyable (docs/MONSTERS.md §5) : palier global du joueur + stock par monstre
+var monster_tier: int = 1
+var monster_stock: Dictionary = {}    # id → unités disponibles
+var _stock_progress: Dictionary = {}  # id → secondes accumulées vers la prochaine unité
 
 func _ready() -> void:
 	stats = MatchStats.new()
@@ -26,6 +30,60 @@ func _ready() -> void:
 	spell_book.name = "SpellBook"
 	add_child(spell_book)
 	EventBus.spells_changed.connect(_on_spells_changed)
+	refill_monster_stock()
+
+func _process(delta: float) -> void:
+	# Recharge du stock : +1 unité toutes les `regen` secondes tant qu'il n'est pas plein
+	for id in monster_stock:
+		var max_stock := MonsterRoster.get_max_stock(id)
+		if monster_stock[id] >= max_stock:
+			_stock_progress[id] = 0.0
+			continue
+		_stock_progress[id] += delta
+		var regen := MonsterRoster.get_regen_time(id)
+		if _stock_progress[id] >= regen:
+			_stock_progress[id] -= regen
+			monster_stock[id] += 1
+
+func refill_monster_stock() -> void:
+	for id in MonsterRoster.IDS:
+		monster_stock[id] = MonsterRoster.get_max_stock(id)
+		_stock_progress[id] = 0.0
+
+## Ratio de recharge de la prochaine unité (0..1), pour l'UI.
+func get_stock_progress(id: StringName) -> float:
+	return clampf(_stock_progress.get(id, 0.0) / MonsterRoster.get_regen_time(id), 0.0, 1.0)
+
+func is_monster_unlocked(id: StringName) -> bool:
+	return MonsterRoster.get_unlock_tier(id) <= monster_tier
+
+func can_send_monster(id: StringName) -> bool:
+	return is_monster_unlocked(id) and monster_stock.get(id, 0) > 0 \
+		and gold >= MonsterRoster.get_cost(id, monster_tier)
+
+## Achète le palier suivant de l'arbre de monstres (or personnel).
+## Renvoie un message d'erreur, ou "" si OK.
+func unlock_next_monster_tier() -> String:
+	if monster_tier >= MonsterRoster.MAX_TIER:
+		return "Arbre de monstres déjà au palier maximum."
+	var next := monster_tier + 1
+	var cost: int = MonsterRoster.TIER_UNLOCK_COSTS.get(next, 0)
+	if not spend_gold(cost):
+		return "Or insuffisant (%d / %d)." % [gold, cost]
+	monster_tier = next
+	EventBus.monster_tier_changed.emit(player_id, monster_tier)
+	return ""
+
+## Paie un envoi : or, +income (cost/10), stock −1, stats. false si impossible.
+func consume_monster_send(id: StringName) -> bool:
+	if not can_send_monster(id):
+		return false
+	var cost := MonsterRoster.get_cost(id, monster_tier)
+	spend_gold(cost)
+	add_income(cost)
+	monster_stock[id] -= 1
+	stats.record_unit_sent()
+	return true
 
 	var income_timer := Timer.new()
 	income_timer.wait_time = PASSIVE_INCOME_INTERVAL
@@ -78,6 +136,8 @@ func reset() -> void:
 	gold = 0
 	income_level = 0
 	_gold_remainder = 0.0
+	monster_tier = 1
+	refill_monster_stock()
 	hero_level = 1
 	hero_xp = 0.0
 	stats = MatchStats.new()

@@ -1,14 +1,15 @@
 extends CanvasLayer
 
-## UI des améliorations de vagues pour UN joueur (créée par lane.gd).
+## UI des améliorations pour UN joueur (créée par lane.gd).
 ## - Panneau d'achat : U (joueur 0, clavier/souris) / Select (joueur 1, manette ;
-##   croix ←/→ pour choisir, A pour valider, B pour fermer).
+##   croix ←/→ pour choisir, A pour valider, B pour fermer). Deux sections :
+##   vagues ennemies (équipe, vote) et arbre de monstres envoyables (personnel).
 ## - Notification de vote : Valider / Refuser (clic ou O / N ; manette : croix ← / →),
 ##   barre de délai qui se vide (15 s, non-réponse = refus).
 ## - Message de résultat + rappel permanent des vagues reçues / envoyées.
 ## Toute la logique (cagnotte, seuil, revérification de l'or) est dans TeamState.
 
-const PANEL_SIZE := Vector2(540.0, 270.0)
+const PANEL_SIZE := Vector2(540.0, 380.0)
 const VOTE_BOX_WIDTH: float = 440.0
 
 var player_id: int = 0
@@ -20,6 +21,8 @@ var _option_boxes: Array[VBoxContainer] = []
 var _option_buttons: Array[Button] = []
 var _option_labels: Array[Label] = []
 var _panel_options: Array = []
+var _monster_info: Label
+var _monster_button: Button
 var _gamepad_idx: int = 0
 var _vote_box: PanelContainer
 var _vote_label: Label
@@ -43,6 +46,10 @@ func _ready() -> void:
 		_refresh_status()
 		if _panel.visible:
 			_refresh_panel()
+	)
+	EventBus.monster_tier_changed.connect(func(pid: int, _tier: int) -> void:
+		if pid == player_id:
+			_refresh_status()
 	)
 	_refresh_status()
 
@@ -87,8 +94,8 @@ func _build_panel() -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	_panel.add_child(vbox)
 	var title := Label.new()
-	title.text = "Améliorer les vagues ennemies"
-	title.add_theme_font_size_override("font_size", 20)
+	title.text = "Améliorer les vagues ennemies (équipe)"
+	title.add_theme_font_size_override("font_size", 18)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
 	_panel_info = Label.new()
@@ -121,6 +128,23 @@ func _build_panel() -> void:
 	hint.modulate = Color(1.0, 1.0, 1.0, 0.6)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(hint)
+	# Section 2 : arbre de monstres envoyables (personnel, or du joueur)
+	vbox.add_child(HSeparator.new())
+	var monster_title := Label.new()
+	monster_title.text = "Vos monstres envoyables (personnel)"
+	monster_title.add_theme_font_size_override("font_size", 18)
+	monster_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(monster_title)
+	_monster_info = Label.new()
+	_monster_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_monster_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_monster_info.add_theme_font_size_override("font_size", 12)
+	vbox.add_child(_monster_info)
+	_monster_button = Button.new()
+	_monster_button.custom_minimum_size = Vector2(300.0, 36.0)
+	_monster_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_monster_button.pressed.connect(_on_monster_tier_pressed)
+	vbox.add_child(_monster_button)
 
 func _build_vote_box() -> void:
 	_vote_box = PanelContainer.new()
@@ -194,8 +218,9 @@ func _refresh_status() -> void:
 	var opp := GameManager.opponent_team_of(player_id)
 	var incoming := WaveUpgrades.describe(opp.wave_tier, opp.wave_choices) if opp else "T1"
 	var key := "Select" if player_id == 1 else "U"
-	_status_label.text = "Vagues reçues : %s\nVos vagues : %s  [%s]" % [
-		incoming, WaveUpgrades.describe(mine.wave_tier, mine.wave_choices), key]
+	_status_label.text = "Vagues reçues : %s\nVos vagues : %s  ·  Vos monstres : T%d  [%s]" % [
+		incoming, WaveUpgrades.describe(mine.wave_tier, mine.wave_choices),
+		GameManager.player(player_id).monster_tier, key]
 
 func _refresh_panel() -> void:
 	var team := GameManager.team_of(player_id)
@@ -209,7 +234,6 @@ func _refresh_panel() -> void:
 			_option_buttons[i].text = "%s — %d or" % [WaveUpgrades.get_display_name(opt), WaveUpgrades.get_cost(tier)]
 		else:
 			_option_boxes[i].visible = false
-	_gamepad_idx = clampi(_gamepad_idx, 0, maxi(_panel_options.size() - 1, 0))
 	_update_gamepad_highlight()
 	_refresh_panel_gold()
 
@@ -227,11 +251,37 @@ func _refresh_panel_gold() -> void:
 	var can_buy := tier > 0 and not team.is_vote_active() and team.get_team_gold() >= WaveUpgrades.get_cost(tier)
 	for btn in _option_buttons:
 		btn.disabled = not can_buy
+	# Section monstres (or personnel)
+	var ps := GameManager.player(player_id)
+	if ps.monster_tier >= MonsterRoster.MAX_TIER:
+		_monster_info.text = "Palier T%d — tous les monstres sont débloqués." % ps.monster_tier
+		_monster_button.text = "Palier maximum"
+		_monster_button.disabled = true
+	else:
+		var next := ps.monster_tier + 1
+		var cost: int = MonsterRoster.TIER_UNLOCK_COSTS.get(next, 0)
+		_monster_info.text = "Palier actuel : T%d. T%d débloque : %s — et renforce tous vos monstres (×%s PV et dégâts)." % [
+			ps.monster_tier, next, MonsterRoster.get_unlocked_names(next),
+			str(MonsterRoster.TIER_STAT_MULT.get(next, 1.0))]
+		_monster_button.text = "Débloquer T%d — %d or (vous : %d)" % [next, cost, ps.gold]
+		_monster_button.disabled = ps.gold < cost
+
+## Boutons navigables à la manette, dans l'ordre : options de vagues visibles, puis
+## le bouton de palier de monstres.
+func _selectable_buttons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for i in _option_buttons.size():
+		if _option_boxes[i].visible:
+			buttons.append(_option_buttons[i])
+	buttons.append(_monster_button)
+	return buttons
 
 func _update_gamepad_highlight() -> void:
-	for i in _option_buttons.size():
+	var buttons := _selectable_buttons()
+	_gamepad_idx = clampi(_gamepad_idx, 0, buttons.size() - 1)
+	for i in buttons.size():
 		var selected := player_id == 1 and i == _gamepad_idx
-		_option_buttons[i].modulate = Color(1.3, 1.2, 0.6) if selected else Color.WHITE
+		buttons[i].modulate = Color(1.3, 1.2, 0.6) if selected else Color.WHITE
 
 func toggle_panel() -> void:
 	_panel.visible = not _panel.visible
@@ -260,6 +310,16 @@ func _on_option_pressed(index: int) -> void:
 		show_toast(err, Color(1.0, 0.5, 0.5))
 		return
 	_panel.visible = false
+
+func _on_monster_tier_pressed() -> void:
+	var ps := GameManager.player(player_id)
+	var err := ps.unlock_next_monster_tier()
+	if err != "":
+		show_toast(err, Color(1.0, 0.5, 0.5))
+		return
+	show_toast("Monstres T%d débloqués : %s" % [ps.monster_tier, MonsterRoster.get_unlocked_names(ps.monster_tier)],
+		Color(0.5, 1.0, 0.5))
+	_refresh_panel()
 
 func _answer_vote(accepted: bool) -> void:
 	GameManager.team_of(player_id).cast_vote(player_id, accepted)
@@ -347,11 +407,12 @@ func _handle_gamepad(event: InputEvent) -> void:
 			_gamepad_idx = maxi(_gamepad_idx - 1, 0)
 			_update_gamepad_highlight()
 		JOY_BUTTON_DPAD_RIGHT:
-			_gamepad_idx = mini(_gamepad_idx + 1, maxi(_panel_options.size() - 1, 0))
+			_gamepad_idx = mini(_gamepad_idx + 1, _selectable_buttons().size() - 1)
 			_update_gamepad_highlight()
 		JOY_BUTTON_A:
-			if not _option_buttons[_gamepad_idx].disabled:
-				_on_option_pressed(_gamepad_idx)
+			var selected: Button = _selectable_buttons()[_gamepad_idx]
+			if not selected.disabled:
+				selected.pressed.emit()
 		JOY_BUTTON_B:
 			_panel.visible = false
 	get_viewport().set_input_as_handled()
