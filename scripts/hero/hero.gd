@@ -111,17 +111,21 @@ func _ready() -> void:
 		&"ulti_earthquake": _cast_earthquake,
 		&"ulti_fortress": _cast_fortress,
 		&"ulti_colossus": _cast_colossus,
+		&"ulti_mass_heal": _cast_mass_heal,
+		&"ulti_guardian_angel": _cast_guardian_angel,
+		&"ulti_fountain_of_life": _cast_fountain_of_life,
 	}
 	_passive_handlers = {
 		&"tank_iron_skin": _passive_iron_skin,
 	}
-	_zone_spell_ids = [&"assist_slow_field", &"dps_fire_pit", &"tank_stun_field", &"heal_sanctuary", &"ulti_meteor_strike"]
+	_zone_spell_ids = [&"assist_slow_field", &"dps_fire_pit", &"tank_stun_field", &"heal_sanctuary", &"ulti_meteor_strike", &"ulti_fountain_of_life"]
 	_zone_indicator_colors = {
 		&"assist_slow_field": Color(0.3, 0.6, 1.0, 0.25),
 		&"dps_fire_pit": Color(1.0, 0.4, 0.1, 0.25),
 		&"tank_stun_field": Color(0.6, 0.2, 1.0, 0.25),
 		&"heal_sanctuary": Color(0.2, 0.9, 0.3, 0.25),
 		&"ulti_meteor_strike": Color(1.0, 0.3, 0.1, 0.25),
+		&"ulti_fountain_of_life": Color(0.3, 1.0, 0.6, 0.25),
 	}
 
 func _on_hero_leveled_up(pid: int, _new_level: int) -> void:
@@ -428,7 +432,9 @@ func take_damage(amount: float) -> void:
 		return
 	amount = maxf(amount * (1.0 - armor), 0.0)
 	GameManager.player(player_id).stats.record_damage_taken(amount)
-	health = maxf(health - amount, 0.0)
+	# Ange Gardien : les PV ne descendent pas sous 1 tant que le statut est actif
+	var min_health := 1.0 if status_manager.has_status(&"guardian_angel") else 0.0
+	health = maxf(health - amount, minf(min_health, health))
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
 	EventBus.damage_dealt.emit(global_position, amount, player_id)
@@ -440,6 +446,8 @@ func take_damage(amount: float) -> void:
 func _update_status_visuals() -> void:
 	if status_manager.has_status(&"invulnerable"):
 		visual.modulate = Color(1.5, 1.5, 1.8, 1.0)
+	elif status_manager.has_status(&"guardian_angel"):
+		visual.modulate = Color(1.4, 1.35, 1.0, 1.0)
 	elif status_manager.has_status(&"shield"):
 		visual.modulate = Color(1.0, 0.85, 0.2, 1.0)
 	elif status_manager.has_status(&"slow"):
@@ -887,3 +895,47 @@ func _tween_hero_visual_scale(target_scale: float) -> void:
 		return
 	var tween := create_tween()
 	tween.tween_property(hero_visual, "scale", Vector2(target_scale, target_scale), 0.25)
+
+# --- Ultis Heal ---
+
+## Soigne tous les héros de l'équipe (toutes lanes) d'un % de LEURS PV max.
+## Évolution prévue : soin de la base via un effet supplémentaire (SpellModifier).
+func _cast_mass_heal(spell: SpellData, slot_index: int) -> void:
+	var pct := SpellLibrary.get_value(spell, "heal_percent", -1, self)
+	for pid in GameManager.team_of(player_id).player_ids:
+		var ally := get_tree().get_first_node_in_group("hero_%d" % pid)
+		if ally == null or ally.is_dead:
+			continue
+		ally._heal(ally.max_health * pct)
+		ally._spawn_nova_fx(ally.global_position, 70.0, Color(0.3, 1.0, 0.4))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+func _cast_guardian_angel(spell: SpellData, slot_index: int) -> void:
+	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
+	status_manager.apply_status(&"guardian_angel", duration, 1.0, player_id)
+	_spawn_nova_fx(global_position, 60.0, Color(1.0, 0.95, 0.6))
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))
+
+## Zone posée : soigne les héros alliés (règle soin actif) et blesse les ennemis
+## (zone DoT : bonus famille uniquement).
+func _cast_fountain_of_life(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
+	var heal_per_tick := SpellLibrary.get_value(spell, "heal_per_tick", -1, self)
+	var dmg := SpellLibrary.get_value(spell, "damage_per_tick", -1, self)
+	var pid := player_id
+	var ally_ids: Array[int] = GameManager.team_of(player_id).player_ids
+	ZoneFactory.spawn_persistent_zone(
+		get_parent(), cast_pos,
+		SpellLibrary.get_value(spell, "radius", -1, self),
+		SpellLibrary.get_value(spell, "duration", -1, self),
+		1.0,
+		[&"hero", &"enemies", &"player_units"],
+		player_id,
+		Color(0.3, 1.0, 0.6, 0.3),
+		func(body: Node) -> void:
+			if body.is_in_group(&"hero"):
+				if body.get("player_id") in ally_ids:
+					body._heal(heal_per_tick + body.max_health * 0.05)
+			else:
+				body.take_damage(dmg, pid)
+	)
+	_spell_timers[slot_index].start(SpellLibrary.get_value(spell, "cooldown"))

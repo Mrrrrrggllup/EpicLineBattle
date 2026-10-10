@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resources/spells/spell_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ulti_guardian_angel"
+name = "Ange Gardien"
+description = "Pendant {value}s, le héros ne peut pas descendre sous 1 PV."
+family = &"Heal"
+base_values = {
+"duration": 6.0,
+"cooldown": 70.0
+}
+level = 1
+is_passive = false
+is_ulti = true
+modifiers = []

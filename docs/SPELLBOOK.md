@@ -412,6 +412,8 @@ Règles générales :
 - **base_values :**
   - `duration` : 6.0
   - `cooldown` : 70.0 — **fixe**
+- **Notes :** statut `guardian_angel` ; `hero.take_damage()` clampe les PV à 1 minimum
+  tant qu'il est actif (les dégâts sont quand même comptés dans les stats). Héros teinté doré.
 
 ---
 

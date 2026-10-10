@@ -496,12 +496,15 @@ librement sur le terrain pour les intercepter.
   - Ultis (3 par famille, `is_ulti = true`, `family` = famille) — fiches dans SPELLBOOK.md :
     - DPS (Phase 19.2) : `ulti_meteor_strike` (zone télégraphiée), `ulti_frenzy`
       (statuts `attack_speed_buff` + `lifesteal`), `ulti_burning_ray` (canalisé).
-    - Heal : `ulti_mass_heal` (`.tres` à jour, **handler pas encore codé**).
     - Tank (Phase 19.3) : `ulti_earthquake` (dégâts + stun autour du héros),
       `ulti_fortress` (statut `invulnerable` + taunt de toute la lane),
       `ulti_colossus` (`_colossus_health_bonus` intégré à `_recalculate_base_stats()`,
       `HeroVisual` agrandi, knockback sur auto-attaque, `_colossus_timer`).
-    - Assist / reste Heal : à venir.
+    - Heal (Phase 19.4) : `ulti_mass_heal` (% des PV max de chaque héros de l'équipe,
+      toutes lanes), `ulti_guardian_angel` (statut `guardian_angel` → PV ≥ 1 dans
+      `take_damage`), `ulti_fountain_of_life` (zone persistante : soigne les héros de
+      l'équipe, blesse `enemies`/`player_units`).
+    - Assist : à venir (Phase 19.5).
 
 ## Unités envoyables (bâtiment de spawn)
 

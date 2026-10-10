@@ -1122,6 +1122,18 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
   - Colosse : globe HP max +50%, héros plus gros, ennemis repoussés à chaque coup ;
     après 8s retour à la normale.
 
+### 19.4 Ultis Heal (fait — à valider en jeu)
+- **Soin de Masse** (`ulti_mass_heal`) : chaque héros vivant de l'équipe (toutes lanes)
+  soigné de 40% de **ses** PV max, nova verte sur chacun. Pas de soin de base (prévu en
+  effet supplémentaire plus tard).
+- **Ange Gardien** (`ulti_guardian_angel.tres`) : statut `guardian_angel` 6s, PV clampés à
+  1 minimum dans `take_damage()`, héros teinté doré.
+- **Fontaine de Vie** (`ulti_fountain_of_life.tres`) : zone posée (smartcast, portée 300),
+  rayon 130, 8s, tick 1s : héros de l'équipe soignés `10 + 5% PV max`, ennemis −10.
+- Ajout `hero._heal()` réutilisé (Frénésie, Soin de Masse, Fontaine, console `heal`).
+- À tester (console) : `ulti ulti_mass_heal` / `ulti_guardian_angel` / `ulti_fountain_of_life`,
+  `nocd`, `R`. Ange Gardien : se laisser taper par une grosse vague → reste à 1 PV 6s.
+
 ### 19.3b Rééquilibrage Heal + infobulles SpellBar (fait — à valider en jeu)
 - Constat : les ennemis de vague ont **10 PV** (valeur par défaut de `BaseUnit`, aucune
   scène ennemie ne la surcharge) → tout sort ≥ 10 dégâts one-shot. À traiter avec le
