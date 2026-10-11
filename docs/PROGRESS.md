@@ -1033,6 +1033,15 @@ Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoind
 VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
 autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
 
+### Repères visuels de ligne et de héros (fait — à valider)
+- Retour de test : difficile de savoir si on regarde sa ligne ou celle de l'adversaire
+  (surtout avec le même héros des deux côtés).
+- Vue sur la ligne adverse : **cadre rouge** autour de la vue
+  (`PlayerView._build_enemy_view_overlay()`).
+- Chaque héros : **pseudo aux couleurs de son équipe** (équipe 1 bleue, équipe 2 rouge)
+  au-dessus de la barre de vie (pseudo du salon en ligne, "J1"/"J2" en local) ; masqué
+  à la mort (`hero._build_identity_markers()`). Icône de stun remontée au-dessus du pseudo.
+
 ### B3a Monde partagé — seul l'hôte simule (fait — à valider)
 - Principe (B3) : l'hôte simule tout (vagues, monstres, dégâts, statuts, économie) ;
   chaque PC a l'autorité sur la position / vitesse / visée de SON héros et enverra ses

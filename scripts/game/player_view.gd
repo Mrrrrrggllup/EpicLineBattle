@@ -35,6 +35,7 @@ var draft_screen: Node = null
 var pending_levels: Array[int] = []
 var is_choice_active: bool = false
 var _viewing_enemy: bool = false
+var _enemy_view_overlay: CanvasLayer  # cadre rouge quand on regarde la ligne adverse
 var _zoom_initialized: bool = false
 var _dpad_up_prev: bool = false
 var _dpad_down_prev: bool = false
@@ -74,6 +75,8 @@ func _ready() -> void:
 	EventBus.match_ended.connect(_on_match_ended)
 	level_up_screen.spell_chosen.connect(_on_spell_chosen)
 	spell_bar.spell_ranked_up.connect(_on_spell_ranked_up)
+
+	_build_enemy_view_overlay()
 
 	hero_select_screen = $HeroSelectScreen
 	hero_select_screen.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -176,6 +179,23 @@ func toggle_view() -> void:
 	if enemy_line == null:
 		return
 	_viewing_enemy = not _viewing_enemy
+	_enemy_view_overlay.visible = _viewing_enemy
+
+## Repère visuel "tu regardes la ligne adverse" : cadre rouge autour de la vue.
+func _build_enemy_view_overlay() -> void:
+	_enemy_view_overlay = CanvasLayer.new()
+	_enemy_view_overlay.layer = 4
+	_enemy_view_overlay.visible = false
+	add_child(_enemy_view_overlay)
+	var frame := Panel.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	style.border_color = Color(0.95, 0.25, 0.2, 0.9)
+	style.set_border_width_all(5)
+	frame.add_theme_stylebox_override("panel", style)
+	_enemy_view_overlay.add_child(frame)
 
 func _zoom(factor: float) -> void:
 	camera.zoom = (camera.zoom * factor).clamp(Vector2(ZOOM_MIN, ZOOM_MIN), Vector2(ZOOM_MAX, ZOOM_MAX))

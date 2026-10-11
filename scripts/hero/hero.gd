@@ -44,6 +44,7 @@ var archetype: HeroArchetype:
 
 var status_manager: StatusEffectManager
 var _was_dead: bool = false  # en ligne, chez le propriétaire : détecte le respawn
+var _identity_nodes: Array[CanvasItem] = []  # pseudo (masqué à la mort)
 var _spell_timers: Array[Timer] = []
 var _cast_handlers: Dictionary = {}
 var _passive_handlers: Dictionary = {}
@@ -92,7 +93,7 @@ func _ready() -> void:
 	add_child(status_manager)
 	_stun_label = Label.new()
 	_stun_label.text = "💫"
-	_stun_label.position = Vector2(-8.0, -50.0)
+	_stun_label.position = Vector2(-8.0, -66.0)  # au-dessus du pseudo
 	_stun_label.visible = false
 	add_child(_stun_label)
 	_colossus_timer = Timer.new()
@@ -157,6 +158,27 @@ func _ready() -> void:
 		&"ulti_mortar": Color(0.85, 0.35, 0.2, 0.15),
 	}
 	_setup_network()
+	_build_identity_markers()
+
+## Couleurs d'équipe (pseudo) : équipe 1 bleue, équipe 2 rouge.
+const TEAM_COLORS: Array[Color] = [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.35)]
+
+## Repère d'identité : pseudo aux couleurs de l'équipe au-dessus de la barre de vie —
+## distingue deux héros identiques.
+func _build_identity_markers() -> void:
+	var team_color: Color = TEAM_COLORS[team_id % TEAM_COLORS.size()]
+	var name_label := Label.new()
+	name_label.text = Network.player_names.get(player_id, "J%d" % (player_id + 1))
+	name_label.position = Vector2(-50.0, -46.0)
+	name_label.size = Vector2(100.0, 16.0)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 11)
+	name_label.add_theme_color_override("font_color", team_color.lightened(0.3))
+	name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	name_label.add_theme_constant_override("outline_size", 3)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(name_label)
+	_identity_nodes = [name_label]
 
 # --- Réseau (Phase 23 B3a) ---
 
@@ -228,6 +250,8 @@ func _apply_passive_bonuses() -> void:
 
 func _process(delta: float) -> void:
 	_update_status_visuals()
+	for n in _identity_nodes:
+		n.visible = not is_dead
 	if not Network.is_simulation_authority():
 		_sync_from_host_state()
 	if _on_base and not is_dead and health < max_health:
