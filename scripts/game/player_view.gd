@@ -1,0 +1,278 @@
+class_name PlayerView
+extends Node
+
+## Tout ce qui est propre à UN joueur local (Phase 22) : sa caméra et son interface
+## (HUD, sélection de héros, draft, level up, barre de sorts, roue d'envoi, minimap,
+## fin de partie, améliorations). Reprend la logique de l'ancien lane.gd.
+##
+## Caméra : suit son héros dans sa ligne ; Espace (clavier) / R3 (manette) bascule
+## la vue sur la ligne adverse et retour. Zoom : molette / croix haut-bas.
+
+signal setup_finished(player_id: int)
+
+const WAVE_UPGRADE_UI_SCRIPT: GDScript = preload("res://scripts/ui/wave_upgrade_ui.gd")
+const ZOOM_MIN: float = 0.5
+const ZOOM_MAX: float = 4.0
+
+## À renseigner AVANT add_child (Match)
+var player_id: int = 0
+var hero: Node = null
+var own_line: TeamLine = null
+var enemy_line: TeamLine = null  # null si aucune équipe adverse (solo, coop, survie)
+var spawn_enabled: bool = true
+
+@onready var camera: Camera2D = $Camera2D
+@onready var hud: CanvasLayer = $HUD
+@onready var level_up_screen: CanvasLayer = $LevelUpScreen
+@onready var spawn_panel: CanvasLayer = $SpawnPanel
+@onready var spell_bar: CanvasLayer = $SpellBar
+@onready var game_over_screen: CanvasLayer = $GameOverScreen
+@onready var radial_wheel: CanvasLayer = $RadialWheel
+@onready var minimap: CanvasLayer = $Minimap
+
+var hero_select_screen: Node = null
+var draft_screen: Node = null
+var pending_levels: Array[int] = []
+var is_choice_active: bool = false
+var _viewing_enemy: bool = false
+var _zoom_initialized: bool = false
+var _dpad_up_prev: bool = false
+var _dpad_down_prev: bool = false
+var _r3_prev: bool = false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 6.0
+	camera.make_current()
+
+	hud.player_id = player_id
+	spawn_panel.player_id = player_id
+	spell_bar.player_id = player_id
+	game_over_screen.player_id = player_id
+	minimap.player_id = player_id
+	minimap.camera = camera
+	if spawn_enabled:
+		radial_wheel.player_id = player_id
+		radial_wheel.process_mode = Node.PROCESS_MODE_ALWAYS
+		if player_id == 0:
+			radial_wheel.mouse_spawn_pressed.connect(_on_wheel_mouse_spawn)
+	else:
+		radial_wheel.process_mode = Node.PROCESS_MODE_DISABLED
+		hud.set_gold_visible(false)
+	# UI des améliorations (vagues d'équipe + arbre de monstres), construite en code
+	var wave_upgrade_ui = WAVE_UPGRADE_UI_SCRIPT.new()
+	wave_upgrade_ui.player_id = player_id
+	add_child(wave_upgrade_ui)
+
+	var sb := GameManager.player(player_id).spell_book
+	level_up_screen.spell_book = sb
+	level_up_screen.player_id = player_id
+	spell_bar.spell_book = sb
+
+	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
+	EventBus.match_ended.connect(_on_match_ended)
+	level_up_screen.spell_chosen.connect(_on_spell_chosen)
+	spell_bar.spell_ranked_up.connect(_on_spell_ranked_up)
+
+	hero_select_screen = $HeroSelectScreen
+	hero_select_screen.process_mode = Node.PROCESS_MODE_ALWAYS
+	hero_select_screen.player_id = player_id
+	hero_select_screen.hero_chosen.connect(_on_hero_chosen)
+	$DraftScreen.visible = false
+
+# --- Flux de début de partie : héros → familles → prêt ---
+
+func _on_hero_chosen(archetype: HeroArchetype) -> void:
+	hero.archetype = archetype
+	hero_select_screen.queue_free()
+	hero_select_screen = null
+	draft_screen = $DraftScreen
+	draft_screen.visible = true
+	draft_screen.process_mode = Node.PROCESS_MODE_ALWAYS
+	draft_screen.player_id = player_id
+	draft_screen.families_confirmed.connect(_on_families_confirmed)
+
+func _on_families_confirmed(families: Array[StringName]) -> void:
+	GameManager.player(player_id).spell_book.set_chosen_families(families)
+	draft_screen.queue_free()
+	draft_screen = null
+	setup_finished.emit(player_id)  # Match dépause quand tous les joueurs locaux sont prêts
+
+# --- Level up / rank up ---
+
+func _on_hero_leveled_up(pid: int, new_level: int) -> void:
+	if pid != player_id:
+		return
+	pending_levels.append(new_level)
+	_show_next_level_up()
+
+func _show_next_level_up() -> void:
+	if is_choice_active or pending_levels.is_empty():
+		return
+	is_choice_active = true
+	var sb := GameManager.player(player_id).spell_book
+	var level: int = pending_levels.pop_front()
+	if sb.is_ulti_level(level) or sb.has_free_active_slot():
+		var choices := sb.get_level_up_choices(level)
+		if choices.is_empty():
+			# Ex. aucune famille draftée n'a d'ulti : rien à choisir, on passe.
+			is_choice_active = false
+			_show_next_level_up()
+			return
+		level_up_screen.show_choices(level, choices)
+	else:
+		spell_bar.show_rank_up_buttons(level)
+
+func _on_spell_chosen(level: int, spell: SpellData) -> void:
+	GameManager.player(player_id).spell_book.apply_choice(level, spell)
+	is_choice_active = false
+	_show_next_level_up()
+
+func _on_spell_ranked_up() -> void:
+	is_choice_active = false
+	_show_next_level_up()
+
+# --- Caméra ---
+
+func _process(_delta: float) -> void:
+	if not _zoom_initialized:
+		var vp_size := camera.get_viewport_rect().size
+		if vp_size.x > 0.0:
+			# La ligne remplit la largeur de la vue (solo 1280×720, splitscreen 1280×360)
+			var z := vp_size.x / LaneConstants.LANE_WIDTH
+			camera.zoom = Vector2(z, z)
+			_zoom_initialized = true
+			_update_camera(true)
+	_update_camera(false)
+	if player_id == 1:
+		_poll_gamepad_camera()
+
+func _viewed_line() -> TeamLine:
+	return enemy_line if _viewing_enemy and enemy_line != null else own_line
+
+func _update_camera(snap: bool) -> void:
+	var line := _viewed_line()
+	if line == null:
+		return
+	var rect := line.get_rect()
+	var target := rect.get_center()
+	if line == own_line and is_instance_valid(hero) and not hero.is_dead:
+		target = hero.global_position
+	# Bornée à la ligne : on ne voit pas au-delà quand la ligne est plus grande que la vue
+	var half := camera.get_viewport_rect().size / camera.zoom / 2.0
+	target.x = clampf(target.x, rect.position.x + half.x, rect.end.x - half.x) \
+		if rect.size.x > half.x * 2.0 else rect.get_center().x
+	target.y = clampf(target.y, rect.position.y + half.y, rect.end.y - half.y) \
+		if rect.size.y > half.y * 2.0 else rect.get_center().y
+	camera.global_position = target
+	if snap:
+		camera.reset_smoothing()
+
+func toggle_view() -> void:
+	if enemy_line == null:
+		return
+	_viewing_enemy = not _viewing_enemy
+
+func _zoom(factor: float) -> void:
+	camera.zoom = (camera.zoom * factor).clamp(Vector2(ZOOM_MIN, ZOOM_MIN), Vector2(ZOOM_MAX, ZOOM_MAX))
+
+## Manette : croix haut/bas = zoom, R3 = bascule de vue (détection de front montant).
+func _poll_gamepad_camera() -> void:
+	var dpad_up := Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP)
+	var dpad_down := Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN)
+	var r3 := Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_STICK)
+	if dpad_down and not _dpad_down_prev:
+		_zoom(1.0 / 1.1)
+	elif dpad_up and not _dpad_up_prev:
+		_zoom(1.1)
+	if r3 and not _r3_prev:
+		toggle_view()
+	_dpad_down_prev = dpad_down
+	_dpad_up_prev = dpad_up
+	_r3_prev = r3
+
+func _on_match_ended(_winning_team_id: int) -> void:
+	# Secousse d'écran (sur la caméra de CE joueur)
+	var tween := create_tween()
+	for offset in [Vector2(12.0, -7.0), Vector2(-12.0, 9.0), Vector2(9.0, -11.0),
+			Vector2(-9.0, 7.0), Vector2(6.0, -5.0), Vector2(-5.0, 3.0), Vector2.ZERO]:
+		tween.tween_property(camera, "offset", offset, 0.05)
+
+# --- Entrées propres à la vue (roue, rank up, caméra) ---
+
+func _unhandled_input(event: InputEvent) -> void:
+	if player_id == 0:
+		_handle_keyboard_mouse(event)
+	else:
+		_handle_gamepad(event)
+
+func _handle_keyboard_mouse(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom(1.1)
+			get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom(1.0 / 1.1)
+			get_viewport().set_input_as_handled()
+			return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key := event as InputEventKey
+	if key.physical_keycode == KEY_SPACE:
+		toggle_view()
+		get_viewport().set_input_as_handled()
+		return
+	# Roue radiale — Tab ouvre / ferme (bascule)
+	if spawn_enabled and key.physical_keycode == KEY_TAB:
+		if radial_wheel.visible:
+			radial_wheel.close()
+		else:
+			radial_wheel.open(spawn_panel.get_wheel_pages())
+		return
+	# Rank-up — Ctrl + 1/2/3/4
+	if not radial_wheel.visible and Input.is_key_pressed(KEY_CTRL):
+		match key.physical_keycode:
+			KEY_1: spell_bar.try_rank_up_slot(0)
+			KEY_2: spell_bar.try_rank_up_slot(1)
+			KEY_3: spell_bar.try_rank_up_slot(2)
+			KEY_4: spell_bar.try_rank_up_slot(3)
+
+func _handle_gamepad(event: InputEvent) -> void:
+	if spawn_enabled:
+		# Roue radiale — LT maintenu
+		if event.is_action_pressed("p2_wheel_open"):
+			radial_wheel.open(spawn_panel.get_wheel_pages())
+		elif event.is_action_released("p2_wheel_open"):
+			radial_wheel.close()
+		# Envoi depuis la roue — A (1) ou Y (max), la roue reste ouverte
+		if radial_wheel.visible:
+			if event.is_action_pressed("p2_spell_1"):
+				_wheel_spawn(1)
+			elif event.is_action_pressed("p2_spell_3"):
+				_wheel_spawn_max()
+	# Rank-up — RT + A/B/X/Y (roue fermée)
+	if not radial_wheel.visible and Input.is_action_pressed("p2_modifier"):
+		if event.is_action_pressed("p2_spell_1"): spell_bar.try_rank_up_slot(0)
+		elif event.is_action_pressed("p2_spell_2"): spell_bar.try_rank_up_slot(1)
+		elif event.is_action_pressed("p2_spell_3"): spell_bar.try_rank_up_slot(2)
+		elif event.is_action_pressed("p2_spell_4"): spell_bar.try_rank_up_slot(3)
+
+func _wheel_spawn(count: int) -> void:
+	var entry: RadialWheelEntry = radial_wheel.get_selected()
+	if entry:
+		spawn_panel.send_monster(entry.monster_id, count)
+
+## "Max" = autant que le permettent l'or ET le stock (send_monster s'arrête au premier échec).
+func _wheel_spawn_max() -> void:
+	var entry: RadialWheelEntry = radial_wheel.get_selected()
+	if entry:
+		spawn_panel.send_monster(entry.monster_id, MonsterRoster.get_max_stock(entry.monster_id))
+
+## Souris : la roue reste ouverte après un envoi (Tab / Échap / clic hors roue pour fermer).
+func _on_wheel_mouse_spawn(is_max: bool) -> void:
+	if is_max:
+		_wheel_spawn_max()
+	else:
+		_wheel_spawn(1)

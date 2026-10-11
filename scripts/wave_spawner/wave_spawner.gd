@@ -16,7 +16,8 @@ const MAX_COUNT: int = 12
 @export var enemy_scenes: Array[PackedScene] = []
 @export var time_between_spawns: float = 0.6
 @export var time_between_waves: float = 15.0
-@export var player_id: int = 0
+## Équipe (= ligne) dont ce spawner alimente les vagues neutres
+@export var team_id: int = 0
 
 @onready var spawn_point: Node2D = get_parent().get_node("SpawnPoint")
 @onready var spawn_timer: Timer = $SpawnTimer
@@ -37,34 +38,36 @@ func _process(_delta: float) -> void:
 		var secs := int(ceil(wave_timer.time_left))
 		if secs != _last_countdown_second:
 			_last_countdown_second = secs
-			EventBus.wave_countdown.emit(player_id, float(secs))
+			EventBus.wave_countdown.emit(team_id, float(secs))
 	elif _last_countdown_second != 0:
 		_last_countdown_second = 0
-		EventBus.wave_countdown.emit(player_id, 0.0)
+		EventBus.wave_countdown.emit(team_id, 0.0)
 
 func _start_wave() -> void:
-	if GameManager.team_of(player_id).is_eliminated:
+	var team := GameManager.team(team_id)
+	if team.is_eliminated:
 		return
-	var ps := GameManager.player(player_id)
-	var wave_number := ps.start_next_wave()
-	# Plafond sur le nombre de BASE, puis multiplicateur du type (Nuée ×2.5 → jusqu'à 30)
+	var wave_number := team.start_next_wave()
+	# Plafond sur le nombre de BASE, puis ×nombre de héros de la ligne (même pression
+	# par héros en 2v2+), puis multiplicateur du type (Nuée ×2.5)
 	var base_count := mini(BASE_COUNT + floori(wave_number / 2.0), MAX_COUNT)
+	var heroes := maxi(1, team.player_ids.size())
 	var count_mult := WaveUpgrades.get_multiplier(_incoming_choices(), "count")
-	enemies_to_spawn = maxi(1, roundi(base_count * count_mult))
+	enemies_to_spawn = maxi(1, roundi(base_count * heroes * count_mult))
 	spawn_timer.start()
 
-## Améliorations qui s'appliquent aux vagues de CETTE lane = celles achetées par
+## Améliorations qui s'appliquent aux vagues de CETTE ligne = celles achetées par
 ## l'équipe ADVERSE (MONSTERS.md §1 : l'amélioration est offensive).
 func _incoming_choices() -> Array[StringName]:
-	var opp := GameManager.opponent_team_of(player_id)
-	if opp == null:
-		var none: Array[StringName] = []
-		return none
-	return opp.wave_choices
+	for t in GameManager.teams:
+		if t.team_id != team_id:
+			return t.wave_choices
+	var none: Array[StringName] = []
+	return none
 
 ## Niveau moyen (arrondi à l'inférieur) des héros de l'équipe qui reçoit la vague.
 func _defending_team_level() -> int:
-	var ids := GameManager.team_of(player_id).player_ids
+	var ids := GameManager.team(team_id).player_ids
 	if ids.is_empty():
 		return 1
 	var total := 0
@@ -113,7 +116,7 @@ func _spawn_enemy() -> void:
 		scene = enemy_scenes[randi() % enemy_scenes.size()]
 	var enemy := scene.instantiate()
 	enemy.global_position = spawn_point.global_position
-	enemy.player_id = player_id
+	enemy.team_id = team_id
 	_configure_enemy(enemy)
 	get_parent().add_child(enemy)
 	_apply_post_spawn_traits(enemy)

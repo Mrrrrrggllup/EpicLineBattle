@@ -7,6 +7,8 @@ const TEAM_STACK_DECAY: float = 0.5
 
 var team_id: int = 0
 var player_ids: Array[int] = []
+# Vagues neutres de la ligne de l'équipe (une ligne par équipe, Phase 22)
+var current_wave: int = 0
 var base_health: int = BASE_MAX_HEALTH
 var base_max_health: int = BASE_MAX_HEALTH
 var is_eliminated: bool = false
@@ -35,6 +37,11 @@ func _ready() -> void:
 	_vote_timer.timeout.connect(_resolve_vote)  # délai écoulé : non-réponse = refus
 	add_child(_vote_timer)
 	EventBus.spells_changed.connect(_on_spells_changed)
+
+func start_next_wave() -> int:
+	current_wave += 1
+	EventBus.wave_started.emit(team_id, current_wave)
+	return current_wave
 
 # --- Cagnotte & améliorations des vagues ---
 
@@ -204,6 +211,7 @@ func get_stacked_passive_value(spell_id: StringName, key: String) -> float:
 	return total
 
 func reset() -> void:
+	current_wave = 0
 	base_max_health = BASE_MAX_HEALTH
 	base_health = BASE_MAX_HEALTH
 	is_eliminated = false

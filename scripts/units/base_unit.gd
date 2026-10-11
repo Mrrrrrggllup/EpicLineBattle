@@ -8,7 +8,8 @@ extends CharacterBody2D
 @export var attack_cooldown: float = 1.0
 @export var aggro_range: float = 150.0
 @export var direction: int = 1
-@export var player_id: int = 0
+## Ligne (= équipe) où se trouve le monstre. Avant la Phase 22 : player_id (1 lane / joueur).
+@export var team_id: int = 0
 
 @onready var attack_area: Area2D = $AttackArea
 @onready var aggro_area: Area2D = $AggroArea
@@ -35,7 +36,7 @@ func _ready() -> void:
 	health_bar.set_ratio(1.0)
 	attack_timer.wait_time = attack_cooldown
 	attack_timer.timeout.connect(_on_attack_timer_timeout)
-	base_node = get_tree().get_first_node_in_group("base_team_" + str(player_id))
+	base_node = get_tree().get_first_node_in_group("base_team_" + str(team_id))
 	# Les tours (Fortify) sont attaquables : détectées par l'aggro et l'attaque
 	attack_area.collision_mask |= Tower.COLLISION_LAYER_TOWER
 	aggro_area.collision_mask |= Tower.COLLISION_LAYER_TOWER
@@ -82,7 +83,9 @@ func _physics_process(delta: float) -> void:
 	var effective_speed := speed * (1.0 - status_manager.get_status_value(&"slow")) \
 		* (1.0 + status_manager.get_status_value(&"speed_buff"))
 	if status_manager.has_status(&"taunt"):
-		var taunt_target := get_tree().get_first_node_in_group("hero_" + str(player_id))
+		# Attiré par le héros qui a lancé le taunt (plusieurs héros par ligne)
+		var taunter := status_manager.get_status_source(&"taunt")
+		var taunt_target := get_tree().get_first_node_in_group("hero_" + str(taunter))
 		if taunt_target and not taunt_target.is_dead:
 			velocity = global_position.direction_to(taunt_target.global_position) * effective_speed
 			move_and_slide()
@@ -173,7 +176,7 @@ func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 		return
 	health -= amount
 	health_bar.set_ratio(health / max_health)
-	EventBus.damage_dealt.emit(global_position, amount, player_id)
+	EventBus.damage_dealt.emit(global_position, amount, team_id)
 	_flash()
 	if health <= 0.0:
 		_on_death(attacker_player_id)

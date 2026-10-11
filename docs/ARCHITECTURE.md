@@ -50,26 +50,24 @@ librement sur le terrain pour les intercepter.
   - `spell_equipped(slot_index: int, spell: SpellData)` : émis par
     `SpellBook._do_apply_choice()` quand un nouveau spell est placé dans un
     slot actif (pas les rank-up) — `SpellBar` l'écoute pour afficher le nom.
-  - `damage_dealt(world_pos: Vector2, amount: float, source_player_id: int)` :
-    émis par `take_damage()` dans `enemy.gd`, `unit.gd`, `hero.gd`. Chaque
-    entité passe son propre `player_id`. Les deux lanes filtrent sur
-    `source_player_id == player_id` pour n'afficher les chiffres de dégâts que
-    dans le bon SubViewport.
+  - `damage_dealt(world_pos: Vector2, amount: float, line_team_id: int)` :
+    émis par `take_damage()` (monstres, héros, tours) avec l'équipe de la **ligne**
+    où se trouve l'entité ; la `TeamLine` correspondante affiche le chiffre (Phase 22).
+  - `wave_started(team_id, n)` / `wave_countdown(team_id, s)` : par **équipe** (Phase 22).
   - `spell_cooldown_updated(slot_index: int, remaining: float, total: float)` :
     déclaré pour usage futur ; le cooldown est actuellement lu directement
     depuis `hero._spell_timers` dans `SpellBar._process()`.
 - **GameManager** (`scripts/autoload/game_manager.gd`) : coordinateur léger.
-  - `game_mode: String` ("solo" / "splitscreen") — settable avant le chargement.
-  - `teams: Array[TeamState]` — instancie **2** `TeamState` dans `_ready()`.
-  - `players: Array[PlayerState]` — instancie **2** `PlayerState` dans `_ready()`
-    (player_id 0 et 1) même en solo (player 1 reste inactif, aucune UI n'écoute ses signaux).
-  - `player(id: int) -> PlayerState` / `team(id: int) -> TeamState` : raccourcis.
-  - `team_of(player_id: int) -> TeamState` : retrouve la TeamState à laquelle
-    appartient un joueur (via `team.player_ids`). En 1v1, team_id == player_id.
-  - `get_winning_team() -> int` : retourne le `team_id` de l'unique équipe non
-    éliminée, ou -1 si la partie n'est pas terminée.
-  - Écoute `EventBus.base_destroyed` → appelle `get_winning_team()` → émet
-    `EventBus.match_ended(winner)` si winner >= 0.
+  - `config: MatchConfig` + `setup_match(config)` (Phase 22) : composition des équipes
+    (`TeamState.player_ids`) puis `reset()`. `game_mode` = `config.mode`.
+  - `teams` : **2** `TeamState` ; `players` : **8** `PlayerState` (`MAX_PLAYERS`, 4v4 à
+    terme) — seuls ceux présents dans la config jouent.
+  - `player(id)` / `team(id)` ; `team_of(player_id)` (équipe 0 par défaut) ;
+    `opponent_team_of(player_id)` ; `is_local_player(pid)` ; `active_teams()` (équipes
+    qui ont des joueurs).
+  - `get_winning_team()` : dernière équipe **active** non éliminée, sinon -1.
+  - `base_destroyed` → s'il n'y a qu'une équipe active (solo / coop / survie) :
+    `match_ended(1 - team)` (défaite) ; sinon `match_ended(winner)` si winner >= 0.
   - `reset()` : délègue à chaque `TeamState.reset()` et `PlayerState.reset()`.
 - **TeamState** (`scripts/core/team_state.gd`, `class_name TeamState`, Node) :
   état per-équipe. Instancié et géré par `GameManager`.
@@ -200,52 +198,50 @@ librement sur le terrain pour les intercepter.
   `scripts/main_menu/main_menu.gd` gère la navigation (`SceneManager.goto()`),
   le volume (`AudioServer` + `ConfigFile user://settings.cfg`) et les styles.
   Bouton "Survie" → `SceneManager.goto("survival")`.
-- `scenes/main/main.tscn` : wrapper solo — simple `Node2D "Main"` contenant
-  une instance de `scenes/game/lane.tscn` (player_id 0 implicite).
-- `scenes/game/lane.tscn` : la scène de jeu réelle, réutilisée en solo et en
-  splitscreen.
-  - Nœud racine `Node2D "Lane"`, script `scripts/game/lane.gd`.
-  - Enfants : `Background` + `LaneBg` (ColorRect, remplis dynamiquement au
-    viewport), `SpawnPoint` (Marker2D, haut), `Base` (instance base.tscn),
-    `Hero` (instance hero.tscn), `WaveSpawner` (Node2D + script), `HUD`,
-    `DraftScreen`, `LevelUpScreen`, `SpawnPanel`, `SpellBar`, `GameOverScreen`.
-  - `scripts/game/lane.gd` (coordinateur) :
-    - `@export var player_id: int = 0` : propagé à tous les enfants dans
-      `_ready()`.
-    - Ajoute `Hero` au groupe `hero_{player_id}`, `Base` au groupe
-      `base_team_{player_id}`, et lui-même au groupe `lane_{player_id}` pour
-      les lookups cross-viewport.
-    - Positionne les éléments de jeu dynamiquement via
-      `_reposition_for_viewport()` (call_deferred) en lisant
-      `get_viewport_rect().size` — s'adapte à 1280×720 (solo) ou 640×720
-      (SubViewport splitscreen).
-    - Passe les références `spell_book`, `spawn_point`, `player_id` aux nœuds
-      UI enfants.
-    - Gère le cycle draft → jeu → level up : écoute `DraftScreen.families_confirmed`,
-      `LevelUpScreen.spell_chosen`, `SpellBar.spell_ranked_up`,
-      `EventBus.hero_leveled_up`.
-    - `DraftScreen.process_mode = PROCESS_MODE_ALWAYS` : les boutons de draft
-      restent cliquables même quand `get_tree().paused = true`.
-    - Expose `receive_unit(unit_scene: PackedScene, sender_team_id := -1)` : instancie
-      l'unité dans le monde local (bon SubViewport), la positionne au SpawnPoint,
-      renseigne `unit.sender_team_id` (équipe émettrice, -1 = IA de survie).
-- `scenes/splitscreen/splitscreen.tscn` : mode 2 joueurs haut/bas.
-  - Racine `VBoxContainer` (`anchor_right/bottom = 1.0`), script
-    `scripts/splitscreen/splitscreen.gd`.
-  - 2 × `SubViewportContainer` (`size_flags_vertical = FILL|EXPAND`,
-    `process_mode = PROCESS_MODE_ALWAYS`, `stretch = true`) chacun contenant
-    un `SubViewport` (1280×360, `render_target_update_mode = UPDATE_ALWAYS`)
-    avec une instance de `lane.tscn` (`player_id` 0 et 1).
-  - `process_mode = ALWAYS` sur les conteneurs : garantit le forwarding des
-    events souris vers les SubViewports même quand l'arbre est pausé.
-  - Confinement souris : zone joueur 1 = `y > 360` (haut → bas au lieu de `x > 640`).
-- `scenes/survival/survival.tscn` : mode solo contre IA.
-  - Racine `Node2D` + `scripts/survival/survival.gd`.
-  - `Lane0` : instance de `lane.tscn`, export `spawn_enabled = false` (roue radiale
-    et gold HUD joueur désactivés).
-  - `AIOpponent` : Node + `scripts/ai/ai_opponent.gd`. `survival.gd._ready()` appelle
-    `ai.init($Lane0)`, puis construit un panneau HUD IA (CanvasLayer bas-gauche)
-    affichant l'or et l'income de l'ordinateur via le signal `ai.state_changed`.
+### Modèle "une ligne par équipe" (Phase 22)
+Chaque **équipe** défend **une ligne** avec **tous ses héros** (2v2 : 2 lignes de 2
+héros ; 4v4 prévu avec 2 sous-lanes par ligne). Les monstres envoyés vont dans la
+ligne de l'équipe adverse. Toutes les lignes vivent dans **un seul monde**, empilées
+verticalement ; chaque joueur peut regarder la ligne adverse.
+
+- **`MatchConfig`** (`scripts/core/match_config.gd`) : `teams[team_id]` = joueurs,
+  `local_players` (0 = clavier/souris, 1 = manette), `ai_opponent`, `spawn_enabled`.
+  `preset(mode)` : `solo` [[0],[]], `survival` (+ IA, roue off), `splitscreen`
+  [[0],[1]] (1v1 local), `coop` [[0,1],[]] (2 joueurs locaux sur la même ligne).
+- **`SceneManager.goto(mode)`** → `GameManager.setup_match(MatchConfig.preset(mode))`
+  puis `scenes/game/match.tscn` (tous les modes). `reload()` garde la config.
+- **`scenes/game/match.tscn`** + `scripts/game/match.gd` (Node, `PROCESS_MODE_ALWAYS`) :
+  - Crée `World` (Node2D, PAUSABLE) puis une **`TeamLine`** par équipe active
+    (`origin = (0, index × LaneConstants.LINE_SPACING)`), avec `add_hero()` pour
+    chaque joueur de l'équipe.
+  - Crée une **`PlayerView`** par joueur local (`own_line`, `enemy_line`, `hero`).
+  - 1 joueur local : monde + vue dans la fenêtre. 2 joueurs locaux : `VBoxContainer`
+    de 2 `SubViewportContainer` ; le monde vit dans le SubViewport du joueur 0 (la
+    souris du héros 0 reste juste), le SubViewport 1 partage son `world_2d` et ne
+    contient que la caméra + l'UI du joueur 1. Confinement souris en haut.
+  - Survie : nœud `AIOpponent` (`init(ligne 0)`) + panneau IA (`scripts/survival/survival.gd`).
+  - Pause pendant sélection de héros / draft ; dépause quand toutes les vues ont émis
+    `setup_finished`.
+- **`scenes/game/team_line.tscn`** + `scripts/game/team_line.gd` (`class_name TeamLine`) :
+  `Background`, `LaneBg`, `SpawnPoint`, `Base`, `WaveSpawner` + les héros.
+  - **Le nœud reste à l'origine** ; son contenu est décalé de `origin`. Les objets
+    ajoutés dans la ligne avec une position monde (zones, projectiles, FX, tours,
+    monstres) restent donc corrects sans conversion.
+  - Groupes : `line_{team}` (ligne), `base_team_{team}` (base), héros `hero_{player}` +
+    `heroes_team_{team}`.
+  - `add_hero(pid, index, count)` (répartis sur la hauteur), `get_hero(pid)`,
+    `get_rect()`, `receive_monster(id, tier, sender_team)`, chiffres de dégâts
+    (`damage_dealt` filtré sur `line_team_id`), flash de la base au `match_ended`.
+- **`scenes/game/player_view.tscn`** + `scripts/game/player_view.gd` (`class_name PlayerView`) :
+  `Camera2D` + `HUD`, `HeroSelectScreen`, `DraftScreen`, `LevelUpScreen`, `SpawnPanel`,
+  `SpellBar`, `GameOverScreen`, `RadialWheel`, `Minimap` (+ `wave_upgrade_ui` en code).
+  Reprend la logique de l'ancien `lane.gd` : héros → draft → `setup_finished`, file de
+  level up, roue (Tab / LT), rank up (Ctrl+1-4 / RT+ABXY).
+  - **Caméra** : suit son héros, bornée à la ligne regardée ; zoom initial
+    `largeur vue / LANE_WIDTH` ; molette / croix haut-bas = zoom ; **Espace / R3** =
+    bascule entre sa ligne et la ligne adverse ; secousse au `match_ended`.
+- Supprimés en Phase 22 : `scenes/game/lane.tscn` + `lane.gd`, `scenes/main/main.tscn`,
+  `scenes/splitscreen/*`, `scenes/survival/survival.tscn` (tout passe par `Match`).
 
 ## Composants UI réutilisables
 - `scenes/ui/spell_bar.tscn` + `scripts/ui/spell_bar.gd` (`CanvasLayer`,
@@ -288,7 +284,7 @@ librement sur le terrain pour les intercepter.
     `attack_cooldown`, `attack_range`, `armor` ne sont plus des `@export` —
     ils sont calculés par `_recalculate_base_stats()` depuis `archetype: HeroArchetype`.
   - `var archetype: HeroArchetype` : setter appelle `_recalculate_base_stats()`
-    dès que le nœud est prêt. Injecté par `lane.gd` (provisoirement bruiser ;
+    dès que le nœud est prêt. Injecté par `PlayerView` (provisoirement bruiser ;
     sera remplacé par le résultat du HeroSelectScreen en 9.4).
   - `_recalculate_base_stats()` : calcule les stats pour `hero_level` courant
     (`archetype.base_X + archetype.X_per_level * (level - 1)`), garde `health`
@@ -400,7 +396,7 @@ librement sur le terrain pour les intercepter.
   (`"hero_{team_id}"`) : active `body._on_base = true` (regen HP). Sinon si
   `enemies` ou `player_units` : `queue_free()` + `GameManager.team(team_id).damage_base(1)`.
   `body_exited` reset `_on_base = false` pour le héros. `@export var team_id: int = 0`
-  injecté par `lane.gd`.
+  injecté par `PlayerView`.
 - `scripts/wave_spawner/wave_spawner.gd` : boucle de vagues. Chaque vague
   spawn `min(3 + floor(vague / 2), 12)` ennemis, espacés de
   `time_between_spawns`, puis attend `time_between_waves` avant la suivante.
@@ -423,7 +419,7 @@ librement sur le terrain pour les intercepter.
   / `XPBarFill`, ColorRects en Control, remplissage proportionnel via
   `hero_xp_changed`).
   - `set_gold_visible(v: bool)` : cache/affiche le `gold_label` — utilisé par
-    `lane.gd` quand `spawn_enabled = false` (mode Survie côté joueur).
+    `PlayerView` quand `spawn_enabled = false` (mode Survie côté joueur).
   - Filtre `base_health_changed` sur `team_id` (via `GameManager.team_of(player_id).team_id`)
     plutôt que `player_id` directement (Phase 8.0).
   - `FamiliesContainer` (3 "chips" `ColorRect` + `Label`, en haut à droite) :
@@ -433,13 +429,13 @@ librement sur le terrain pour les intercepter.
 - `scripts/ui/draft_screen.gd` (`scenes/ui/draft_screen.tscn`) : 5 boutons
   "carte" (toggle) pour DPS/Tank/Heal/Assist/Fortify. Le joueur en sélectionne
   exactement 3, le bouton "Confirmer" s'active et émet `families_confirmed(families)`.
-  `var player_id: int` injecté par `lane.gd`. Si `player_id == 1` :
+  `var player_id: int` injecté par `PlayerView`. Si `player_id == 1` :
   `_setup_gamepad_focus()` configure `focus_neighbor_left/right` sur les 5 cartes
   (navigation circulaire) + `focus_neighbor_bottom` vers Confirmer, et `grab_focus()`
   sur la première carte. D-pad/stick + A (`ui_accept`) pour naviguer et sélectionner.
 - `scripts/ui/level_up_screen.gd` (`scenes/ui/level_up_screen.tscn`) : affiche
   jusqu'à 4 boutons "carte" (`Card1`-`Card4`) pour les choix retournés par
-  `SpellBook.get_level_up_choices(level)`. `var player_id: int` injecté par `lane.gd`.
+  `SpellBook.get_level_up_choices(level)`. `var player_id: int` injecté par `PlayerView`.
   `show_choices()` configure `focus_neighbor` sur les cartes visibles et `grab_focus()`
   si `player_id == 1`.
   - `show_choices(level, choices)` : titre adapté ("Ultime débloqué !" pour
@@ -552,9 +548,10 @@ librement sur le terrain pour les intercepter.
 logique partagée entre ennemis de vague et unités envoyées par le joueur.
 - **Stats exportées** : `max_health`, `speed`, `attack_damage`, `attack_range`,
   `attack_cooldown`, `aggro_range`, `direction` (`1` = vers le bas, `-1` = vers
-  le haut, réservé pour le futur multi-lane), `player_id`.
+  le haut, réservé pour le futur multi-lane), **`team_id`** = ligne (équipe) où se
+  trouve le monstre (était `player_id` avant la Phase 22).
 - **`_ready()`** : initialise `health`, connecte `AttackTimer`, trouve `base_node`
-  via `"base_team_{player_id}"`, duplique le `CircleShape2D` de l'`AttackArea`
+  via `"base_team_{team_id}"`, duplique le `CircleShape2D` de l'`AttackArea`
   (évite de modifier une ressource partagée), calcule `_slot_angle` (angle doré
   unique par instance).
 - **Mouvement en cercle** (`_physics_process`) : si un héros est dans `AggroArea`,
@@ -567,7 +564,8 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   Dans `_physics_process`, si knockback > 10 px/s → prend la priorité sur tout mouvement (y compris
   stun/taunt), décélère à `KNOCKBACK_FRICTION = 800 px/s²`. Hero uniquement côté émetteur.
 - **Statuts supplémentaires gérés dans BaseUnit** :
-  - `"taunt"` (`_physics_process`) : force ciblage du héros allié (`hero_{player_id}`), bypass aggro normale.
+  - `"taunt"` (`_physics_process`) : force le ciblage du héros qui a lancé le taunt
+    (`status_manager.get_status_source(&"taunt")` → `hero_{source}`), bypass aggro normale.
   - `"attack_debuff"` : multiplie dégâts par `(1 - debuff_value)`.
   - `"damage_buff"` : multiplie dégâts par `(1 + valeur)` + aura rouge (Appel de la Horde).
     Dégâts calculés par `_compute_attack_damage()` — seul point de calcul, aussi utilisé
@@ -628,36 +626,36 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   - `PlayerState` : `monster_tier`, `monster_stock` (+1 toutes les `regen` s jusqu'au max,
     dans `_process`), `can_send_monster()`, `consume_monster_send()` (or, +income
     `cost/10`, stock −1, `record_unit_sent`), `refill_monster_stock()`.
-  - `lane.receive_monster(id, tier, sender_team_id)` : fait apparaître le(s) monstre(s)
-    dans la lane (remplace `receive_unit`). Utilisé par `SpawnPanel` et l'IA de survie.
+  - `TeamLine.receive_monster(id, tier, sender_team_id)` : fait apparaître le(s)
+    monstre(s) dans la ligne (`unit.team_id` = ligne). Utilisé par `SpawnPanel` et l'IA.
   - Flag `BaseUnit.rush_base` (Coureur) : aucun ciblage ni attaque, fonce vers la base
     (le taunt reste prioritaire).
   - Comportements spéciaux (Phase 21.5), posés par `MonsterRoster.configure()` :
     Sapeur = `prioritize_towers` + `tower_damage_multiplier` (comme le trait Siège) ;
     Assassin = `BaseUnit.ignore_towers` + `aggro_range` 400 (la forme d'`AggroArea` est
     désormais dupliquée et redimensionnée dans `BaseUnit._ready()`) ; dans `unit.gd` :
-    Chaman = `heal_aura_per_sec/radius` (soigne toutes les 0.5s les `lane_units_N` de même
-    `sender_team_id`, via `BaseUnit.heal()`), Kamikaze = `explosion_damage/radius`
-    (explose quand `_get_attack_targets()` n'est pas vide : héros `hero_N` + tours
-    `towers_N` dans le rayon, puis meurt), Saboteur = `silence_duration` (hook
+    Chaman = `heal_aura_per_sec/radius` (soigne toutes les 0.5s les `line_units_{team}` de
+    même `sender_team_id`, via `BaseUnit.heal()`), Kamikaze = `explosion_damage/radius`
+    (explose quand `_get_attack_targets()` n'est pas vide : héros `heroes_team_{team}` +
+    tours `towers_team_{team}` dans le rayon, puis meurt), Saboteur = `silence_duration` (hook
     `BaseUnit._on_hit(body)` : au premier coup sur le héros → `hero.silence_random_spell()`).
   - `hero.silence_random_spell(duration) -> bool` : statut `silence` (valeur = slot 0-3,
     sort actif non passif au hasard, jamais l'ulti), non cumulable ; `get_silenced_slot()` ;
     `_try_cast_slot()` refuse le slot bloqué ; SpellBar : voile violet plein sur ce slot.
 - `scripts/ui/spawn_panel.gd` (`scenes/ui/spawn_panel.tscn`, UI de cartes **masquée**,
   rebranchée sur Grunt / Archer) :
-  - `var player_id: int` et `var spawn_point: Node2D` : injectés par `lane.gd`.
+  - `var player_id: int` : injecté par `PlayerView`.
   - `get_wheel_pages() -> Array` : pages de `RadialWheelEntry` depuis `MonsterRoster`.
   - `send_monster(id, count) -> int` : envoie jusqu'à `count` fois (s'arrête dès que
-    l'or ou le stock manque) dans la lane adverse (`lane_{1-player_id}`), sinon dans
-    sa propre lane (solo).
+    l'or ou le stock manque) dans la **ligne de l'équipe adverse** (`line_{équipe adverse}`),
+    sinon dans sa propre ligne (solo / coop, pour tester).
 - `scripts/ui/radial_wheel_entry.gd` (`class_name RadialWheelEntry extends RefCounted`) :
   `monster_id`, `label`, `color`, `player_id` ; `get_cost()`, `get_stock()`,
   `can_send()` lus en direct depuis `PlayerState`.
 - `scenes/ui/radial_wheel.tscn` + `scripts/ui/radial_wheel.gd` (`CanvasLayer`,
   `layer = 10`, `class_name RadialWheel`) : roue d'envoi **à pages** (`open(pages)`,
   dernière page mémorisée), rendue au-dessus de toute l'UI. Joueur 0 : Tab = bascule
-  (lane.gd), clic gauche/droit **sur l'anneau** (`_is_on_ring`) = 1 / max sans fermer,
+  (PlayerView), clic gauche/droit **sur l'anneau** (`_is_on_ring`) = 1 / max sans fermer,
   molette ou flèches cliquables (`get_page_arrow_rects()`) = page, clic loin de la roue
   ou Échap = fermer. Joueur 1 : LT maintenu, L1/R1 = page. Constantes de géométrie
   (`RADIUS`, `INNER_RADIUS`, flèches) partagées avec `radial_wheel_control.gd`. Redessinée chaque
@@ -669,7 +667,7 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   quand la roue est visible — les clics ne traversent pas jusqu'au spell choice
   screen ou aux boutons rank-up en dessous.
   `_input()` consomme tous les `InputEventMouseButton` quand visible ; émet
-  `mouse_spawn_pressed(is_max: bool)` sur clic gauche/droit — `lane.gd` reçoit
+  `mouse_spawn_pressed(is_max: bool)` sur clic gauche/droit — `PlayerView` reçoit
   le signal (player 0 uniquement) et appelle `_wheel_spawn(1)` ou `_wheel_spawn_max()`.
   `scripts/ui/radial_wheel_control.gd` (Control enfant) : `_draw()` dessine N
   segments avec `draw_colored_polygon` + `draw_arc` blanc pour le segment sélectionné,
@@ -718,8 +716,10 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
   - `_draw()` : portée discrète, socle + sommet coloré, arc de durée de vie restante.
 - `hero.gd` :
   - `_tower_spell_ids` (inclus dans `_zone_spell_ids` → smartcast / indicateur, rayon
-    de l'indicateur = clé `range`). `_clamp_cast_position()` limite le placement à la
-    moitié de lane côté base.
+    de l'indicateur = clé `range`). `_clamp_cast_position()` ne fait que borner à
+    `cast_range` ; `_is_valid_cast_position()` refuse les tours hors de la moitié de
+    ligne côté base → indicateur rouge (`zone_indicator.valid`), pose refusée sans
+    cooldown (smartcast : cercle rouge bref).
   - `_place_tower(spell, slot, pos, color, tick_interval, on_tick)` : 1 tour par type
     (`_towers[spell_id]`, l'ancienne est `remove()`), applique Maître Bâtisseur
     (`_master_builder_bonus()` : +PV et +durée, passif personnel).
@@ -748,61 +748,34 @@ La lane est **horizontale** depuis Phase 17. Les constantes sont centralisées d
 Les ennemis spawnent à **gauche** (x ≈ 80) et marchent vers la **droite** (base à x ≈ 1200).
 `base_unit.gd` : direction fallback = `Vector2.RIGHT` (était `Vector2.DOWN`).
 
-`lane.gd` expose des alias locaux (`const LANE_WIDTH: float = LaneConstants.LANE_WIDTH`, etc.)
-pour la lisibilité interne. `minimap_draw.gd` et `hero.gd` (lane_bounds default)
-utilisent directement `LaneConstants.X`.
+`LINE_SPACING = 1400` (Phase 22) : écart vertical entre deux lignes d'équipe dans le
+monde partagé — aucune portée ne déborde d'une ligne à l'autre, et une caméra centrée
+sur une ligne ne voit pas la voisine.
 
-Positions en coordonnées monde :
-- `SpawnPoint` : `(80, 180)`
-- `Base` : `(1200, 180)`
-- `Hero` (spawn) : `(1000, 180)`
+Positions (relatives à `origin` de la ligne) : `SpawnPoint (80, 180)`, `Base (1200, 180)`,
+héros à x = 1000, répartis sur la hauteur s'ils sont plusieurs. `LaneBg` couvre
+`origin → origin + (LANE_WIDTH, LANE_HEIGHT)`.
 
-`_setup_lane_layout()` (call_deferred depuis `_ready()`) positionne tous les
-éléments et attend que le viewport soit valide avant d'injecter le zoom.
+`hero.gd` : `lane_origin` + `lane_bounds` (posés par `TeamLine.add_hero`) bornent le
+héros, le placement des tours et la Charge à SA ligne.
 
-`LaneBg` (ColorRect) couvre `(0,0)` à `(LANE_WIDTH, LANE_HEIGHT)` en
-coordonnées monde. `Background` étendu (-1000 offset vertical, +2000 hauteur)
-pour couvrir la zone visible au-delà des limites.
-
-### Camera2D
-`Camera2D` ajouté comme enfant de `Hero` dans `hero.tscn` :
-- `position_smoothing_enabled = true`, `position_smoothing_speed = 5.0`
-- Limites injectées depuis `lane.gd` via `hero.setup_camera_limits()` :
-  `limit_left=0`, `limit_right=LANE_WIDTH`, `limit_top=0`,
-  `limit_bottom=LANE_HEIGHT`
-- **Zoom dynamique** : calculé dans `lane.gd._setup_lane_layout()` comme
-  `viewport_width / LANE_WIDTH` — la lane remplit toujours le viewport en
-  largeur (solo 1280/1280 = 1.0×, splitscreen 1280/1280 = 1.0×, hauteur 360px)
-  - Solo 1280×720 : caméra centrée à y=180, 180px de fond visible haut/bas.
-  - Splitscreen 1280×360 : SubViewport couvre exactement y=0–360.
-- En splitscreen : chaque SubViewport a sa propre caméra active → isolation
-  garantie sans configuration supplémentaire
-
-`hero.gd` expose `var lane_bounds: Vector2` (injecté par `lane.gd`) pour
-clamper la position du héros aux limites monde (remplace l'ancien clamp
-`get_viewport_rect().size`).
+### Caméra (Phase 22 : dans PlayerView, plus dans le héros)
+Voir `PlayerView` (section Scènes) : suit le héros dans sa ligne, bornée à la ligne
+regardée, zoom molette / croix, bascule Espace / R3 vers la ligne adverse.
+Solo 1280×720 : zoom 1, la ligne (360 px) est centrée verticalement ; splitscreen
+1280×360 : zoom 1, la ligne remplit la vue.
 
 ### Minimap
 `scenes/ui/minimap.tscn` + `scripts/ui/minimap.gd` (CanvasLayer, layer=5) +
-`scripts/ui/minimap_draw.gd` (Control enfant).
+`scripts/ui/minimap_draw.gd` (Control enfant), rendu `_draw()` rafraîchi à 10 FPS.
 
-- Ancrage bas-droit du viewport, taille fixe **280×80 px** (paysage, proportionnel à 1280×360), marge 16 px
-- **Rendu pur `_draw()`** sur le Control enfant — zéro SubViewport imbriqué
-- Rafraîchissement throttlé à 10 FPS (timer dans `minimap.gd`, appel
-  `queue_redraw()` sur le Control)
-- Normalisation monde → minimap : `world_pos / (LANE_WIDTH, LANE_HEIGHT) * MINIMAP_SIZE`
-- Spawn (point bleu) à gauche, Base (carré jaune) à droite (layout horizontal)
-- Éléments dessinés :
-  - Héros : carré blanc 6×6
-  - Ennemis de vague : carré rouge 4×4 (groupe `"lane_enemies_{player_id}"`)
-  - Unités envoyées par le joueur : carré vert 4×4 (groupe `"lane_units_{player_id}"`)
-  - Base : carré jaune 8×8
-  - Spawn (ligne bleue horizontale 12px)
-  - Rectangle semi-transparent = zone caméra visible (calculé via
-    `camera.get_screen_center_position()` + `vp_rect.size / camera.zoom`,
-    clampé aux bornes de la minimap via `Rect2.intersection()`)
-- `player_id` injecté par `lane.gd` ; la minimap ne montre que les entités
-  de sa propre lane (groupes `"lane_enemies_N"` et `"lane_units_N"`)
+- **Une rangée par ligne d'équipe** (280×74) : ligne adverse en haut, la sienne en
+  bas (une seule rangée en solo). Ancrage bas-droit.
+- Monstres de vague rouges (`line_enemies_{team}`), monstres envoyés verts
+  (`line_units_{team}`), base jaune, spawn bleu ; héros : soi en blanc, alliés en
+  bleu, adverses en orange (`heroes_team_{team}`).
+- Rectangle de la caméra de la vue (`minimap.camera`, posé par PlayerView), dessiné
+  dans la rangée de la ligne regardée.
 
 ## Zones au sol génériques (Phase 12)
 
@@ -962,7 +935,9 @@ dans une lane cible à intervalle régulier.
 ## Notes pour les phases futures
 - **Icône héros dans SpellBar** : à gauche du globe HP, avec le niveau en
   overlay.
-- **Multi-lignes / 4v4** : la structure `lane.tscn` + `PlayerState` est
-  déjà prête pour être dupliquée. SpawnPanel envoie déjà les unités dans la
-  lane adverse via `lane_{opponent_id}` group.
-- **Tours** : construction sur la lane, ciblage des ennemis, upgrades.
+- **3v3 / 4v4** : une ligne par équipe est en place (Phase 22). Reste : en 4v4,
+  **2 sous-lanes par ligne** (apparition des monstres alternée entre les deux).
+- **Multi en ligne** (bloc B) : salon (héberger / rejoindre via IP du VPN), autorité de
+  l'hôte sur le monde, chaque PC autoritaire sur le déplacement et la visée de son
+  héros, réplication des lignes. Les joueurs locaux sont aujourd'hui liés aux
+  périphériques par `player_id` (0 = clavier/souris, 1 = manette) : à découpler.

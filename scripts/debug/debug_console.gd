@@ -1,8 +1,8 @@
 extends CanvasLayer
 
 ## Console de debug — autoload "DebugConsole".
-## Disponible uniquement en build debug ET dans une partie à une seule lane
-## (solo, survie). Désactivée en splitscreen et dans le menu.
+## Disponible uniquement en build debug ET en partie (solo, survie, coop local).
+## Désactivée en splitscreen 1v1 et dans le menu. Agit sur le joueur 0.
 ## Ouvrir/fermer : touche ² (au-dessus de Tab) ou F1 ; Échap ferme.
 ## Le jeu est en pause tant que la console est ouverte.
 ## Syntaxe : "--" facultatif → "lvl+", "--lvl+5", "xp*5", "lvl=10", "ulti ulti_frenzy".
@@ -97,8 +97,9 @@ func _process(_delta: float) -> void:
 func _is_available() -> bool:
 	if not OS.is_debug_build():
 		return false
-	var tree := get_tree()
-	return tree.get_first_node_in_group("lane_0") != null and tree.get_first_node_in_group("lane_1") == null
+	# En partie (une ligne existe), sauf en 1v1 local : pas de triche en versus
+	return get_tree().get_first_node_in_group("line_0") != null \
+		and GameManager.config.mode != "splitscreen"
 
 func open() -> void:
 	_was_paused = get_tree().paused

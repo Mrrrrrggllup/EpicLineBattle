@@ -7,7 +7,6 @@ const BASE_XP: float = 20.0
 const XP_LEVEL_EXPONENT: float = 1.5
 
 var player_id: int = 0
-var current_wave: int = 0
 var gold: int = 0
 var income_level: int = 0
 var hero_level: int = 1
@@ -31,6 +30,13 @@ func _ready() -> void:
 	add_child(spell_book)
 	EventBus.spells_changed.connect(_on_spells_changed)
 	refill_monster_stock()
+
+	# Income passif : +get_income_per_tick() toutes les PASSIVE_INCOME_INTERVAL secondes
+	var income_timer := Timer.new()
+	income_timer.wait_time = PASSIVE_INCOME_INTERVAL
+	income_timer.autostart = true
+	income_timer.timeout.connect(_on_passive_income)
+	add_child(income_timer)
 
 func _process(delta: float) -> void:
 	# Recharge du stock : +1 unité toutes les `regen` secondes tant qu'il n'est pas plein
@@ -85,12 +91,6 @@ func consume_monster_send(id: StringName) -> bool:
 	stats.record_unit_sent()
 	return true
 
-	var income_timer := Timer.new()
-	income_timer.wait_time = PASSIVE_INCOME_INTERVAL
-	income_timer.autostart = true
-	income_timer.timeout.connect(_on_passive_income)
-	add_child(income_timer)
-
 ## Or gagné (kills, income) — applique le bonus Gold Rush de l'équipe.
 ## Les fractions sont conservées dans _gold_remainder pour ne rien perdre à l'arrondi.
 func add_gold(amount: int) -> void:
@@ -126,13 +126,7 @@ func add_xp(amount: float) -> void:
 func xp_required_for_level(level: int) -> float:
 	return BASE_XP * pow(level, XP_LEVEL_EXPONENT)
 
-func start_next_wave() -> int:
-	current_wave += 1
-	EventBus.wave_started.emit(player_id, current_wave)
-	return current_wave
-
 func reset() -> void:
-	current_wave = 0
 	gold = 0
 	income_level = 0
 	_gold_remainder = 0.0

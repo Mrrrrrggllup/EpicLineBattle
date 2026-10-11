@@ -1027,6 +1027,53 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 22 — Multi : une ligne par équipe (bloc A, encore en local)
+
+Décisions (2026-10) : formats 2v2 / 3v3 / 4v4 ; **une ligne par équipe, défendue par
+tous ses héros** ; les envois vont toujours dans la ligne adverse (en 4v4 : 2 sous-lanes,
+apparition alternée — à faire) ; on doit pouvoir regarder la ligne adverse. Réseau
+prévu : VPN (Radmin / Tailscale) + hôte qui fait autorité (bloc B). On vise le 2v2.
+
+### 22.A Restructuration "lignes d'équipe" (fait — à valider en jeu)
+- **`MatchConfig`** + `GameManager.setup_match()` : composition des équipes par mode
+  (`solo`, `survival`, `splitscreen` 1v1, **`coop`** = 2 joueurs locaux sur la même
+  ligne). 8 `PlayerState` (4v4 à terme).
+- **Scène unique `Match`** pour tous les modes : un monde, une **`TeamLine`** par équipe
+  (empilées, `LINE_SPACING` 1400), une **`PlayerView`** par joueur local (caméra +
+  toute son UI). Écran partagé = 2 SubViewports qui partagent le même World2D.
+  Anciennes scènes supprimées (`lane`, `main`, `splitscreen`, `survival`).
+- **Monstres et tours appartiennent à une ligne** : `BaseUnit.player_id` → `team_id` ;
+  groupes `line_{team}`, `line_enemies_{team}`, `line_units_{team}`, `heroes_team_{team}`,
+  `towers_team_{team}`. Vagues neutres et compteur de vagues par équipe (`TeamState`).
+- **Caméra dans PlayerView** (retirée du héros) : suit son héros, **Espace / R3 =
+  regarder la ligne adverse**, molette / croix = zoom. Minimap à 2 rangées (ligne adverse
+  en haut, la sienne en bas ; héros alliés bleus, adverses orange).
+- **Ligne partagée** :
+  - XP d'un kill (retour de l'utilisateur, façon Hero Line Wars) : complète pour chaque
+    héros **vivant** de l'équipe à moins de **500 px** du monstre (se cacher ou être mort
+    ne rapporte rien, un joueur peut prendre du retard) ; or : au tueur (sinon réparti).
+    Vaut aussi en solo : un monstre tué loin de soi (par une tour) ne donne pas d'XP.
+  - Vagues neutres : nombre × nombre de héros de la ligne (même pression par héros).
+  - Taunt : attire vers le héros qui l'a lancé (`get_status_source`).
+  - Regen de base, Kamikaze, minimap : tous les héros de l'équipe.
+- Menu : bouton **"Coop local (2 joueurs)"**. Console : active en solo / survie / coop.
+- **Placement des tours** (retour de test) : plus de recalage automatique au bord de la
+  zone autorisée. Hors zone, le fantôme devient rouge et la pose est refusée (pas de
+  cooldown) ; en smartcast, bref cercle rouge (`hero._is_valid_cast_position()`).
+- **Fix income passif** (cassé depuis 21.4) : la création du timer d'income s'était
+  retrouvée après le `return` de `consume_monster_send()` (insertion de code au milieu de
+  `_ready()`) → code mort, aucun or passif. Remis dans `PlayerState._ready()`. Scan de tout
+  le projet : plus aucun code inatteignable après return / break / continue.
+- À tester :
+  - **Solo / Survie** : identique à avant (une ligne, caméra, sorts, tours, envois dans
+    sa propre ligne).
+  - **Split screen 1v1** : 2 lignes empilées dans le même monde ; Espace (J1) / R3 (J2)
+    pour regarder la ligne adverse ; les envois arrivent chez l'adversaire ; minimap à
+    2 rangées.
+  - **Coop local** : les 2 héros sur la même ligne, deux fois plus de neutres, chacun
+    gagne toute l'XP, l'or au tueur ; le vote d'amélioration demande 2/2 (J2 vote à la
+    croix ←/→).
+
 ## Phase 21 — Monstres (cf. `docs/MONSTERS.md`)
 
 ### 21.5 Les 5 monstres spéciaux + roue au clic (fait — à valider)
@@ -1706,7 +1753,7 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    acté et fonctionnel hors splitscreen (états par joueur / équipe, passifs et ultis
    d'équipe, cagnotte + vote, lanes adverses, unités envoyées, console désactivée…).
    Les valeurs d'équilibrage (monstres, sorts) seront réajustées après ces tests.
-3. **Ensuite : phase polish visuel.** Sprites dédiés pour tous les monstres (neutres
+3. **Ensuite : phase polish visuel** — liste complète et formats dans `docs/ASSETS.md`. Sprites dédiés pour tous les monstres (neutres
    par type Nuée / Brutes / Siège / Élites, roster envoyable), tours, Muraille, et
    **icônes de sorts manquantes** (`assets/sprites/icons/<spell_id>.svg` : Assist,
    Fortify et les 15 ultis n'en ont pas — la SpellBar affiche le nom en attendant).

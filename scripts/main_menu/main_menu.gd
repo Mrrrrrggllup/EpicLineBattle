@@ -30,6 +30,15 @@ func _ready() -> void:
 	button_solo.pressed.connect(_on_solo_pressed)
 	button_survie.pressed.connect(_on_survie_pressed)
 	button_split.pressed.connect(_on_split_pressed)
+	# Coop local (Phase 22) : 2 joueurs (clavier + manette) sur la MÊME ligne —
+	# permet de tester le 2v2 (ligne partagée) sur un seul PC.
+	var button_coop := Button.new()
+	button_coop.text = "Coop local (2 joueurs)"
+	button_coop.custom_minimum_size = button_split.custom_minimum_size
+	_style_active_button(button_coop)
+	button_split.get_parent().add_child(button_coop)
+	button_split.get_parent().move_child(button_coop, button_split.get_index() + 1)
+	button_coop.pressed.connect(func() -> void: SceneManager.goto("coop"))
 	button_options.pressed.connect(_on_options_pressed)
 	button_quit.pressed.connect(_on_quit_pressed)
 	music_slider.value_changed.connect(_on_music_changed)

@@ -15,6 +15,7 @@ const HEALTH_BAR_SCENE: PackedScene = preload("res://scenes/ui/health_bar.tscn")
 
 var spell_id: StringName
 var owner_player_id: int = 0
+var team_id: int = 0  # ligne où la tour est posée
 var max_health: float = 50.0
 var duration: float = 30.0
 var attack_range: float = 150.0
@@ -41,7 +42,8 @@ func _ready() -> void:
 	collision_layer = COLLISION_LAYER_TOWER
 	collision_mask = 0
 	add_to_group(&"towers")
-	add_to_group("towers_%d" % owner_player_id)
+	add_to_group("towers_%d" % owner_player_id)   # tours du joueur (Bastion)
+	add_to_group("towers_team_%d" % team_id)      # tours de la ligne (Kamikaze)
 
 	var body_shape := CircleShape2D.new()
 	body_shape.radius = BODY_RADIUS
@@ -49,7 +51,7 @@ func _ready() -> void:
 	body_cs.shape = body_shape
 	add_child(body_cs)
 
-	# Détection des cibles par la physique → isolée par SubViewport (splitscreen OK)
+	# Détection des cibles par la physique (les lignes sont espacées : pas de débordement)
 	_range_area = Area2D.new()
 	_range_area.collision_layer = 0
 	_range_area.collision_mask = 6  # enemy (2) + player_unit (4)
@@ -124,7 +126,7 @@ func take_damage(amount: float, _attacker_player_id: int = -1) -> void:
 		return
 	health -= amount
 	_health_bar.set_ratio(health / max_health)
-	EventBus.damage_dealt.emit(global_position, amount, owner_player_id)
+	EventBus.damage_dealt.emit(global_position, amount, team_id)
 	modulate = Color(1.5, 0.5, 0.5, 1.0)
 	create_tween().tween_property(self, "modulate", Color.WHITE, 0.15)
 	if health <= 0.0:

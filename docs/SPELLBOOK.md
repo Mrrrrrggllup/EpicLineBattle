@@ -284,7 +284,9 @@ Règles communes des tours :
   Ne coûtent pas d'or.
 - **1 tour par type** maximum : reposer remplace l'ancienne. (Évolution prévue : +1
   tour via une amélioration de spell débloquée en montant de rang.)
-- **Placement** limité à la moitié de lane côté base (x ≥ `LANE_WIDTH / 2`).
+- **Placement** limité à la moitié de lane côté base (x ≥ `LANE_WIDTH / 2`). Hors zone :
+  fantôme de placement **rouge**, pose refusée, pas de cooldown (pas de recalage
+  automatique au bord). En smartcast : bref cercle rouge, rien n'est posé.
 - **Durée de vie** limitée + **PV** : les monstres (vague et envoyés) attaquent les
   tours à portée. Priorité de ciblage des monstres : héros > tour > base.
 - Ne bloquent pas le passage. Valeurs : rang + bonus de famille, **pas** d'ATK du héros.

@@ -33,19 +33,20 @@ func _ready() -> void:
 	var ps := GameManager.player(player_id)
 	var ts := GameManager.team_of(player_id)
 	_income_per_tick = ps.get_effective_income_per_tick()
-	_on_wave_started(player_id, ps.current_wave)
+	_on_wave_started(ts.team_id, ts.current_wave)
 	_on_base_health_changed(ts.team_id, ts.base_health, TeamState.BASE_MAX_HEALTH)
 	_on_gold_changed(player_id, ps.gold)
 	_on_hero_leveled_up(player_id, ps.hero_level)
 
-func _on_wave_started(pid: int, wave_number: int) -> void:
-	if pid != player_id:
+## Vagues : par équipe (une ligne par équipe, Phase 22)
+func _on_wave_started(tid: int, wave_number: int) -> void:
+	if tid != GameManager.team_of(player_id).team_id:
 		return
 	wave_label.text = "Wave %d" % wave_number
 	wave_timer_label.text = ""
 
-func _on_wave_countdown(pid: int, seconds_left: float) -> void:
-	if pid != player_id:
+func _on_wave_countdown(tid: int, seconds_left: float) -> void:
+	if tid != GameManager.team_of(player_id).team_id:
 		return
 	if seconds_left > 0.0:
 		wave_timer_label.text = "Prochaine vague : %ds" % [int(ceil(seconds_left))]

@@ -7,7 +7,8 @@ func _ready() -> void:
 	body_exited.connect(_on_body_exited)
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("hero_" + str(team_id)):
+	# Regen sur la base : tout héros de l'équipe (plusieurs héros par ligne)
+	if body.is_in_group("heroes_team_" + str(team_id)):
 		body._on_base = true
 		return
 	if body.is_in_group("enemies") or body.is_in_group("player_units"):
@@ -15,5 +16,5 @@ func _on_body_entered(body: Node2D) -> void:
 		GameManager.team(team_id).damage_base(1)
 
 func _on_body_exited(body: Node2D) -> void:
-	if body.is_in_group("hero_" + str(team_id)):
+	if body.is_in_group("heroes_team_" + str(team_id)):
 		body._on_base = false

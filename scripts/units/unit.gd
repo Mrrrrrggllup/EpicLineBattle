@@ -4,7 +4,7 @@ const NOVA_FX_SCRIPT: GDScript = preload("res://scripts/fx/retribution_explosion
 const HEAL_TICK: float = 0.5
 
 @export var cost: int = 10
-# Équipe qui a ENVOYÉ l'unité (≠ player_id, qui est la lane où elle se trouve).
+# Équipe qui a ENVOYÉ l'unité (≠ team_id, qui est la ligne où elle se trouve).
 # -1 = envoyée par l'IA de survie. Utilisé par Appel de la Horde.
 var sender_team_id: int = -1
 # Type de monstre du roster (MonsterRoster.IDS), renseigné à l'envoi
@@ -24,7 +24,7 @@ var _has_silenced: bool = false
 
 func _ready() -> void:
 	super()
-	add_to_group("lane_units_" + str(player_id))
+	add_to_group("line_units_" + str(team_id))
 
 func _process(delta: float) -> void:
 	super(delta)
@@ -42,7 +42,7 @@ func _tick_heal_aura(delta: float) -> void:
 		return
 	_heal_tick_left += HEAL_TICK
 	var healed := false
-	for ally in get_tree().get_nodes_in_group("lane_units_" + str(player_id)):
+	for ally in get_tree().get_nodes_in_group("line_units_" + str(team_id)):
 		if ally == self or not is_instance_valid(ally) or ally.get("sender_team_id") != sender_team_id:
 			continue
 		if global_position.distance_to(ally.global_position) <= heal_aura_radius and ally.health < ally.max_health:
@@ -56,10 +56,11 @@ func _tick_heal_aura(delta: float) -> void:
 
 func _explode() -> void:
 	_exploded = true
-	var hero := get_tree().get_first_node_in_group("hero_" + str(player_id))
-	if hero and not hero.is_dead and global_position.distance_to(hero.global_position) <= explosion_radius:
-		hero.take_damage(explosion_damage)
-	for tower in get_tree().get_nodes_in_group("towers_" + str(player_id)):
+	# Tous les héros et tours de la ligne dans le rayon (plusieurs héros par ligne)
+	for hero in get_tree().get_nodes_in_group("heroes_team_" + str(team_id)):
+		if not hero.is_dead and global_position.distance_to(hero.global_position) <= explosion_radius:
+			hero.take_damage(explosion_damage)
+	for tower in get_tree().get_nodes_in_group("towers_team_" + str(team_id)):
 		if global_position.distance_to(tower.global_position) <= explosion_radius:
 			tower.take_damage(explosion_damage)
 	_spawn_fx(explosion_radius, Color(1.0, 0.45, 0.15))

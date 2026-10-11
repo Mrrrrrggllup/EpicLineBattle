@@ -59,13 +59,5 @@ one_shot = true
 [node name="SpellTimer" type="Timer" parent="."]
 one_shot = true
 
-[node name="Camera2D" type="Camera2D" parent="."]
-position_smoothing_enabled = true
-position_smoothing_speed = 5.0
-limit_left = 0
-limit_right = 600
-limit_top = 0
-limit_bottom = 2400
-
 [node name="HealthBar" parent="." instance=ExtResource("2")]
 position = Vector2(0, -28)

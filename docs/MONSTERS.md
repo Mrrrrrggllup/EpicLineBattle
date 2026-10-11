@@ -64,6 +64,8 @@ son propriétaire.
 | Nombre par vague | `min(3 + floor(vague / 2), 12) × mult_nombre_type` | plafond sur le nombre **de base** (Nuée : jusqu'à 30), min 1 |
 | Vitesse | `base_speed × mult_vitesse_type` | plus de +5/vague |
 | Or / XP par kill | `base_reward × mult_récompense_type` | **indépendant de L** |
+| Qui reçoit l'XP | chaque héros **vivant** de l'équipe à moins de **500 px** du monstre qui meurt (XP complète pour chacun) | façon Hero Line Wars : se cacher au loin ou être mort ne rapporte rien (`enemy.XP_SHARE_RADIUS`) |
+| Qui reçoit l'or | le tueur ; sinon réparti dans l'équipe | |
 
 Monstre neutre de base (T1) :
 

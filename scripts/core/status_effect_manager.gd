@@ -37,6 +37,12 @@ func get_status_value(id: StringName) -> float:
 	var s := _find(id)
 	return s.value if s else 0.0
 
+## Joueur qui a appliqué le statut (-1 si inconnu ou absent). Ex. : le Taunt attire
+## vers le héros qui l'a lancé quand plusieurs héros partagent la ligne.
+func get_status_source(id: StringName) -> int:
+	var s := _find(id)
+	return s.source_player_id if s else -1
+
 func get_total_status_value(id: StringName) -> float:
 	var total := 0.0
 	for s in active_statuses:

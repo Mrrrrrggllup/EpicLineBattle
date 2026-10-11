@@ -1,16 +1,11 @@
-extends Node2D
+extends CanvasLayer
+
+## Panneau "Ordinateur" du mode Survie (or et income de l'IA), en bas à gauche.
+## Créé par Match quand MatchConfig.ai_opponent est vrai.
 
 var _ai_gold_label: Label
 
-func _ready() -> void:
-	var ai := $AIOpponent
-	ai.init($Lane0)
-	_build_ai_hud(ai)
-
-func _build_ai_hud(ai: Node) -> void:
-	var cl := CanvasLayer.new()
-	add_child(cl)
-
+func setup(ai: Node) -> void:
 	var panel := PanelContainer.new()
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
@@ -18,7 +13,7 @@ func _build_ai_hud(ai: Node) -> void:
 	panel.offset_top = -70.0
 	panel.offset_right = 260.0
 	panel.offset_bottom = -8.0
-	cl.add_child(panel)
+	add_child(panel)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)

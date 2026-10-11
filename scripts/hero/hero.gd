@@ -14,9 +14,12 @@ const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
 @onready var visual: ColorRect = $Visual
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var health_bar: Node2D = $HealthBar
-@onready var camera: Camera2D = $Camera2D
 
 var player_id: int = 0
+## Équipe = ligne défendue (plusieurs héros par ligne, Phase 22). Posé par TeamLine.
+var team_id: int = 0
+## Coin haut-gauche de la ligne dans le monde partagé (les lignes sont empilées).
+var lane_origin: Vector2 = Vector2.ZERO
 var health: float = 50.0
 var max_health: float = 50.0
 var speed: float = 90.0
@@ -51,8 +54,6 @@ var _shield_accumulated: float = 0.0
 var _shield_timer: Timer = null
 var _retribution_radius: float = 0.0
 var _attack_shape: CircleShape2D
-var _dpad_up_prev: bool = false
-var _dpad_down_prev: bool = false
 var _stun_label: Label
 var _frost_hit_count: int = 0
 var _attack_target: Node2D = null  # cible actuelle de l'auto-attaque (focus)
@@ -200,19 +201,10 @@ func _process(delta: float) -> void:
 			else:
 				target_pos = _zone_indicator.global_position
 		_zone_indicator.global_position = _clamp_cast_position(spell, target_pos)
+		_zone_indicator.valid = _is_valid_cast_position(spell, _zone_indicator.global_position)
 	if _ray_time_left > 0.0:
 		_update_burning_ray(delta)
-	if player_id != 1:
-		return
-	# Zoom manette : croix haut = zoom, croix bas = dézoom (R1 est réservé à l'ulti)
-	var dpad_up := Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP)
-	var dpad_down := Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN)
-	if dpad_down and not _dpad_down_prev:
-		camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
-	elif dpad_up and not _dpad_up_prev:
-		camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
-	_dpad_down_prev = dpad_down
-	_dpad_up_prev = dpad_up
+	# (Zoom caméra : géré par PlayerView depuis la Phase 22)
 
 func _physics_process(_delta: float) -> void:
 	if is_dead:
@@ -232,8 +224,9 @@ func _physics_process(_delta: float) -> void:
 	if _ray_time_left > 0.0:
 		velocity = Vector2.ZERO  # Rayon Ardent : immobile mais peut tourner
 	move_and_slide()
-	position.x = clamp(position.x, 0.0, lane_bounds.x)
-	position.y = clamp(position.y, 0.0, lane_bounds.y)
+	# Bornes de SA ligne (la TeamLine est à l'origine du monde, son contenu est décalé)
+	position.x = clamp(position.x, lane_origin.x, lane_origin.x + lane_bounds.x)
+	position.y = clamp(position.y, lane_origin.y, lane_origin.y + lane_bounds.y)
 	if player_id == 1:
 		var aim := Input.get_vector("p2_aim_left", "p2_aim_right", "p2_aim_up", "p2_aim_down")
 		if aim.length_squared() > 0.01:
@@ -242,15 +235,6 @@ func _physics_process(_delta: float) -> void:
 		visual.rotation = global_position.direction_to(get_global_mouse_position()).angle()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_id == 0 and event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
-			get_viewport().set_input_as_handled()
-			return
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.5, 0.5), Vector2(4.0, 4.0))
-			get_viewport().set_input_as_handled()
-			return
 	if _pending_zone_slot >= 0:
 		if player_id == 0 and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 			_destroy_zone_indicator()
@@ -332,10 +316,16 @@ func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 	var use_smartcast := player_id == 0 and GameSettings.smartcast
 	if use_smartcast:
 		var cast_pos := _clamp_cast_position(spell, get_global_mouse_position())
+		if not _is_valid_cast_position(spell, cast_pos):
+			# Emplacement interdit : rien n'est posé, pas de cooldown, bref signal rouge
+			_spawn_nova_fx(cast_pos, 30.0, Color(1.0, 0.15, 0.15))
+			return
 		if _cast_handlers.has(spell.id):
 			_cast_handlers[spell.id].call(spell, slot_index, cast_pos)
 	elif _pending_zone_slot == slot_index:
 		var cast_pos := _zone_indicator.global_position if is_instance_valid(_zone_indicator) else global_position
+		if not _is_valid_cast_position(spell, cast_pos):
+			return  # fantôme rouge : on reste en mode placement, pas de cooldown
 		_destroy_zone_indicator()
 		if _cast_handlers.has(spell.id):
 			_cast_handlers[spell.id].call(spell, slot_index, cast_pos)
@@ -361,14 +351,21 @@ func _destroy_zone_indicator() -> void:
 	_zone_indicator = null
 	_pending_zone_slot = -1
 
-## Position de cast d'un sort posé : clampée à cast_range, et pour les tours à la
-## moitié de lane côté base (pas de tour au spawn ennemi) + dans la lane.
+## Position de cast d'un sort posé : clampée à cast_range uniquement. La validité de
+## l'emplacement (tours) est vérifiée à part : pas de recalage automatique.
 func _clamp_cast_position(spell: SpellData, target_pos: Vector2) -> Vector2:
-	var pos := _clamp_to_range(target_pos, spell.cast_range)
-	if _tower_spell_ids.has(spell.id):
-		pos.x = clampf(pos.x, lane_bounds.x * 0.5, lane_bounds.x)
-		pos.y = clampf(pos.y, 0.0, lane_bounds.y)
-	return pos
+	return _clamp_to_range(target_pos, spell.cast_range)
+
+## Tours : seulement dans la moitié de SA ligne côté base (pas au spawn ennemi), et
+## dans la ligne. Les autres sorts posés sont valides partout dans leur portée.
+func _is_valid_cast_position(spell: SpellData, pos: Vector2) -> bool:
+	if not _tower_spell_ids.has(spell.id):
+		return true
+	var allowed := Rect2(
+		lane_origin + Vector2(lane_bounds.x * 0.5, 0.0),
+		Vector2(lane_bounds.x * 0.5, lane_bounds.y)
+	)
+	return allowed.has_point(pos)
 
 func _clamp_to_range(target_pos: Vector2, max_range: float) -> Vector2:
 	if max_range <= 0.0:
@@ -378,15 +375,14 @@ func _clamp_to_range(target_pos: Vector2, max_range: float) -> Vector2:
 		return global_position + global_position.direction_to(target_pos) * max_range
 	return target_pos
 
-## Ennemis de vague + unités envoyées présents dans la lane de CE héros.
-## Les groupes sont globaux au SceneTree : en splitscreen les deux lanes ont les
-## mêmes coordonnées, donc sans filtre player_id un sort toucherait l'autre lane.
-## (Zones/projectiles passent par la physique, isolée par SubViewport : non concernés.)
+## Ennemis de vague + unités envoyées présents dans la ligne de CE héros
+## (monstre.team_id = ligne). Les groupes sont globaux au SceneTree : sans ce filtre,
+## un sort ciblant par distance pourrait viser une autre ligne.
 func get_lane_hostiles() -> Array[Node2D]:
 	var result: Array[Node2D] = []
 	for grp in [&"enemies", &"player_units"]:
 		for body in get_tree().get_nodes_in_group(grp):
-			if is_instance_valid(body) and body.get("player_id") == player_id:
+			if is_instance_valid(body) and body.get("team_id") == team_id:
 				result.append(body)
 	return result
 
@@ -494,7 +490,7 @@ func take_damage(amount: float) -> void:
 	health = maxf(health - amount, minf(min_health, health))
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
-	EventBus.damage_dealt.emit(global_position, amount, player_id)
+	EventBus.damage_dealt.emit(global_position, amount, team_id)
 	_flash()
 	hero_took_damage.emit()
 	if health <= 0.0:
@@ -626,15 +622,6 @@ func _pick_attack_target() -> Node2D:
 	_attack_target = best
 	return best
 
-func setup_camera_limits(width: float, height: float, vp_size: Vector2) -> void:
-	camera.limit_left = 0
-	camera.limit_right = int(width)
-	camera.limit_top = 0
-	camera.limit_bottom = int(height)
-	if vp_size.x > 0.0:
-		var zoom_factor := vp_size.x / width
-		camera.zoom = Vector2(zoom_factor, zoom_factor)
-
 func _die() -> void:
 	is_dead = true
 	_on_base = false
@@ -698,7 +685,7 @@ func _cast_charge(spell: SpellData, slot_index: int) -> void:
 		if lateral <= radius:
 			stop_dist = minf(stop_dist, maxf(0.0, proj - radius * 0.5))
 
-	var target_pos := (global_position + charge_dir * stop_dist).clamp(Vector2.ZERO, lane_bounds)
+	var target_pos := (global_position + charge_dir * stop_dist).clamp(lane_origin, lane_origin + lane_bounds)
 	var travel_time := maxf(0.04, 0.15 * stop_dist / maxf(charge_dist, 1.0))
 
 	var prev_armor := armor
@@ -1140,6 +1127,7 @@ func _place_tower(spell: SpellData, slot_index: int, cast_pos: Vector2, color: C
 	var tower := Tower.new()
 	tower.spell_id = spell.id
 	tower.owner_player_id = player_id
+	tower.team_id = team_id
 	tower.max_health = SpellLibrary.get_value(spell, "tower_health", -1, self) * (1.0 + bonus)
 	tower.duration = SpellLibrary.get_value(spell, "duration", -1, self) * (1.0 + bonus)
 	tower.attack_range = SpellLibrary.get_value(spell, "range", -1, self)
