@@ -21,7 +21,12 @@ librement sur le terrain pour les intercepter.
     `local_device`) et appelle `SceneManager.start_match()`. `player_names` : pid → pseudo.
   - Signaux : `lobby_updated`, `connected_to_lobby`, `connection_failed(msg)`. Hôte
     parti → `pending_message` + retour menu.
-  - B2 : chaque PC simule encore SA partie (pas de synchronisation, étape B3).
+  - **Autorité de simulation (B3)** : `is_simulation_authority()` (= `multiplayer.is_server()`,
+    vrai hors ligne) — vagues, IA des monstres, dégâts, base, économie ne tournent que
+    là. `peer_of_player(pid)` / `player_peers` ; `make_synchronizer(props, authority,
+    interval, name)` crée un `MultiplayerSynchronizer` à ajouter comme enfant.
+  - B3a : monstres répliqués (spawner + synchroniseur), héros à double synchroniseur
+    (`OwnerSync` joueur / `HostSync` hôte). Sorts, envois, HUD des non-hôtes : B3b/B3c.
 - **SceneManager** : `goto("lobby")` → `scenes/network/lobby.tscn` ;
   `start_match(config)` lance `Match` avec une config arbitraire (utilisé par Network).
 - **DebugConsole** (`scripts/debug/debug_console.gd`, CanvasLayer layer 100,
@@ -255,8 +260,14 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
     monstres) restent donc corrects sans conversion.
   - Groupes : `line_{team}` (ligne), `base_team_{team}` (base), héros `hero_{player}` +
     `heroes_team_{team}`.
-  - `add_hero(pid, index, count)` (répartis sur la hauteur), `get_hero(pid)`,
-    `get_rect()`, `receive_monster(id, tier, sender_team)`, chiffres de dégâts
+  - **`spawn_unit(data)`** (B3a) : point d'entrée UNIQUE pour faire apparaître une unité
+    (neutre : `scene_idx`, `stats`, `choices` ; envoyée : `id`, `tier`, `sender_team` ;
+    + `pos`), sur le PC qui simule seulement. En ligne → `UnitSpawner`
+    (`MultiplayerSpawner`, `spawn_function = _build_unit`) : même unité chez tous, avec
+    un synchroniseur position / vitesse / PV.
+  - `add_hero(pid, index, count)` (répartis sur la hauteur, nommés `Hero{pid}`),
+    `get_hero(pid)`, `get_rect()`, `receive_monster(id, tier, sender_team)` (→
+    `spawn_unit`), chiffres de dégâts
     (`damage_dealt` filtré sur `line_team_id`), flash de la base au `match_ended`.
 - **`scenes/game/player_view.tscn`** + `scripts/game/player_view.gd` (`class_name PlayerView`) :
   `Camera2D` + `HUD`, `HeroSelectScreen`, `DraftScreen`, `LevelUpScreen`, `SpawnPanel`,

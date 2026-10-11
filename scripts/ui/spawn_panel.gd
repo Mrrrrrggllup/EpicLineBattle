@@ -37,6 +37,9 @@ func get_wheel_pages() -> Array:
 ## Envoie jusqu'à `count` fois ce monstre (s'arrête dès que l'or ou le stock manque).
 ## Renvoie le nombre d'envois réussis.
 func send_monster(monster_id: StringName, count: int = 1) -> int:
+	# En ligne, hors hôte : les envois passeront par une demande à l'hôte (étape B3b)
+	if not Network.is_simulation_authority():
+		return 0
 	var ps := GameManager.player(player_id)
 	var sent := 0
 	for i in count:

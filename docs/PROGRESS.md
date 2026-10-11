@@ -1033,6 +1033,37 @@ Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoind
 VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
 autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
 
+### B3a Monde partagé — seul l'hôte simule (fait — à valider)
+- Principe (B3) : l'hôte simule tout (vagues, monstres, dégâts, statuts, économie) ;
+  chaque PC a l'autorité sur la position / vitesse / visée de SON héros et enverra ses
+  intentions (sorts, envois, choix) ; les autres PC affichent. Hors ligne, Godot traite
+  le jeu comme "serveur" → `Network.is_simulation_authority()` est vrai et les modes
+  locaux sont inchangés.
+- **Monstres** : `TeamLine.spawn_unit(data)` = point d'entrée unique (vagues neutres et
+  monstres envoyés décrits par des données). En ligne, l'hôte passe par un
+  `MultiplayerSpawner` (`TeamLine/UnitSpawner`, `spawn_function = _build_unit`) → même
+  unité chez tous, avec un `MultiplayerSynchronizer` (position, vitesse, PV, 30 Hz).
+  Hors hôte : pas d'IA ni d'attaque (`BaseUnit`), barre de vie suivie depuis les PV
+  synchronisés ; disparition quand l'hôte détruit le monstre.
+- **WaveSpawner** : hôte seulement ; stats des neutres en données (`_enemy_stats()`).
+  Traits Élites (bouclier, résistance) appliqués chez l'hôte seulement.
+- **Héros** : `OwnerSync` (autorité = PC du joueur : position, vitesse, visée) +
+  `HostSync` (autorité = hôte : PV, PV max, mort). Un héros distant n'est pas déplacé
+  localement ; auto-attaques chez l'hôte seulement ; chez le propriétaire, retour au
+  point d'apparition au respawn. Archétype annoncé à tous (`hero.net_set_archetype`, RPC).
+- **Base** : arrivées des monstres gérées chez l'hôte seulement.
+- `Network.peer_of_player()`, `player_peers`, `is_simulation_authority()`,
+  `make_synchronizer()`. Lignes nommées `Line{team}`, héros `Hero{pid}` (chemins
+  identiques sur tous les PC).
+- **Pas encore (B3b / B3c)** : sorts et envois des non-hôtes (désactivés), effets
+  visuels / tours / zones de l'hôte non visibles chez les autres, animations d'attaque
+  et de mort à distance, statuts (stun / slow) sur un héros distant, or / XP / niveaux /
+  HUD des non-hôtes, fin de partie synchronisée.
+- À tester (2 instances, héberger + rejoindre 127.0.0.1, lancer) : mêmes vagues des deux
+  côtés ; chaque héros bouge chez l'autre avec son sprite ; les auto-attaques tuent les
+  monstres chez les deux ; les PV des héros et des monstres baissent pareil partout ;
+  solo / coop toujours OK.
+
 ### B2 Salon en ligne (fait — à valider)
 - Autoload **`Network`** (ENet, port 7777) : héberger / rejoindre / quitter, salon tenu
   par l'hôte (équipe auto à l'arrivée, changement d'équipe validé, 2 max par équipe,

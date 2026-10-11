@@ -39,9 +39,11 @@ var archetype: HeroArchetype:
 		archetype_loaded.emit(v)
 		if is_node_ready():
 			_recalculate_base_stats()
-			attack_timer.start()
+			if Network.is_simulation_authority():  # auto-attaques : hôte seulement
+				attack_timer.start()
 
 var status_manager: StatusEffectManager
+var _was_dead: bool = false  # en ligne, chez le propriétaire : détecte le respawn
 var _spell_timers: Array[Timer] = []
 var _cast_handlers: Dictionary = {}
 var _passive_handlers: Dictionary = {}
@@ -154,6 +156,43 @@ func _ready() -> void:
 		&"fortify_breach_tower": Color(0.8, 0.3, 0.9, 0.2),
 		&"ulti_mortar": Color(0.85, 0.35, 0.2, 0.15),
 	}
+	_setup_network()
+
+# --- Réseau (Phase 23 B3a) ---
+
+## En ligne, deux synchroniseurs :
+## - OwnerSync (autorité = PC du joueur) : position, vitesse (animations), visée ;
+## - HostSync (autorité = hôte) : PV, PV max, mort.
+## Hors hôte, pas d'auto-attaque (la simulation tourne chez l'hôte).
+func _setup_network() -> void:
+	if not Network.is_online():
+		return
+	add_child(Network.make_synchronizer(
+		[".:position", ".:velocity", "Visual:rotation"],
+		Network.peer_of_player(player_id), 0.033, "OwnerSync"))
+	add_child(Network.make_synchronizer(
+		[".:health", ".:max_health", ".:is_dead"], 1, 0.05, "HostSync"))
+	if not Network.is_simulation_authority():
+		attack_timer.stop()
+		attack_timer.autostart = false
+
+## Le joueur propriétaire annonce son archétype à tous les PC (sprite + stats).
+@rpc("any_peer", "call_local", "reliable")
+func net_set_archetype(arch_id: StringName) -> void:
+	var arch := HeroLibrary.get_by_id(arch_id)
+	if arch:
+		archetype = arch
+
+## Hors hôte : PV et mort viennent de l'hôte → barre de vie et visibilité suivent.
+## Chez le propriétaire, au respawn (mort → vivant), retour au point d'apparition
+## (c'est lui qui a l'autorité sur la position).
+func _sync_from_host_state() -> void:
+	health_bar.set_ratio(health / max_health if max_health > 0.0 else 1.0)
+	visual.visible = not is_dead
+	health_bar.visible = not is_dead
+	if _is_local() and _was_dead and not is_dead:
+		global_position = spawn_position
+	_was_dead = is_dead
 
 func _on_hero_leveled_up(pid: int, _new_level: int) -> void:
 	if pid == player_id:
@@ -189,6 +228,8 @@ func _apply_passive_bonuses() -> void:
 
 func _process(delta: float) -> void:
 	_update_status_visuals()
+	if not Network.is_simulation_authority():
+		_sync_from_host_state()
 	if _on_base and not is_dead and health < max_health:
 		health = minf(health + max_health * 0.05 * delta, max_health)
 		health_bar.set_ratio(health / max_health)
@@ -211,6 +252,10 @@ func _process(delta: float) -> void:
 	# (Zoom caméra : géré par PlayerView depuis la Phase 22)
 
 func _physics_process(_delta: float) -> void:
+	# Héros d'un autre PC (en ligne) : sa position / vitesse / visée arrivent par
+	# OwnerSync, on ne le déplace pas ici.
+	if not _is_local():
+		return
 	if is_dead:
 		velocity = Vector2.ZERO
 		return
@@ -286,6 +331,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_cast_slot(SpellBook.ULTI_SLOT)
 
 func _try_cast_slot(slot_index: int) -> void:
+	# En ligne, hors hôte : les sorts passeront par une demande à l'hôte (étape B3b)
+	if not Network.is_simulation_authority():
+		return
 	var sb := GameManager.player(player_id).spell_book
 	var spell: SpellData = sb.get_spell_in_slot(slot_index)
 	if spell == null or spell.is_passive:

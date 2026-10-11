@@ -66,6 +66,7 @@ func _ready() -> void:
 	for i in active.size():
 		var tid: int = active[i]
 		var line: TeamLine = TEAM_LINE_SCENE.instantiate()
+		line.name = "Line%d" % tid  # chemins identiques sur tous les PC (réplication)
 		line.team_id = tid
 		line.origin = Vector2(0.0, i * LaneConstants.LINE_SPACING)
 		world.add_child(line)

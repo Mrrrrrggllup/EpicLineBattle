@@ -61,9 +61,17 @@ func _ready() -> void:
 	_stun_label.position = Vector2(-8.0, -44.0)
 	_stun_label.visible = false
 	add_child(_stun_label)
+	# En ligne, hors hôte : aucune IA ni attaque — position, vitesse et PV arrivent
+	# de l'hôte (MultiplayerSynchronizer créé par TeamLine._build_unit).
+	if not Network.is_simulation_authority():
+		set_physics_process(false)
+		attack_timer.stop()
+		attack_timer.autostart = false
 
 func _process(_delta: float) -> void:
 	_update_status_visuals()
+	if not Network.is_simulation_authority():
+		health_bar.set_ratio(health / max_health if max_health > 0.0 else 1.0)
 
 func apply_knockback(direction: Vector2, force: float) -> void:
 	_knockback_velocity = direction.normalized() * force

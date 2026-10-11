@@ -24,6 +24,8 @@ var local_name: String = "Joueur"
 var local_device: int = MatchConfig.Device.KEYBOARD_MOUSE
 ## player_id (jeu) → pseudo, rempli au lancement
 var player_names: Dictionary = {}
+## player_id (jeu) → peer_id (réseau), rempli au lancement. Hors ligne : vide.
+var player_peers: Dictionary = {}
 ## Message à afficher au retour au menu (ex. "L'hôte a quitté la partie.")
 var pending_message: String = ""
 
@@ -46,6 +48,16 @@ func is_host() -> bool:
 func my_peer_id() -> int:
 	return multiplayer.get_unique_id()
 
+## Peer réseau qui contrôle ce joueur (autorité sur son héros). Hors ligne : 1.
+func peer_of_player(player_id: int) -> int:
+	return player_peers.get(player_id, 1)
+
+## Vrai sur le PC qui simule le monde : l'hôte en ligne, et toujours hors ligne
+## (Godot considère le jeu hors ligne comme "serveur"). Toute la logique de jeu
+## (monstres, dégâts, vagues, économie…) ne tourne que là (Phase 23, B3).
+func is_simulation_authority() -> bool:
+	return multiplayer.is_server()
+
 func team_members(team: int) -> Array[int]:
 	var ids: Array[int] = []
 	for peer_id in lobby:
@@ -53,6 +65,24 @@ func team_members(team: int) -> Array[int]:
 			ids.append(peer_id)
 	ids.sort()
 	return ids
+
+## Crée un MultiplayerSynchronizer à ajouter comme ENFANT du nœud à répliquer.
+## props : chemins relatifs à ce nœud (".:position", "Visual:rotation"…), répliqués
+## en continu par `authority` (peer) vers les autres, toutes les `interval` secondes.
+func make_synchronizer(props: Array, authority: int = 1, interval: float = 0.033,
+		sync_name: String = "Sync") -> MultiplayerSynchronizer:
+	var cfg := SceneReplicationConfig.new()
+	for p in props:
+		var path := NodePath(p)
+		cfg.add_property(path)
+		cfg.property_set_spawn(path, true)
+		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = sync_name
+	sync.replication_config = cfg
+	sync.replication_interval = interval
+	sync.set_multiplayer_authority(authority)
+	return sync
 
 ## L'hôte peut lancer quand chaque équipe a au moins un joueur (1v1 en ligne possible).
 func can_launch() -> bool:
@@ -97,6 +127,7 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	lobby.clear()
 	player_names.clear()
+	player_peers.clear()
 
 ## Choisir son équipe (validé par l'hôte).
 func request_team(team: int) -> void:
@@ -176,9 +207,11 @@ func _start_match(data: Dictionary) -> void:
 	var peer_to_player: Dictionary = data["peer_to_player"]
 	var my_pid: int = peer_to_player.get(my_peer_id(), 0)
 	player_names.clear()
+	player_peers.clear()
 	var lobby_at_launch: Dictionary = data["lobby"]
 	for peer_id in peer_to_player:
 		player_names[peer_to_player[peer_id]] = lobby_at_launch[peer_id]["name"]
+		player_peers[peer_to_player[peer_id]] = peer_id
 	var cfg := MatchConfig.new()
 	cfg.mode = "online"
 	cfg.teams = data["teams"]

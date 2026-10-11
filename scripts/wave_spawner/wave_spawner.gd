@@ -27,6 +27,10 @@ var enemies_to_spawn: int = 0
 var _last_countdown_second: int = -1
 
 func _ready() -> void:
+	# En ligne, seul l'hôte fait les vagues (les autres reçoivent les monstres répliqués)
+	if not Network.is_simulation_authority():
+		set_process(false)
+		return
 	spawn_timer.wait_time = time_between_spawns
 	wave_timer.wait_time = time_between_waves
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
@@ -77,31 +81,22 @@ func _defending_team_level() -> int:
 
 ## Stats du monstre neutre : base × scaling de niveau × multiplicateurs des
 ## améliorations adverses. Récompenses : selon le type, jamais selon le niveau
-## (MONSTERS.md §1). Appliqué AVANT add_child (BaseUnit._ready lit max_health).
-func _configure_enemy(enemy: Node) -> void:
-	var choices := _incoming_choices()
+## (MONSTERS.md §1). Renvoyées en {propriété: valeur} pour TeamLine.spawn_unit().
+func _enemy_stats(choices: Array[StringName]) -> Dictionary:
 	var level_mult := 1.0 + SCALING_PER_LEVEL * (_defending_team_level() - 1)
-	enemy.max_health = BASE_HEALTH * level_mult * WaveUpgrades.get_multiplier(choices, "health")
-	enemy.attack_damage = BASE_DAMAGE * level_mult * WaveUpgrades.get_multiplier(choices, "damage")
-	enemy.attack_cooldown = BASE_ATTACK_COOLDOWN
-	enemy.speed = BASE_SPEED * WaveUpgrades.get_multiplier(choices, "speed")
 	var reward_mult := WaveUpgrades.get_multiplier(choices, "reward")
-	enemy.gold_reward = maxi(1, roundi(BASE_GOLD * reward_mult))
-	enemy.xp_reward = BASE_XP * reward_mult
+	var stats := {
+		"max_health": BASE_HEALTH * level_mult * WaveUpgrades.get_multiplier(choices, "health"),
+		"attack_damage": BASE_DAMAGE * level_mult * WaveUpgrades.get_multiplier(choices, "damage"),
+		"attack_cooldown": BASE_ATTACK_COOLDOWN,
+		"speed": BASE_SPEED * WaveUpgrades.get_multiplier(choices, "speed"),
+		"gold_reward": maxi(1, roundi(BASE_GOLD * reward_mult)),
+		"xp_reward": BASE_XP * reward_mult,
+	}
 	if &"siege" in choices:
-		enemy.prioritize_towers = true
-		enemy.tower_damage_multiplier = WaveUpgrades.SIEGE_TOWER_DAMAGE_MULT
-
-## Ce qui dépend du _ready() du monstre (status_manager, sprite) : traits + visuel.
-func _apply_post_spawn_traits(enemy: Node) -> void:
-	var choices := _incoming_choices()
-	if &"elite" in choices:
-		enemy.status_manager.cc_resistance = WaveUpgrades.ELITE_CC_RESISTANCE
-		enemy.status_manager.apply_status(&"shield", INF, enemy.max_health * WaveUpgrades.ELITE_SHIELD_PERCENT, -1)
-	for c in choices:
-		var visual: Dictionary = WaveUpgrades.VISUALS.get(c, {})
-		if not visual.is_empty():
-			enemy.apply_variant_visual(visual["tint"], visual["scale"])
+		stats["prioritize_towers"] = true
+		stats["tower_damage_multiplier"] = WaveUpgrades.SIEGE_TOWER_DAMAGE_MULT
+	return stats
 
 func _on_spawn_timer_timeout() -> void:
 	_spawn_enemy()
@@ -110,13 +105,13 @@ func _on_spawn_timer_timeout() -> void:
 		spawn_timer.stop()
 		wave_timer.start()
 
+## Décrit le neutre et le confie à la ligne (qui le crée, et le réplique en ligne).
 func _spawn_enemy() -> void:
-	var scene: PackedScene = enemy_scene
-	if not enemy_scenes.is_empty():
-		scene = enemy_scenes[randi() % enemy_scenes.size()]
-	var enemy := scene.instantiate()
-	enemy.global_position = spawn_point.global_position
-	enemy.team_id = team_id
-	_configure_enemy(enemy)
-	get_parent().add_child(enemy)
-	_apply_post_spawn_traits(enemy)
+	var choices := _incoming_choices()
+	get_parent().spawn_unit({
+		"kind": "neutral",
+		"scene_idx": randi() % enemy_scenes.size() if not enemy_scenes.is_empty() else -1,
+		"stats": _enemy_stats(choices),
+		"choices": choices,
+		"pos": spawn_point.position,
+	})

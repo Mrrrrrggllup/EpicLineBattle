@@ -25,8 +25,18 @@ var heroes: Array[Node] = []
 @onready var base: Node2D = $Base
 @onready var wave_spawner: Node2D = $WaveSpawner
 
+# En ligne (Phase 23 B3) : l'hôte crée les monstres via ce spawner → copie chez tous
+var _spawner: MultiplayerSpawner = null
+var _spawn_counter: int = 0
+
 func _ready() -> void:
 	add_to_group("line_%d" % team_id)
+	if Network.is_online():
+		_spawner = MultiplayerSpawner.new()
+		_spawner.name = "UnitSpawner"
+		_spawner.spawn_function = _build_unit
+		add_child(_spawner)
+		_spawner.spawn_path = _spawner.get_path_to(self)
 	var mid_y := origin.y + LANE_HEIGHT / 2.0
 	var bg := $Background as ColorRect
 	bg.position = origin + Vector2(-2000.0, -(LaneConstants.LINE_SPACING - LANE_HEIGHT) / 2.0)
@@ -56,6 +66,7 @@ func add_hero(player_id: int, index: int, count: int) -> Node:
 	var y := origin.y + LANE_HEIGHT * float(index + 1) / float(count + 1)
 	hero.position = Vector2(origin.x + LANE_WIDTH - 280.0, y)
 	hero.spawn_position = hero.position
+	hero.name = "Hero%d" % player_id  # chemin identique sur tous les PC (réplication)
 	hero.add_to_group("hero_%d" % player_id)
 	hero.add_to_group("heroes_team_%d" % team_id)
 	add_child(hero)
@@ -72,13 +83,67 @@ func get_hero(player_id: int) -> Node:
 ## donné, envoyé par sender_team_id (-1 = IA de survie). Essaim : plusieurs unités.
 func receive_monster(monster_id: StringName, tier: int = 1, sender_team_id: int = -1) -> void:
 	for i in MonsterRoster.get_count(monster_id):
-		var unit := MonsterRoster.get_scene(monster_id).instantiate()
+		spawn_unit({
+			"kind": "monster", "id": monster_id, "tier": tier, "sender_team": sender_team_id,
+			"pos": spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-14.0, 14.0)),
+		})
+
+# --- Apparition des unités (monstres de vague et envoyés) ---
+
+## Point d'entrée UNIQUE pour faire apparaître une unité dans la ligne, à n'appeler
+## que sur le PC qui simule (hôte / hors ligne). `data` décrit entièrement l'unité :
+## - "kind" = "neutral" : "scene_idx" (WaveSpawner.enemy_scenes), "stats" {propriété:
+##   valeur}, "choices" (améliorations de vagues reçues, pour le visuel / Élites) ;
+## - "kind" = "monster" : "id", "tier", "sender_team" (roster envoyable) ;
+## - "pos" (position monde).
+## En ligne, le MultiplayerSpawner rejoue _build_unit(data) chez tous les PC.
+func spawn_unit(data: Dictionary) -> void:
+	if not Network.is_simulation_authority():
+		return
+	_spawn_counter += 1
+	data["name"] = "U%d_%d" % [team_id, _spawn_counter]
+	if _spawner:
+		_spawner.spawn(data)
+	else:
+		add_child(_build_unit(data))
+
+## Construit l'unité depuis `data` — appelé sur TOUS les PC en ligne (spawn_function).
+func _build_unit(data: Dictionary) -> Node:
+	var unit: Node
+	if data["kind"] == "neutral":
+		var scenes: Array = wave_spawner.enemy_scenes
+		var idx: int = data["scene_idx"]
+		var scene: PackedScene = scenes[idx] if idx >= 0 and idx < scenes.size() else wave_spawner.enemy_scene
+		unit = scene.instantiate()
+		var stats: Dictionary = data["stats"]
+		for prop in stats:
+			unit.set(prop, stats[prop])
 		unit.team_id = team_id
-		unit.sender_team_id = sender_team_id
-		MonsterRoster.configure(unit, monster_id, tier)
-		unit.position = spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-14.0, 14.0))
-		add_child(unit)
+		var choices: Array = data.get("choices", [])
+		for c in choices:
+			var visual: Dictionary = WaveUpgrades.VISUALS.get(c, {})
+			if not visual.is_empty():
+				unit.apply_variant_visual(visual["tint"], visual["scale"])
+		# Traits qui touchent la simulation : seulement chez l'hôte, après le _ready
+		if &"elite" in choices and Network.is_simulation_authority():
+			unit.ready.connect(_apply_elite_trait.bind(unit), CONNECT_ONE_SHOT)
+	else:
+		var monster_id: StringName = data["id"]
+		unit = MonsterRoster.get_scene(monster_id).instantiate()
+		unit.team_id = team_id
+		unit.sender_team_id = data["sender_team"]
+		MonsterRoster.configure(unit, monster_id, data["tier"])
 		MonsterRoster.apply_visual(unit, monster_id)
+	unit.name = data["name"]
+	unit.position = data["pos"]
+	if Network.is_online():
+		# Position, vitesse (animations) et PV répliqués de l'hôte vers les autres
+		unit.add_child(Network.make_synchronizer([".:position", ".:velocity", ".:health"]))
+	return unit
+
+func _apply_elite_trait(unit: Node) -> void:
+	unit.status_manager.cc_resistance = WaveUpgrades.ELITE_CC_RESISTANCE
+	unit.status_manager.apply_status(&"shield", INF, unit.max_health * WaveUpgrades.ELITE_SHIELD_PERCENT, -1)
 
 func _on_damage_dealt(world_pos: Vector2, amount: float, line_team_id: int) -> void:
 	if line_team_id != team_id or amount <= 0.0:

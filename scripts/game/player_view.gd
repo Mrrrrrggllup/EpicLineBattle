@@ -84,7 +84,10 @@ func _ready() -> void:
 # --- Flux de début de partie : héros → familles → prêt ---
 
 func _on_hero_chosen(archetype: HeroArchetype) -> void:
-	hero.archetype = archetype
+	if Network.is_online():
+		hero.net_set_archetype.rpc(archetype.id)  # tous les PC (sprite + stats)
+	else:
+		hero.archetype = archetype
 	hero_select_screen.queue_free()
 	hero_select_screen = null
 	draft_screen = $DraftScreen
