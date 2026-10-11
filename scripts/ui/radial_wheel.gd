@@ -32,12 +32,12 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if player_id == 0 and event is InputEventKey and event.pressed \
+	if PlayerInput.uses_keyboard_mouse(player_id) and event is InputEventKey and event.pressed \
 			and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
 		close()
 		get_viewport().set_input_as_handled()
 		return
-	if player_id == 0 and event is InputEventMouseButton:
+	if PlayerInput.uses_keyboard_mouse(player_id) and event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
 		if not event.pressed:
 			return
@@ -60,7 +60,7 @@ func _input(event: InputEvent) -> void:
 				_change_page(-1)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				_change_page(1)
-	elif player_id == 1 and event is InputEventJoypadButton and event.pressed:
+	elif PlayerInput.uses_gamepad(player_id) and event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
 			_change_page(-1)
 			get_viewport().set_input_as_handled()
@@ -121,7 +121,7 @@ func _process(_delta: float) -> void:
 		return
 	var center := get_viewport().get_visible_rect().size / 2.0
 	var new_index := _selected
-	if player_id == 0:
+	if PlayerInput.uses_keyboard_mouse(player_id):
 		var mouse := get_viewport().get_mouse_position()
 		if _is_on_ring(mouse):
 			new_index = _angle_to_index((mouse - center).angle())

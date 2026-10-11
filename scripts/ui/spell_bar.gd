@@ -143,7 +143,7 @@ func _build_tooltip() -> void:
 
 func _update_tooltip() -> void:
 	# Souris = joueur 0 uniquement (le joueur 2 joue à la manette)
-	if player_id != 0 or spell_book == null:
+	if not PlayerInput.uses_keyboard_mouse(player_id) or spell_book == null:
 		_hide_tooltip()
 		return
 	var mouse := get_viewport().get_mouse_position()
@@ -209,7 +209,7 @@ func _fmt_number(n: float) -> String:
 func _update_key_labels() -> void:
 	if _key_labels.is_empty():
 		return
-	var labels := GAMEPAD_LABELS if player_id == 1 else KEYBOARD_LABELS
+	var labels := GAMEPAD_LABELS if PlayerInput.uses_gamepad(player_id) else KEYBOARD_LABELS
 	for i in _key_labels.size():
 		_key_labels[i].text = labels[i]
 

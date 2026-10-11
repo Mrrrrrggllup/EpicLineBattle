@@ -6,14 +6,21 @@ extends RefCounted
 ## GameManager (états) et Match (scène).
 ##
 ## Une ligne par équipe ayant au moins un joueur ; tous les héros d'une équipe
-## défendent la même ligne. Les joueurs locaux 0 et 1 correspondent aux deux
-## périphériques (0 = clavier/souris, 1 = manette) — à découpler pour le réseau.
+## défendent la même ligne. Chaque joueur local a un périphérique (local_devices,
+## cf. PlayerInput) : l'id du joueur ne dit plus rien du périphérique.
+
+## Périphérique d'un joueur local. Défini ICI (et pas dans PlayerInput) pour éviter
+## une dépendance circulaire MatchConfig → PlayerInput → GameManager → MatchConfig.
+enum Device { KEYBOARD_MOUSE, GAMEPAD }
 
 var mode: String = "solo"
 ## teams[team_id] = ids des joueurs de l'équipe (vide = pas de ligne pour cette équipe)
 var teams: Array = [[0], []]
 ## Joueurs contrôlés sur ce PC, dans l'ordre d'affichage (écran du haut d'abord)
 var local_players: Array[int] = [0]
+## Périphérique de chaque joueur local (Device), aligné sur local_players.
+## Écran partagé : le joueur clavier/souris doit être en premier (écran du haut).
+var local_devices: Array[int] = [Device.KEYBOARD_MOUSE]
 ## Survie : une IA envoie des monstres dans la ligne de l'équipe 0
 var ai_opponent: bool = false
 ## Roue d'envoi active (désactivée en survie : le joueur n'envoie rien)
@@ -34,9 +41,11 @@ static func preset(mode_name: String) -> MatchConfig:
 		"splitscreen":  # 1v1 local : une ligne chacun
 			c.teams = [[0], [1]]
 			c.local_players = [0, 1]
+			c.local_devices = [Device.KEYBOARD_MOUSE, Device.GAMEPAD]
 		"coop":  # 2 joueurs locaux sur la MÊME ligne (test du 2v2 sur un seul PC)
 			c.teams = [[0, 1], []]
 			c.local_players = [0, 1]
+			c.local_devices = [Device.KEYBOARD_MOUSE, Device.GAMEPAD]
 	return c
 
 func player_count() -> int:

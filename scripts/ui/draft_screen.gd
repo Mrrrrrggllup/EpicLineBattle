@@ -16,7 +16,7 @@ const REQUIRED_FAMILY_COUNT: int = 3
 var player_id: int = 0:
 	set(v):
 		player_id = v
-		if v == 1 and is_node_ready():
+		if PlayerInput.uses_gamepad(v) and is_node_ready():
 			_setup_gamepad_nav()
 
 var selected_families: Array[StringName] = []
@@ -46,7 +46,7 @@ func _update_highlight() -> void:
 			btn.remove_theme_color_override("font_color")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_id != 1 or _gamepad_btns.is_empty():
+	if not PlayerInput.uses_gamepad(player_id) or _gamepad_btns.is_empty():
 		return
 	if event.is_action_pressed("ui_left"):
 		_gamepad_idx = (_gamepad_idx - 1 + _gamepad_btns.size()) % _gamepad_btns.size()

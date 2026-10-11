@@ -5,7 +5,7 @@ signal hero_chosen(archetype: HeroArchetype)
 var player_id: int = 0:
 	set(v):
 		player_id = v
-		if v == 1 and is_node_ready():
+		if PlayerInput.uses_gamepad(v) and is_node_ready():
 			_setup_gamepad_nav()
 
 var _selected_archetype: HeroArchetype = null
@@ -20,7 +20,7 @@ func _ready() -> void:
 	for archetype in HeroLibrary.get_all():
 		_add_card(archetype)
 	confirm_button.pressed.connect(_on_confirm_pressed)
-	if player_id == 1:
+	if PlayerInput.uses_gamepad(player_id):
 		_setup_gamepad_nav()
 
 func _add_card(archetype: HeroArchetype) -> void:
@@ -102,7 +102,7 @@ func _update_highlight() -> void:
 			_card_buttons[i].remove_theme_color_override("font_color")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_id != 1:
+	if not PlayerInput.uses_gamepad(player_id):
 		return
 	if event.is_action_pressed("ui_left"):
 		_gamepad_idx = (_gamepad_idx - 1 + _card_buttons.size()) % _card_buttons.size()

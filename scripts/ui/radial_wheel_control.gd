@@ -68,7 +68,7 @@ func _draw() -> void:
 		var mouse := get_viewport().get_mouse_position()
 		for i in arrows.size():
 			var r: Rect2 = arrows[i]
-			var hovered: bool = wheel.player_id == 0 and r.has_point(mouse)
+			var hovered: bool = PlayerInput.uses_keyboard_mouse(wheel.player_id) and r.has_point(mouse)
 			draw_rect(r, Color(1.0, 1.0, 1.0, 0.35 if hovered else 0.15))
 			draw_rect(r, Color(1.0, 1.0, 1.0, 0.6), false, 1.0)
 			# Triangle (pas de glyphe : la police par défaut n'a pas forcément ◀ ▶)
@@ -77,6 +77,6 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([
 				c + Vector2(7.0 * dir, 0.0), c + Vector2(-5.0 * dir, -7.0), c + Vector2(-5.0 * dir, 7.0),
 			]), Color.WHITE)
-		var hint := "molette / flèches" if wheel.player_id == 0 else "L1 / R1"
+		var hint := "L1 / R1" if PlayerInput.uses_gamepad(wheel.player_id) else "molette / flèches"
 		draw_string(font, center + Vector2(-90, RADIUS + 36.0), "%s  (%s)" % [wheel.get_page_label(), hint],
 			HORIZONTAL_ALIGNMENT_CENTER, 180, 13)

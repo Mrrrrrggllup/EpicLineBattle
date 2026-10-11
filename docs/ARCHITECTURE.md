@@ -205,7 +205,16 @@ ligne de l'équipe adverse. Toutes les lignes vivent dans **un seul monde**, emp
 verticalement ; chaque joueur peut regarder la ligne adverse.
 
 - **`MatchConfig`** (`scripts/core/match_config.gd`) : `teams[team_id]` = joueurs,
-  `local_players` (0 = clavier/souris, 1 = manette), `ai_opponent`, `spawn_enabled`.
+  `local_players` + `local_devices` (périphérique de chaque joueur local), `ai_opponent`,
+  `spawn_enabled`.
+- **`PlayerInput`** (`scripts/core/player_input.gd`, statique, étape B1) :
+  `device_of(pid)` → `MatchConfig.Device` (`KEYBOARD_MOUSE`, `GAMEPAD`) ou -1 (joueur
+  non contrôlé sur ce PC) ; l'enum est dans `MatchConfig` pour éviter une dépendance
+  circulaire MatchConfig → PlayerInput → GameManager → MatchConfig ;
+  `uses_gamepad()`, `uses_keyboard_mouse()`, `action_prefix()` ("p2_" pour la manette),
+  `primary_local_player()`. **Plus aucun code ne déduit le périphérique de l'id du
+  joueur** : héros (`_device` calculé au `_ready`, un héros non local ignore les
+  entrées), PlayerView, roue, écrans de choix, SpellBar, améliorations, console.
   `preset(mode)` : `solo` [[0],[]], `survival` (+ IA, roue off), `splitscreen`
   [[0],[1]] (1v1 local), `coop` [[0,1],[]] (2 joueurs locaux sur la même ligne).
 - **`SceneManager.goto(mode)`** → `GameManager.setup_match(MatchConfig.preset(mode))`
@@ -939,5 +948,5 @@ dans une lane cible à intervalle régulier.
   **2 sous-lanes par ligne** (apparition des monstres alternée entre les deux).
 - **Multi en ligne** (bloc B) : salon (héberger / rejoindre via IP du VPN), autorité de
   l'hôte sur le monde, chaque PC autoritaire sur le déplacement et la visée de son
-  héros, réplication des lignes. Les joueurs locaux sont aujourd'hui liés aux
-  périphériques par `player_id` (0 = clavier/souris, 1 = manette) : à découpler.
+  héros, réplication des lignes. Joueurs et périphériques sont découplés
+  (`PlayerInput`, étape B1).

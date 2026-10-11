@@ -1027,6 +1027,33 @@ confirmer que tout fonctionne ensemble sans régression.
   `_ready()` (player 0 uniquement) → `_on_wheel_mouse_spawn(is_max)` → `_wheel_spawn(1)`
   ou `_wheel_spawn_max()`. La manette (joueur 2) n'était pas affectée.
 
+## Phase 23 — Multi en ligne (bloc B)
+
+Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoindre via IP du
+VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
+autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
+
+### B1 Joueurs et périphériques découplés (fait — à valider en jeu)
+- Avant : "joueur 0 = clavier/souris, joueur 1 = manette" codé en dur partout
+  (`player_id == 0 / 1`). En réseau, chaque PC n'a qu'un joueur local, d'id quelconque.
+- `MatchConfig.local_devices` (aligné sur `local_players`) + `PlayerInput` (statique) :
+  `device_of(pid)`, `uses_gamepad()`, `uses_keyboard_mouse()`, `action_prefix()`,
+  `primary_local_player()`.
+- Remplacé dans : héros (`_device` au `_ready` ; héros non local = aucune entrée lue),
+  PlayerView, roue radiale (+ dessin), sélection de héros, draft, level up, SpellBar,
+  UI d'améliorations, écran de fin (pause par le premier joueur local), console (agit
+  sur le premier joueur local).
+- Aucun changement visible attendu. À tester : solo, survie, split screen et coop se
+  jouent exactement comme avant (clavier/souris en haut, manette en bas).
+- Fix dépendance circulaire MatchConfig → PlayerInput → GameManager : l'enum `Device`
+  est dans `MatchConfig`.
+- **Fantôme de placement privé** (retour de test) : en écran partagé, il n'apparaît que
+  dans la vue du joueur qui place — calque de visibilité privé par joueur local
+  (`PlayerInput.private_visibility_layer()`), `canvas_cull_mask` de chaque SubViewport =
+  calque 1 + son calque privé.
+- **Fantôme manette** : le stick le déplace (450 px/s à fond, `PAD_GHOST_SPEED`), le
+  relâcher le laisse en place (avant : position = héros + stick → retour au centre).
+
 ## Phase 22 — Multi : une ligne par équipe (bloc A, encore en local)
 
 Décisions (2026-10) : formats 2v2 / 3v3 / 4v4 ; **une ligne par équipe, défendue par

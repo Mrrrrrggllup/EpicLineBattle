@@ -20,6 +20,9 @@ var player_id: int = 0
 var team_id: int = 0
 ## Coin haut-gauche de la ligne dans le monde partagé (les lignes sont empilées).
 var lane_origin: Vector2 = Vector2.ZERO
+## Périphérique qui contrôle ce héros sur CE PC (MatchConfig.Device), -1 = personne
+## (héros d'un joueur distant). Calculé au _ready depuis la MatchConfig.
+var _device: int = -1
 var health: float = 50.0
 var max_health: float = 50.0
 var speed: float = 90.0
@@ -65,12 +68,15 @@ var _ray_damage_per_tick: float = 0.0
 var _ray_length: float = 0.0
 var _ray_width: float = 0.0
 const RAY_TICK: float = 0.25
+## Vitesse du fantôme de placement à la manette (stick à fond), en px/s
+const PAD_GHOST_SPEED: float = 450.0
 # Colosse (ulti Tank, transformation temporaire)
 var _colossus_timer: Timer
 var _colossus_health_bonus: float = 0.0  # ratio de PV max en plus, 0 = inactif
 var _colossus_knockback: float = 0.0
 
 func _ready() -> void:
+	_device = PlayerInput.device_of(player_id)
 	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
 	if cs and cs.shape is CircleShape2D:
 		_attack_shape = cs.shape as CircleShape2D
@@ -191,15 +197,13 @@ func _process(delta: float) -> void:
 		var sb := GameManager.player(player_id).spell_book
 		var spell: SpellData = sb.get_spell_in_slot(_pending_zone_slot)
 		var target_pos: Vector2
-		if player_id == 0:
+		if not _uses_pad():
 			target_pos = get_global_mouse_position()
 		else:
+			# Manette : le stick DÉPLACE le fantôme (vitesse ∝ inclinaison) ; relâcher le
+			# laisse sur place (avant : position = héros + stick → retour au centre).
 			var aim := Input.get_vector("p2_aim_left", "p2_aim_right", "p2_aim_up", "p2_aim_down")
-			if aim.length_squared() > 0.01:
-				var range_limit := spell.cast_range if spell.cast_range > 0.0 else 200.0
-				target_pos = global_position + aim * range_limit
-			else:
-				target_pos = _zone_indicator.global_position
+			target_pos = _zone_indicator.global_position + aim * PAD_GHOST_SPEED * delta
 		_zone_indicator.global_position = _clamp_cast_position(spell, target_pos)
 		_zone_indicator.valid = _is_valid_cast_position(spell, _zone_indicator.global_position)
 	if _ray_time_left > 0.0:
@@ -215,11 +219,13 @@ func _physics_process(_delta: float) -> void:
 		move_and_slide()
 		return
 	var effective_speed := speed * (1.0 - status_manager.get_status_value(&"slow"))
-	var prefix := "p2_" if player_id == 1 else ""
-	var input_vector := Input.get_vector(
-		prefix + "move_left", prefix + "move_right",
-		prefix + "move_up", prefix + "move_down"
-	)
+	var input_vector := Vector2.ZERO
+	if _is_local():  # un héros distant (réseau) ne lit pas les entrées de ce PC
+		var prefix := _input_prefix()
+		input_vector = Input.get_vector(
+			prefix + "move_left", prefix + "move_right",
+			prefix + "move_up", prefix + "move_down"
+		)
 	velocity = input_vector * effective_speed
 	if _ray_time_left > 0.0:
 		velocity = Vector2.ZERO  # Rayon Ardent : immobile mais peut tourner
@@ -227,31 +233,47 @@ func _physics_process(_delta: float) -> void:
 	# Bornes de SA ligne (la TeamLine est à l'origine du monde, son contenu est décalé)
 	position.x = clamp(position.x, lane_origin.x, lane_origin.x + lane_bounds.x)
 	position.y = clamp(position.y, lane_origin.y, lane_origin.y + lane_bounds.y)
-	if player_id == 1:
+	if _uses_pad():
 		var aim := Input.get_vector("p2_aim_left", "p2_aim_right", "p2_aim_up", "p2_aim_down")
 		if aim.length_squared() > 0.01:
 			visual.rotation = aim.angle()
-	else:
+	elif _is_local():
 		visual.rotation = global_position.direction_to(get_global_mouse_position()).angle()
 
+# --- Périphérique (PlayerInput, calculé une fois au _ready) ---
+
+func _is_local() -> bool:
+	return _device != -1
+
+func _uses_pad() -> bool:
+	return _device == MatchConfig.Device.GAMEPAD
+
+func _uses_kbm() -> bool:
+	return _device == MatchConfig.Device.KEYBOARD_MOUSE
+
+func _input_prefix() -> String:
+	return "p2_" if _uses_pad() else ""
+
 func _unhandled_input(event: InputEvent) -> void:
+	if not _is_local():
+		return
 	if _pending_zone_slot >= 0:
-		if player_id == 0 and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		if _uses_kbm() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 			_destroy_zone_indicator()
 			get_viewport().set_input_as_handled()
 			return
-		if player_id == 1 and event.is_action_pressed("p2_modifier"):
+		if _uses_pad() and event.is_action_pressed("p2_modifier"):
 			_destroy_zone_indicator()
 			return
 	if is_dead:
 		return
 	if status_manager.has_status(&"stun"):
 		return
-	if player_id == 0 and event is InputEventKey and Input.is_key_pressed(KEY_CTRL):
+	if _uses_kbm() and event is InputEventKey and Input.is_key_pressed(KEY_CTRL):
 		return
-	if player_id == 1 and (Input.is_action_pressed("p2_modifier") or Input.is_action_pressed("p2_wheel_open")):
+	if _uses_pad() and (Input.is_action_pressed("p2_modifier") or Input.is_action_pressed("p2_wheel_open")):
 		return
-	var prefix := "p2_" if player_id == 1 else ""
+	var prefix := _input_prefix()
 	if event.is_action_pressed(prefix + "spell_1"):
 		_try_cast_slot(0)
 	elif event.is_action_pressed(prefix + "spell_2"):
@@ -313,7 +335,7 @@ func get_silenced_slot() -> int:
 func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 	if not _spell_timers[slot_index].is_stopped():
 		return
-	var use_smartcast := player_id == 0 and GameSettings.smartcast
+	var use_smartcast := _uses_kbm() and GameSettings.smartcast
 	if use_smartcast:
 		var cast_pos := _clamp_cast_position(spell, get_global_mouse_position())
 		if not _is_valid_cast_position(spell, cast_pos):
@@ -336,11 +358,13 @@ func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 
 func _create_zone_indicator(spell: SpellData) -> void:
 	var ind: Node2D = preload("res://scripts/ui/zone_indicator.gd").new()
+	# Visible uniquement dans la vue de ce joueur (écran partagé : monde commun)
+	ind.visibility_layer = PlayerInput.private_visibility_layer(player_id)
 	# Zones : "radius" ; tours : "range" (portée de la tour)
 	ind.radius = spell.base_values.get("radius", spell.base_values.get("range", 60.0))
 	ind.color = _zone_indicator_colors.get(spell.id, Color(1.0, 1.0, 1.0, 0.25))
 	ind.global_position = _clamp_cast_position(
-		spell, get_global_mouse_position() if player_id == 0 else global_position
+		spell, get_global_mouse_position() if _uses_kbm() else global_position
 	)
 	get_parent().add_child(ind)
 	_zone_indicator = ind

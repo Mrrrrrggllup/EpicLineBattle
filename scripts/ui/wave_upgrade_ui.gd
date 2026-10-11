@@ -204,7 +204,7 @@ func _build_toast() -> void:
 func _update_vote_button_labels() -> void:
 	var accept := _vote_buttons.get_child(0) as Button
 	var refuse := _vote_buttons.get_child(1) as Button
-	if player_id == 1:
+	if PlayerInput.uses_gamepad(player_id):
 		accept.text = "← Valider"
 		refuse.text = "Refuser →"
 	else:
@@ -217,7 +217,7 @@ func _refresh_status() -> void:
 	var mine := GameManager.team_of(player_id)
 	var opp := GameManager.opponent_team_of(player_id)
 	var incoming := WaveUpgrades.describe(opp.wave_tier, opp.wave_choices) if opp else "T1"
-	var key := "Select" if player_id == 1 else "U"
+	var key := "Select" if PlayerInput.uses_gamepad(player_id) else "U"
 	_status_label.text = "Vagues reçues : %s\nVos vagues : %s  ·  Vos monstres : T%d  [%s]" % [
 		incoming, WaveUpgrades.describe(mine.wave_tier, mine.wave_choices),
 		GameManager.player(player_id).monster_tier, key]
@@ -280,7 +280,7 @@ func _update_gamepad_highlight() -> void:
 	var buttons := _selectable_buttons()
 	_gamepad_idx = clampi(_gamepad_idx, 0, buttons.size() - 1)
 	for i in buttons.size():
-		var selected := player_id == 1 and i == _gamepad_idx
+		var selected := PlayerInput.uses_gamepad(player_id) and i == _gamepad_idx
 		buttons[i].modulate = Color(1.3, 1.2, 0.6) if selected else Color.WHITE
 
 func toggle_panel() -> void:
@@ -356,7 +356,7 @@ func _on_vote_resolved(team_id: int, success: bool, message: String) -> void:
 # --- Input (joueur 0 = clavier/souris, joueur 1 = manette) ---
 
 func _input(event: InputEvent) -> void:
-	if player_id == 0:
+	if PlayerInput.uses_keyboard_mouse(player_id):
 		_handle_keyboard(event)
 	else:
 		_handle_gamepad(event)

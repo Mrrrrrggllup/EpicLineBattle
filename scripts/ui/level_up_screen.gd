@@ -43,7 +43,7 @@ func show_choices(level: int, choices: Array[SpellData]) -> void:
 	hide_button.text = "[ Masquer ]"
 	visible = true
 	_gamepad_cards.clear()
-	if player_id == 1 and not visible_cards.is_empty():
+	if PlayerInput.uses_gamepad(player_id) and not visible_cards.is_empty():
 		for card in visible_cards:
 			_gamepad_cards.append(card)
 		_gamepad_idx = 0
@@ -58,7 +58,7 @@ func _update_highlight() -> void:
 			btn.remove_theme_color_override("font_color")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_id != 1 or not visible or _gamepad_cards.is_empty():
+	if not PlayerInput.uses_gamepad(player_id) or not visible or _gamepad_cards.is_empty():
 		return
 	if event.is_action_pressed("ui_left"):
 		_gamepad_idx = (_gamepad_idx - 1 + _gamepad_cards.size()) % _gamepad_cards.size()

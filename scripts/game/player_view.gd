@@ -55,7 +55,7 @@ func _ready() -> void:
 	if spawn_enabled:
 		radial_wheel.player_id = player_id
 		radial_wheel.process_mode = Node.PROCESS_MODE_ALWAYS
-		if player_id == 0:
+		if PlayerInput.uses_keyboard_mouse(player_id):
 			radial_wheel.mouse_spawn_pressed.connect(_on_wheel_mouse_spawn)
 	else:
 		radial_wheel.process_mode = Node.PROCESS_MODE_DISABLED
@@ -145,7 +145,7 @@ func _process(_delta: float) -> void:
 			_zoom_initialized = true
 			_update_camera(true)
 	_update_camera(false)
-	if player_id == 1:
+	if PlayerInput.uses_gamepad(player_id):
 		_poll_gamepad_camera()
 
 func _viewed_line() -> TeamLine:
@@ -202,9 +202,9 @@ func _on_match_ended(_winning_team_id: int) -> void:
 # --- Entrées propres à la vue (roue, rank up, caméra) ---
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player_id == 0:
+	if PlayerInput.uses_keyboard_mouse(player_id):
 		_handle_keyboard_mouse(event)
-	else:
+	elif PlayerInput.uses_gamepad(player_id):
 		_handle_gamepad(event)
 
 func _handle_keyboard_mouse(event: InputEvent) -> void:

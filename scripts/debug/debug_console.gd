@@ -2,13 +2,16 @@ extends CanvasLayer
 
 ## Console de debug — autoload "DebugConsole".
 ## Disponible uniquement en build debug ET en partie (solo, survie, coop local).
-## Désactivée en splitscreen 1v1 et dans le menu. Agit sur le joueur 0.
+## Désactivée en splitscreen 1v1 et dans le menu. Agit sur le premier joueur local.
 ## Ouvrir/fermer : touche ² (au-dessus de Tab) ou F1 ; Échap ferme.
 ## Le jeu est en pause tant que la console est ouverte.
 ## Syntaxe : "--" facultatif → "lvl+", "--lvl+5", "xp*5", "lvl=10", "ulti ulti_frenzy".
 
 const HISTORY_MAX: int = 30
-const PLAYER_ID: int = 0
+## Joueur sur lequel agit la console : le premier joueur local de ce PC.
+var PLAYER_ID: int:
+	get:
+		return PlayerInput.primary_local_player()
 
 var _panel: PanelContainer
 var _log: RichTextLabel

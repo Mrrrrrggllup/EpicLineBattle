@@ -55,6 +55,11 @@ func _ready() -> void:
 	if _split:
 		for i in range(1, view_parents.size()):
 			(view_parents[i] as SubViewport).world_2d = _top_viewport.world_2d
+		# Chaque vue ne dessine que le calque commun (1) + le calque privé de son joueur
+		# (ex. fantôme de placement visible uniquement par celui qui place)
+		for i in view_parents.size():
+			var pid: int = cfg.local_players[i]
+			(view_parents[i] as SubViewport).canvas_cull_mask = 1 | PlayerInput.private_visibility_layer(pid)
 
 	# Une ligne par équipe active, empilées ; tous les héros de l'équipe dessus
 	var active := cfg.active_team_ids()

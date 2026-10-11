@@ -34,7 +34,7 @@ func _show_result(winning_team_id: int) -> void:
 	units_sent_value.text = "%d" % stats.units_sent
 	duration_value.text = stats.format_duration()
 	visible = true
-	if player_id == 0:
+	if player_id == PlayerInput.primary_local_player():
 		get_tree().paused = true
 
 func _on_restart() -> void:
