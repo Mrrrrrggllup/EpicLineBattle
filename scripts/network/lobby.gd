@@ -19,6 +19,7 @@ var _team_lists: Array[VBoxContainer] = []
 var _team_buttons: Array[Button] = []
 var _launch_button: Button
 var _room_status: Label
+var _room_message: Label  # message au retour de partie (ex. partie arrêtée)
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -38,7 +39,13 @@ func _ready() -> void:
 	Network.lobby_updated.connect(_refresh_room)
 	Network.connected_to_lobby.connect(_show_room)
 	Network.connection_failed.connect(_on_connection_failed)
-	_show_connect()
+	# Retour de partie (B3c) : toujours connecté → directement dans le salon
+	if Network.is_online() and Network.lobby.has(Network.my_peer_id()):
+		_show_room()
+		_room_message.text = Network.pending_message
+		Network.pending_message = ""
+	else:
+		_show_connect()
 
 # --- Construction ---
 
@@ -122,6 +129,10 @@ func _build_room_box(parent: Control) -> void:
 
 	_room_status = _label("")
 	_room_box.add_child(_room_status)
+	_room_message = _label("")
+	_room_message.add_theme_color_override("font_color", Color(1.0, 0.75, 0.4))
+	_room_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_room_box.add_child(_room_message)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)

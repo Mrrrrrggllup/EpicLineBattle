@@ -81,11 +81,14 @@ func get_hero(player_id: int) -> Node:
 	return null
 
 ## Fait apparaître dans CETTE ligne un monstre du roster (MonsterRoster), au palier
-## donné, envoyé par sender_team_id (-1 = IA de survie). Essaim : plusieurs unités.
-func receive_monster(monster_id: StringName, tier: int = 1, sender_team_id: int = -1) -> void:
+## donné, envoyé par sender_team_id / sender_player_id (-1 = IA de survie, pas de
+## joueur à créditer). Essaim : plusieurs unités.
+func receive_monster(monster_id: StringName, tier: int = 1, sender_team_id: int = -1,
+		sender_player_id: int = -1) -> void:
 	for i in MonsterRoster.get_count(monster_id):
 		spawn_unit({
 			"kind": "monster", "id": monster_id, "tier": tier, "sender_team": sender_team_id,
+			"sender_player": sender_player_id,
 			"pos": spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-14.0, 14.0)),
 		})
 
@@ -141,6 +144,7 @@ func _build_unit(data: Dictionary) -> Node:
 		unit = MonsterRoster.get_scene(monster_id).instantiate()
 		unit.team_id = team_id
 		unit.sender_team_id = data["sender_team"]
+		unit.sender_player_id = data.get("sender_player", -1)
 		MonsterRoster.configure(unit, monster_id, data["tier"])
 		MonsterRoster.apply_visual(unit, monster_id)
 	unit.name = data["name"]
@@ -182,6 +186,9 @@ func _build_fireball(data: Dictionary) -> Node:
 	fireball.speed = data["speed"]
 	fireball.name = data["name"]
 	fireball.position = data["pos"]
+	if Network.is_online():
+		# Corrige la dérive, et rend l'apparition soumise à la visibilité (scène prête)
+		fireball.add_child(Network.make_synchronizer([".:position"], 1, 0.1))
 	return fireball
 
 func _apply_elite_trait(unit: Node) -> void:

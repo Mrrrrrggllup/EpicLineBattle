@@ -1033,7 +1033,53 @@ Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoind
 VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
 autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
 
-### B3b Actions des non-hôtes + états miroirs (fait — à valider)
+### B3c Robustesse réseau + tableau de fin (fait — à valider)
+- **Déconnexion d'un joueur** (pas l'hôte) :
+  - pause chez tous, avec le bandeau « X s'est déconnecté — reconnexion possible
+    encore N s » (60 s, `Match.RECONNECT_TIME`).
+  - Le joueur revient par Multijoueur → Rejoindre avec le **même pseudo** : l'hôte lui
+    rend sa place (`Network._try_rejoin`) et lui renvoie l'état complet (joueurs,
+    équipes). Il récupère son héros et ses sorts sans refaire la sélection ; monstres,
+    tours et héros lui arrivent via les synchroniseurs.
+  - Délai écoulé : l'hôte choisit **« Continuer sans X »** (héros et tours retirés ;
+    une équipe vidée perd) ou **« Arrêter la partie »** (retour au salon pour tous,
+    avec un message). Les autres voient « l'hôte décide… ».
+  - Marche aussi pendant la sélection de héros / le draft. Plus de pause ni de
+    reconnexion une fois la partie finie.
+- **Hôte parti / connexion perdue** : retour au menu avec un message (inchangé). La
+  coupure est détectée en 3 à 10 s au lieu de 30 s maxi (`set_timeout` ENet).
+- **Réplication seulement vers les PC prêts** :
+  - `Network.scene_ready_peers` (diffusé par l'hôte) sert de filtre de visibilité à
+    TOUS les synchroniseurs (`make_synchronizer`, toujours actifs même en pause) ;
+  - rien n'est envoyé à un PC dont la scène de partie n'est pas chargée, ce qui
+    permet la reprise en cours de partie ;
+  - les boules de feu ont un synchroniseur (position) pour en profiter.
+- **Démarrage / pause** : `Match._net_status` (hôte → tous) décide si la partie tourne
+  (tous prêts et personne de déconnecté) ; il remplace `_net_begin`.
+- **Écran de fin** : tableau de TOUS les joueurs par équipe (résultat de l'équipe,
+  joueur local en jaune, « (parti) ») — Joueur, Héros, Niv, Kills, Morts, Dégâts,
+  Subis, Soins, Or, Envois, Base.
+  - Nouvelles stats (`MatchStats`) : morts, soins réellement rendus (crédités au
+    soigneur : Sanctuaire, Soin de Masse, Fontaine…), or gagné, PV de base retirés
+    par ses envois (`sender_player_id` sur les monstres envoyés).
+  - Kills et dégâts comptés sur TOUS les monstres (`BaseUnit`), plus seulement les
+    neutres.
+  - En ligne : l'hôte a **« Retour au salon »** (connexion gardée, revanche
+    immédiate) ; chacun peut « Quitter ».
+- Limites :
+  - choix de level up non faits au moment de la coupure perdus à la reprise ;
+  - effets visuels éphémères en cours (zones, novas) non revus par celui qui revient ;
+  - le héros revient à son point d'apparition.
+- À tester (2-3 instances) :
+  - fermer un client en partie → pause + compte à rebours ; le relancer et rejoindre
+    avec le même pseudo → reprise (or, niveau, sorts, monstres visibles) ;
+  - laisser expirer → les deux choix de l'hôte ;
+  - déconnexion pendant le draft ;
+  - fermer l'hôte → les clients retournent au menu en ~10 s ;
+  - fin de partie : tableau, puis Retour au salon et relancer ;
+  - solo / coop : tableau correct, Rejouer OK.
+
+### B3b Actions des non-hôtes + états miroirs (fait — validé)
 - **États miroirs** : l'hôte fait foi, les autres PC gardent une copie lue par l'UI
   (aucun écran modifié).
   - `PlayerState` : toutes les 0,1 s, si l'état a changé, l'hôte envoie or, income,

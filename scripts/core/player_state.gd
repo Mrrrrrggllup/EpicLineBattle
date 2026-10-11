@@ -134,7 +134,7 @@ func _spawn_in_target_line(monster_id: StringName) -> void:
 	if target == null:
 		target = get_tree().get_first_node_in_group("line_%d" % my_team)
 	if target:
-		target.receive_monster(monster_id, monster_tier, my_team)
+		target.receive_monster(monster_id, monster_tier, my_team, player_id)
 
 ## Paie un envoi : or, +income (cost/10), stock −1, stats. false si impossible.
 func consume_monster_send(id: StringName) -> bool:
@@ -154,6 +154,7 @@ func add_gold(amount: int) -> void:
 	var whole := floori(boosted)
 	_gold_remainder = boosted - whole
 	gold += whole
+	stats.record_gold(whole)
 	EventBus.gold_changed.emit(player_id, gold)
 
 func get_gold_multiplier() -> float:
@@ -231,41 +232,50 @@ func _in_match() -> bool:
 func _net_push_state() -> void:
 	if not _in_match():
 		return
+	var state := _net_state()
+	if state == _net_last:
+		return
+	_net_last = state
+	_net_apply.rpc(state, false)
+
+## Hôte : état complet pour un joueur qui revient en cours de partie (B3c).
+func send_full_state_to(peer_id: int) -> void:
+	if _in_match():
+		_net_apply.rpc_id(peer_id, _net_state(), true)
+
+func _net_state() -> Dictionary:
 	var progress := {}
 	for id in _stock_progress:
 		progress[id] = snappedf(_stock_progress[id], 0.25)
-	var state := {
+	return {
 		"gold": gold, "income": income_level, "level": hero_level,
 		"xp": snappedf(hero_xp, 0.01), "tier": monster_tier,
 		"stock": monster_stock.duplicate(), "progress": progress,
 		"spells": spell_book.net_export(),
-		"stats": [snappedf(stats.damage_dealt, 1.0), snappedf(stats.damage_taken, 1.0),
-			stats.kills, stats.units_sent],
+		"stats": stats.to_dict(),
 	}
-	if state == _net_last:
-		return
-	_net_last = state
-	_net_apply.rpc(state)
 
 ## Hors hôte : copie l'état de l'hôte et émet les signaux de ce qui a changé (HUD,
-## SpellBar, écran de level up, UI des améliorations…).
+## SpellBar, écran de level up, UI des améliorations…). full = état complet envoyé à
+## un joueur qui revient : niveaux repris tels quels, sans rouvrir de choix de sort.
 @rpc("authority", "reliable")
-func _net_apply(state: Dictionary) -> void:
+func _net_apply(state: Dictionary, full: bool) -> void:
 	if gold != state["gold"]:
 		gold = state["gold"]
 		EventBus.gold_changed.emit(player_id, gold)
-	var income_changed: bool = income_level != state["income"]
+	var income_changed: bool = full or income_level != state["income"]
 	income_level = state["income"]
 	var old_level := hero_level
 	var old_xp := hero_xp
 	hero_level = state["level"]
 	hero_xp = state["xp"]
 	# Un signal par niveau gagné : chacun ouvre son choix de sort chez le propriétaire
-	for lvl in range(old_level + 1, hero_level + 1):
-		EventBus.hero_leveled_up.emit(player_id, lvl)
+	if not full:
+		for lvl in range(old_level + 1, hero_level + 1):
+			EventBus.hero_leveled_up.emit(player_id, lvl)
 	if hero_level != old_level or not is_equal_approx(hero_xp, old_xp):
 		EventBus.hero_xp_changed.emit(player_id, hero_xp, xp_required_for_level(hero_level), hero_level)
-	if monster_tier != state["tier"]:
+	if full or monster_tier != state["tier"]:
 		monster_tier = state["tier"]
 		EventBus.monster_tier_changed.emit(player_id, monster_tier)
 	# Clés remises en StringName (les ids du roster sont des StringName)
@@ -275,11 +285,7 @@ func _net_apply(state: Dictionary) -> void:
 	_stock_progress = {}
 	for id in state["progress"]:
 		_stock_progress[StringName(id)] = state["progress"][id]
-	var s: Array = state["stats"]
-	stats.damage_dealt = s[0]
-	stats.damage_taken = s[1]
-	stats.kills = s[2]
-	stats.units_sent = s[3]
+	stats.from_dict(state["stats"])
 	spell_book.net_import(state["spells"])
 	if income_changed:
 		EventBus.income_changed.emit(player_id, get_effective_income_per_tick())

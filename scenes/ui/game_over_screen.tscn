@@ -17,79 +17,34 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -200.0
-offset_right = 220.0
-offset_bottom = 200.0
-theme_override_constants/separation = 20
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 52
+theme_override_font_sizes/font_size = 44
 horizontal_alignment = 1
 text = "VICTOIRE"
 
-[node name="StatsGrid" type="GridContainer" parent="VBox"]
+[node name="DurationLabel" type="Label" parent="VBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 32
-theme_override_constants/v_separation = 10
-columns = 2
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+text = "Durée : 0m 00s"
 
-[node name="LblDmgDealt" type="Label" parent="VBox/StatsGrid"]
+[node name="ScoreGrid" type="GridContainer" parent="VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Dégâts infligés"
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 6
+columns = 11
 
-[node name="DmgDealtValue" type="Label" parent="VBox/StatsGrid"]
+[node name="HintLabel" type="Label" parent="VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-horizontal_alignment = 2
-text = "0"
-
-[node name="LblDmgTaken" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Dégâts subis"
-
-[node name="DmgTakenValue" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-horizontal_alignment = 2
-text = "0"
-
-[node name="LblKills" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Kills"
-
-[node name="KillsValue" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-horizontal_alignment = 2
-text = "0"
-
-[node name="LblUnits" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Unités envoyées"
-
-[node name="UnitsSentValue" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-horizontal_alignment = 2
-text = "0"
-
-[node name="LblDuration" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Durée"
-
-[node name="DurationValue" type="Label" parent="VBox/StatsGrid"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-horizontal_alignment = 2
-text = "0m 00s"
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+text = ""
 
 [node name="HButtons" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
@@ -101,6 +56,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(140, 44)
 theme_override_font_sizes/font_size = 18
 text = "Rejouer"
+
+[node name="LobbyButton" type="Button" parent="VBox/HButtons"]
+layout_mode = 2
+custom_minimum_size = Vector2(180, 44)
+theme_override_font_sizes/font_size = 18
+text = "Retour au salon"
 
 [node name="MenuButton" type="Button" parent="VBox/HButtons"]
 layout_mode = 2

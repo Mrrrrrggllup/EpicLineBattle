@@ -723,12 +723,16 @@ func _cleave(main_target: Node, hit_pos: Vector2, dmg: float) -> void:
 func _current_attack_interval() -> float:
 	return attack_cooldown / (1.0 + status_manager.get_status_value(&"attack_speed_buff"))
 
-func _heal(amount: float) -> void:
+## Soin reçu. healer_id = joueur crédité dans les stats de fin (-1 = soi-même).
+func _heal(amount: float, healer_id: int = -1) -> void:
 	if is_dead or amount <= 0.0:
 		return
-	health = minf(health + amount, max_health)
+	var healed := minf(amount, max_health - health)
+	health += healed
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	if healed > 0.0:
+		GameManager.player(healer_id if healer_id >= 0 else player_id).stats.record_healing(healed)
 
 # Frappes Givrantes (passif d'équipe Assist) : toutes les N auto-attaques réussies,
 # onde de givre centrée sur la cible. slow_percent cumulé sur l'équipe et plafonné ;
@@ -786,6 +790,7 @@ func _pick_attack_target() -> Node2D:
 
 func _die() -> void:
 	is_dead = true
+	GameManager.player(player_id).stats.record_death()
 	_on_base = false
 	if _shield_timer != null:
 		_shield_timer.queue_free()
@@ -903,10 +908,7 @@ func _cast_taunt(spell: SpellData, slot_index: int) -> void:
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_flash_heal(spell: SpellData, slot_index: int) -> void:
-	var amount := SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05
-	health = minf(health + amount, max_health)
-	health_bar.set_ratio(health / max_health)
-	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	_heal(SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05)
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -922,10 +924,8 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 		player_id,
 		Color(0.2, 0.9, 0.3, 0.3),
 		func(body: Node) -> void:
-			if body.get("player_id") == pid and not body.get("is_dead"):
-				body.health = minf(body.health + heal, body.max_health)
-				body.health_bar.set_ratio(body.health / body.max_health)
-				EventBus.hero_health_changed.emit(pid, body.health, body.max_health)
+			if body.get("player_id") == pid:
+				body._heal(heal, pid)
 	)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -948,10 +948,7 @@ func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
 	for body in targets:
 		NetFx.flash(body, Color(0.8, 0.2, 1.0, 1.0), 0.3)
 		body.take_damage(dmg_per, player_id)
-	var heal := SpellLibrary.get_value(spell, "heal_per_target", -1, self) * targets.size() + max_health * 0.05
-	health = minf(health + heal, max_health)
-	health_bar.set_ratio(health / max_health)
-	EventBus.hero_health_changed.emit(player_id, health, max_health)
+	_heal(SpellLibrary.get_value(spell, "heal_per_target", -1, self) * targets.size() + max_health * 0.05)
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -1168,7 +1165,7 @@ func _cast_mass_heal(spell: SpellData, slot_index: int) -> void:
 		var ally := get_tree().get_first_node_in_group("hero_%d" % pid)
 		if ally == null or ally.is_dead:
 			continue
-		ally._heal(ally.max_health * pct)
+		ally._heal(ally.max_health * pct, player_id)
 		ally._spawn_nova_fx(ally.global_position, 70.0, Color(0.3, 1.0, 0.4))
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -1196,7 +1193,7 @@ func _cast_fountain_of_life(spell: SpellData, slot_index: int, cast_pos: Vector2
 		func(body: Node) -> void:
 			if body.is_in_group(&"hero"):
 				if body.get("player_id") in ally_ids:
-					body._heal(heal_per_tick + body.max_health * 0.05)
+					body._heal(heal_per_tick + body.max_health * 0.05, pid)
 			else:
 				body.take_damage(dmg, pid)
 	)

@@ -83,6 +83,11 @@ func _ready() -> void:
 	hero_select_screen.player_id = player_id
 	hero_select_screen.hero_chosen.connect(_on_hero_chosen)
 	$DraftScreen.visible = false
+	# Retour dans une partie en ligne (B3c) : héros et draft déjà choisis
+	if Network.rejoin_info.get("setup_done", false):
+		hero_select_screen.queue_free()
+		hero_select_screen = null
+		setup_finished.emit.call_deferred(player_id)
 
 # --- Flux de début de partie : héros → familles → prêt ---
 

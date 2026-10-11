@@ -53,6 +53,15 @@ func _emit(signal_name: StringName, args: Array) -> void:
 func broadcast(signal_name: StringName, args: Array) -> void:
 	_emit(signal_name, args)
 
+## Hôte : état complet pour un joueur qui revient en cours de partie (B3c), suivi des
+## événements qui rafraîchissent son HUD et l'UI des améliorations.
+func send_full_state_to(peer_id: int) -> void:
+	_net_apply.rpc_id(peer_id, _net_state())
+	_net_event.rpc_id(peer_id, &"wave_started", [team_id, current_wave])
+	_net_event.rpc_id(peer_id, &"base_health_changed", [team_id, base_health, base_max_health])
+	_net_event.rpc_id(peer_id, &"wave_upgrade_purchased",
+		[team_id, wave_tier, wave_choices.back() if not wave_choices.is_empty() else &""])
+
 func _net_state() -> Dictionary:
 	return {
 		"wave": current_wave, "hp": base_health, "max_hp": base_max_health,

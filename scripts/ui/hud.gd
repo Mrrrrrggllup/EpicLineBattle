@@ -28,6 +28,9 @@ func _ready() -> void:
 	EventBus.gold_changed.connect(_on_gold_changed)
 	EventBus.income_changed.connect(_on_income_changed)
 	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
+	# Niveau aussi suivi par l'XP (reprise d'une partie en ligne : pas de level up rejoué)
+	EventBus.hero_xp_changed.connect(func(pid: int, _xp: float, _req: float, level: int) -> void:
+		_on_hero_leveled_up(pid, level))
 	EventBus.families_chosen.connect(_on_families_chosen)
 	EventBus.wave_countdown.connect(_on_wave_countdown)
 	var ps := GameManager.player(player_id)

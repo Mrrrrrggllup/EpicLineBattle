@@ -16,6 +16,9 @@ func _on_body_entered(body: Node2D) -> void:
 		body._on_base = true
 		return
 	if body.is_in_group("enemies") or body.is_in_group("player_units"):
+		var sender = body.get("sender_player_id")
+		if sender != null and sender >= 0:
+			GameManager.player(sender).stats.record_base_damage(1)
 		body.queue_free()
 		GameManager.team(team_id).damage_base(1)
 

@@ -7,23 +7,16 @@ extends BaseUnit
 ## monstre qui meurt (docs/MONSTERS.md §2). Un héros caché au loin ou mort n'a rien.
 const XP_SHARE_RADIUS: float = 500.0
 
-var _last_attacker_id: int = -1
-
 func _ready() -> void:
 	super()
 	add_to_group("line_enemies_" + str(team_id))
 
-func take_damage(amount: float, attacker_player_id: int = -1) -> void:
-	if attacker_player_id >= 0:
-		_last_attacker_id = attacker_player_id
-		GameManager.player(attacker_player_id).stats.record_damage(amount)
-	super(amount, attacker_player_id)
-
 ## Récompenses (ligne partagée par l'équipe, Phase 22) :
 ## - XP : complète pour chaque héros VIVANT de l'équipe à moins de XP_SHARE_RADIUS du
 ##   monstre (il faut participer : se cacher au loin ou être mort ne rapporte rien) ;
-## - or : au tueur s'il est de l'équipe, sinon réparti équitablement dans l'équipe.
-## Ruée vers l'Or multiplie les deux.
+## - or : au tueur (dernier joueur à l'avoir touché, cf. BaseUnit) s'il est de
+##   l'équipe, sinon réparti équitablement dans l'équipe.
+## Ruée vers l'Or multiplie les deux. Dégâts et kill comptés par BaseUnit.
 func _on_death(_attacker_player_id: int) -> void:
 	var team := GameManager.team(team_id)
 	var reward_mult := team.get_kill_reward_multiplier()
@@ -38,5 +31,3 @@ func _on_death(_attacker_player_id: int) -> void:
 		var share := maxi(1, roundi(float(gold) / team.player_ids.size()))
 		for pid in team.player_ids:
 			GameManager.player(pid).add_gold(share)
-	if _last_attacker_id >= 0:
-		GameManager.player(_last_attacker_id).stats.record_kill()

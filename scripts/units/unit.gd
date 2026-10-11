@@ -6,6 +6,8 @@ const HEAL_TICK: float = 0.5
 # Équipe qui a ENVOYÉ l'unité (≠ team_id, qui est la ligne où elle se trouve).
 # -1 = envoyée par l'IA de survie. Utilisé par Appel de la Horde.
 var sender_team_id: int = -1
+# Joueur qui l'a envoyée (-1 = IA) : crédité des PV de base retirés (stats de fin)
+var sender_player_id: int = -1
 # Type de monstre du roster (MonsterRoster.IDS), renseigné à l'envoi
 var monster_id: StringName = &""
 

@@ -38,6 +38,20 @@ librement sur le terrain pour les intercepter.
       `apply_choice`, `PlayerState.send_monsters` / `unlock_next_monster_tier`,
       `TeamState.propose_upgrade` / `cast_vote`.
     - `should_broadcast()` = hôte en ligne.
+  - **B3c — partie en cours** :
+    - `in_match` / `match_finished` ;
+    - `scene_ready_peers` (`notify_scene_ready()` au `Match._ready`) = filtre de
+      visibilité de tous les synchroniseurs : rien n'est répliqué vers un PC dont la
+      scène n'est pas chargée ;
+    - déconnexion → `player_disconnected(pid)` (`Match` met en pause, 60 s) ;
+      `disconnected_names` → reconnexion par pseudo (`_try_rejoin` :
+      `_start_match.rpc_id` avec `rejoin` = archétypes + sélection faite,
+      `_set_player_peer` met à jour l'autorité d'`OwnerSync`) ;
+    - `scene_peer_ready` → `Match` renvoie l'état complet
+      (`PlayerState` / `TeamState.send_full_state_to`) ;
+    - `abandoned_players` (« Continuer sans lui ») ;
+    - `return_to_lobby(msg)` (hôte → tous, connexion gardée) ;
+    - timeout ENet 3–10 s.
 - **NetFx** (`scripts/autoload/net_fx.gd`, B3b) : effets visuels vus par tous —
   `nova`, `line`, `chain`, `flash`, `zone` (copie visuelle d'une `Zone`, appelée par
   `ZoneFactory`), `wall`. Local + RPC chez l'hôte en ligne ; `spawn_nova` = local seul.

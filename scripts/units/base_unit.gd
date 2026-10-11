@@ -37,6 +37,7 @@ const STATUS_FLAG_SHIELD: int = 2
 const STATUS_FLAG_SLOW: int = 4
 const STATUS_FLAG_STUN: int = 8
 var net_status_flags: int = 0
+var _last_attacker_id: int = -1  # dernier joueur à avoir touché l'unité (kill, or)
 var net_attack_count: int = 0
 var _net_last_attack_count: int = 0
 var _net_last_health: float = 0.0
@@ -236,13 +237,19 @@ func take_damage(amount: float, attacker_player_id: int = -1) -> void:
 	amount *= 1.0 + status_manager.get_status_value(&"vulnerable")
 	var absorbed := status_manager.consume_status_value(&"shield", amount)
 	amount -= absorbed
-	if amount <= 0.0:
+	if amount <= 0.0 or health <= 0.0:
 		return
+	# Stats de fin de partie : dégâts du joueur, et kill pour le dernier à avoir touché
+	if attacker_player_id >= 0:
+		_last_attacker_id = attacker_player_id
+		GameManager.player(attacker_player_id).stats.record_damage(minf(amount, health))
 	health -= amount
 	health_bar.set_ratio(health / max_health)
 	EventBus.damage_dealt.emit(global_position, amount, team_id)
 	_flash()
 	if health <= 0.0:
+		if _last_attacker_id >= 0:
+			GameManager.player(_last_attacker_id).stats.record_kill()
 		_on_death(attacker_player_id)
 		_on_start_death_sequence()
 
