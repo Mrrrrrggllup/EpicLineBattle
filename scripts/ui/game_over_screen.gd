@@ -33,6 +33,8 @@ func _show_result(winning_team_id: int) -> void:
 	kills_value.text = "%d" % stats.kills
 	units_sent_value.text = "%d" % stats.units_sent
 	duration_value.text = stats.format_duration()
+	# En ligne, "Rejouer" ne relancerait que ce PC : retour menu → salon (B2)
+	restart_button.visible = GameManager.config.mode != "online"
 	visible = true
 	if player_id == PlayerInput.primary_local_player():
 		get_tree().paused = true

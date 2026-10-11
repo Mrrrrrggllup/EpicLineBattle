@@ -24,8 +24,21 @@ func _ready() -> void:
 	button_split.disabled = false
 	_style_active_button(button_options)
 	_style_active_button(button_quit)
-	_style_disabled_button(button_multi)
+	_style_active_button(button_multi)
+	button_multi.disabled = false
+	button_multi.pressed.connect(func() -> void: SceneManager.goto("lobby"))
 	_style_active_button(close_button)
+	# Retour au menu = fin de toute session réseau ; message éventuel (ex. hôte parti)
+	if Network.is_online():
+		Network.leave()
+	if Network.pending_message != "":
+		var msg := Label.new()
+		msg.text = Network.pending_message
+		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		msg.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
+		button_solo.get_parent().add_child(msg)
+		button_solo.get_parent().move_child(msg, button_solo.get_index())
+		Network.pending_message = ""
 
 	button_solo.pressed.connect(_on_solo_pressed)
 	button_survie.pressed.connect(_on_survie_pressed)

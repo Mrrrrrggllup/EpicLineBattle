@@ -7,6 +7,23 @@ spawnent en haut et avancent vers la base en bas, le héros se déplace
 librement sur le terrain pour les intercepter.
 
 ## Autoloads (singletons globaux)
+- **Network** (`scripts/autoload/network.gd`, Phase 23 B2) : multijoueur en ligne via
+  ENet, port `DEFAULT_PORT = 7777` (VPN Radmin / Tailscale entre les joueurs).
+  - `host(name)` / `join(ip, name)` / `leave()` (remet un `OfflineMultiplayerPeer`),
+    `is_online()`, `is_host()`, `my_peer_id()`.
+  - **Salon** : `lobby` = `{peer_id: {"name", "team"}}`, copie identique chez tous ;
+    **l'hôte (peer 1) fait autorité** : `_request_join` (client → hôte, équipe la moins
+    remplie, refus si `MAX_PLAYERS` = 4 atteint), `_request_team` / `request_team(t)`
+    (max `MAX_PER_TEAM` = 2), `_sync_lobby` (hôte → tous, `call_local`).
+  - `can_launch()` (chaque équipe ≥ 1 joueur) ; `launch()` (hôte) : player_id
+    séquentiels équipe 0 puis 1 → `_start_match` (hôte → tous) construit une
+    `MatchConfig` mode `"online"` avec **un seul joueur local** (le sien, avec
+    `local_device`) et appelle `SceneManager.start_match()`. `player_names` : pid → pseudo.
+  - Signaux : `lobby_updated`, `connected_to_lobby`, `connection_failed(msg)`. Hôte
+    parti → `pending_message` + retour menu.
+  - B2 : chaque PC simule encore SA partie (pas de synchronisation, étape B3).
+- **SceneManager** : `goto("lobby")` → `scenes/network/lobby.tscn` ;
+  `start_match(config)` lance `Match` avec une config arbitraire (utilisé par Network).
 - **DebugConsole** (`scripts/debug/debug_console.gd`, CanvasLayer layer 100,
   `PROCESS_MODE_ALWAYS`) : console de test. UI construite en code.
   - Disponible si `OS.is_debug_build()` **et** une seule lane en jeu (`lane_0`

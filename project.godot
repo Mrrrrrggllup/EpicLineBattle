@@ -25,6 +25,7 @@ HeroLibrary="*res://scripts/autoload/hero_library.gd"
 PassiveHandler="*res://scripts/spells/passive_handler.gd"
 GameSettings="*res://scripts/autoload/game_settings.gd"
 DebugConsole="*res://scripts/debug/debug_console.gd"
+Network="*res://scripts/autoload/network.gd"
 
 [display]
 

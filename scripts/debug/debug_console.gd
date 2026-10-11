@@ -102,7 +102,7 @@ func _is_available() -> bool:
 		return false
 	# En partie (une ligne existe), sauf en 1v1 local : pas de triche en versus
 	return get_tree().get_first_node_in_group("line_0") != null \
-		and GameManager.config.mode != "splitscreen"
+		and GameManager.config.mode not in ["splitscreen", "online"]
 
 func open() -> void:
 	_was_paused = get_tree().paused

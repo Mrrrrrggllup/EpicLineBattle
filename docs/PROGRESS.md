@@ -1033,6 +1033,23 @@ Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoind
 VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
 autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
 
+### B2 Salon en ligne (fait — à valider)
+- Autoload **`Network`** (ENet, port 7777) : héberger / rejoindre / quitter, salon tenu
+  par l'hôte (équipe auto à l'arrivée, changement d'équipe validé, 2 max par équipe,
+  4 joueurs max), lancement → `MatchConfig` "online" avec un seul joueur local par PC.
+- **Écran Multijoueur** (`scenes/network/lobby.tscn`, construit en code) : pseudo,
+  case "Jouer à la manette", Héberger (affiche ses IPv4, dont celle du VPN), Rejoindre
+  (IP) ; salon à 2 colonnes d'équipe, "Rejoindre l'équipe N", "Lancer" (hôte, chaque
+  équipe ≥ 1 joueur), "Quitter le salon". Pseudo, dernière IP et manette mémorisés
+  (`user://settings.cfg` [network]).
+- Menu : bouton "Multijoueur" activé ; retour au menu = déconnexion ; message si l'hôte
+  part. Écran de fin en ligne : pas de "Rejouer". Console désactivée en ligne.
+- **Limite B2** : chaque PC simule sa propre partie — les héros des autres sont visibles
+  mais immobiles, les monstres ne sont pas les mêmes. Synchronisation = B3.
+- À tester sur un seul PC : Godot → menu Débogage → "Exécuter plusieurs instances" → 2
+  (ou plus) ; instance 1 "Héberger", instance 2 "Rejoindre" avec `127.0.0.1`. Puis entre
+  amis via le VPN (Windows demandera d'autoriser le réseau au premier "Héberger").
+
 ### B1 Joueurs et périphériques découplés (fait — à valider en jeu)
 - Avant : "joueur 0 = clavier/souris, joueur 1 = manette" codé en dur partout
   (`player_id == 0 / 1`). En réseau, chaque PC n'a qu'un joueur local, d'id quelconque.
