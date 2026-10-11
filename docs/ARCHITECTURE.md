@@ -26,7 +26,23 @@ librement sur le terrain pour les intercepter.
     là. `peer_of_player(pid)` / `player_peers` ; `make_synchronizer(props, authority,
     interval, name)` crée un `MultiplayerSynchronizer` à ajouter comme enfant.
   - B3a : monstres répliqués (spawner + synchroniseur), héros à double synchroniseur
-    (`OwnerSync` joueur / `HostSync` hôte). Sorts, envois, HUD des non-hôtes : B3b/B3c.
+    (`OwnerSync` joueur / `HostSync` hôte : PV, mort, `net_statuses`, `net_attack_count`).
+  - **B3b — règle générale** : un PC non-hôte n'exécute aucune logique de jeu. Il
+    **demande** à l'hôte (RPC `any_peer` vérifié par `sender_controls(pid)`) et lit des
+    **copies miroirs** :
+    - `PlayerState._net_push_state` / `_net_apply` (or, XP, niveau, stock, palier,
+      grimoire, stats ; 10 Hz si changement) ;
+    - `TeamState._emit(signal, args)` = signal EventBus local + état de l'équipe +
+      même signal chez tous les PC (`broadcast()` pour les systèmes de l'hôte).
+    - Les demandes : `hero._request_cast`, `SpellBook.set_chosen_families` /
+      `apply_choice`, `PlayerState.send_monsters` / `unlock_next_monster_tier`,
+      `TeamState.propose_upgrade` / `cast_vote`.
+    - `should_broadcast()` = hôte en ligne.
+- **NetFx** (`scripts/autoload/net_fx.gd`, B3b) : effets visuels vus par tous —
+  `nova`, `line`, `chain`, `flash`, `zone` (copie visuelle d'une `Zone`, appelée par
+  `ZoneFactory`), `wall`. Local + RPC chez l'hôte en ligne ; `spawn_nova` = local seul.
+  Tout nouvel effet d'un sort/monstre doit passer par NetFx (sinon invisible chez les
+  autres PC).
 - **SceneManager** : `goto("lobby")` → `scenes/network/lobby.tscn` ;
   `start_match(config)` lance `Match` avec une config arbitraire (utilisé par Network).
 - **DebugConsole** (`scripts/debug/debug_console.gd`, CanvasLayer layer 100,
@@ -264,7 +280,9 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
     (neutre : `scene_idx`, `stats`, `choices` ; envoyée : `id`, `tier`, `sender_team` ;
     + `pos`), sur le PC qui simule seulement. En ligne → `UnitSpawner`
     (`MultiplayerSpawner`, `spawn_function = _build_unit`) : même unité chez tous, avec
-    un synchroniseur position / vitesse / PV.
+    un synchroniseur position / vitesse / PV / `net_status_flags` / `net_attack_count`.
+    B3b : aussi `kind` `"tower"` et `"fireball"` ; renvoie le nœud pour que le héros y
+    branche la logique propre à l'hôte (`on_tick`, dégâts).
   - `add_hero(pid, index, count)` (répartis sur la hauteur, nommés `Hero{pid}`),
     `get_hero(pid)`, `get_rect()`, `receive_monster(id, tier, sender_team)` (→
     `spawn_unit`), chiffres de dégâts

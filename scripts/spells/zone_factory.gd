@@ -19,6 +19,7 @@ static func spawn_persistent_zone(
 	zone.on_tick = on_tick
 	zone.global_position = position
 	parent.add_child(zone)
+	NetFx.zone(zone)  # copie visuelle chez les autres PC (en ligne)
 
 static func spawn_telegraphed_zone(
 	parent: Node, position: Vector2, radius: float, cast_time: float,
@@ -33,3 +34,4 @@ static func spawn_telegraphed_zone(
 	zone.on_tick = on_tick
 	zone.global_position = position
 	parent.add_child(zone)
+	NetFx.zone(zone)  # copie visuelle chez les autres PC (en ligne)

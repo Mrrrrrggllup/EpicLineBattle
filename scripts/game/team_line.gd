@@ -11,6 +11,7 @@ extends Node2D
 
 const HERO_SCENE: PackedScene = preload("res://scenes/hero/hero.tscn")
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/fx/damage_number.tscn")
+const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
 
 const LANE_WIDTH: float = LaneConstants.LANE_WIDTH
 const LANE_HEIGHT: float = LaneConstants.LANE_HEIGHT
@@ -90,25 +91,33 @@ func receive_monster(monster_id: StringName, tier: int = 1, sender_team_id: int 
 
 # --- Apparition des unités (monstres de vague et envoyés) ---
 
-## Point d'entrée UNIQUE pour faire apparaître une unité dans la ligne, à n'appeler
-## que sur le PC qui simule (hôte / hors ligne). `data` décrit entièrement l'unité :
+## Point d'entrée UNIQUE pour faire apparaître une entité dans la ligne, à n'appeler
+## que sur le PC qui simule (hôte / hors ligne). `data` la décrit entièrement :
 ## - "kind" = "neutral" : "scene_idx" (WaveSpawner.enemy_scenes), "stats" {propriété:
 ##   valeur}, "choices" (améliorations de vagues reçues, pour le visuel / Élites) ;
 ## - "kind" = "monster" : "id", "tier", "sender_team" (roster envoyable) ;
+## - "kind" = "tower" / "fireball" : cf. _build_tower / _build_fireball (sorts) ;
 ## - "pos" (position monde).
-## En ligne, le MultiplayerSpawner rejoue _build_unit(data) chez tous les PC.
-func spawn_unit(data: Dictionary) -> void:
+## En ligne, le MultiplayerSpawner rejoue _build_unit(data) chez tous les PC. Renvoie
+## l'entité créée (null hors simulation) : l'appelant y branche la logique propre à
+## l'hôte (ex. on_tick d'une tour, dégâts d'une boule de feu).
+func spawn_unit(data: Dictionary) -> Node:
 	if not Network.is_simulation_authority():
-		return
+		return null
 	_spawn_counter += 1
 	data["name"] = "U%d_%d" % [team_id, _spawn_counter]
 	if _spawner:
-		_spawner.spawn(data)
-	else:
-		add_child(_build_unit(data))
+		return _spawner.spawn(data)
+	var node := _build_unit(data)
+	add_child(node)
+	return node
 
-## Construit l'unité depuis `data` — appelé sur TOUS les PC en ligne (spawn_function).
+## Construit l'entité depuis `data` — appelé sur TOUS les PC en ligne (spawn_function).
 func _build_unit(data: Dictionary) -> Node:
+	if data["kind"] == "tower":
+		return _build_tower(data)
+	if data["kind"] == "fireball":
+		return _build_fireball(data)
 	var unit: Node
 	if data["kind"] == "neutral":
 		var scenes: Array = wave_spawner.enemy_scenes
@@ -137,9 +146,43 @@ func _build_unit(data: Dictionary) -> Node:
 	unit.name = data["name"]
 	unit.position = data["pos"]
 	if Network.is_online():
-		# Position, vitesse (animations) et PV répliqués de l'hôte vers les autres
-		unit.add_child(Network.make_synchronizer([".:position", ".:velocity", ".:health"]))
+		# Position, vitesse (animations), PV, statuts visibles et attaques (animation)
+		# répliqués de l'hôte vers les autres
+		unit.add_child(Network.make_synchronizer([".:position", ".:velocity", ".:health",
+			".:net_status_flags", ".:net_attack_count"]))
 	return unit
+
+## Tour Fortify (visuel + PV). Son comportement (on_tick) est branché par le héros
+## chez l'hôte après l'apparition ; ailleurs, la tour n'est qu'une copie visuelle.
+## data : "spell_id", "owner", "color", "visual_scale", "max_health", "duration",
+## "range", "tick_interval".
+func _build_tower(data: Dictionary) -> Node:
+	var tower := Tower.new()
+	tower.spell_id = data["spell_id"]
+	tower.owner_player_id = data["owner"]
+	tower.team_id = team_id
+	tower.max_health = data["max_health"]
+	tower.duration = data["duration"]
+	tower.attack_range = data["range"]
+	tower.tick_interval = data["tick_interval"]
+	tower.tower_color = data["color"]
+	tower.visual_scale = data["visual_scale"]
+	tower.name = data["name"]
+	tower.position = data["pos"]
+	if Network.is_online():
+		tower.add_child(Network.make_synchronizer(
+			[".:health", ".:attack_range", ".:_time_left", ".:_overcharge_left"], 1, 0.1))
+	return tower
+
+## Boule de feu : avance seule en ligne droite chez tous ; les dégâts (et sa
+## disparition à l'impact) sont gérés par l'hôte. data : "dir", "speed".
+func _build_fireball(data: Dictionary) -> Node:
+	var fireball: Node2D = FIREBALL_SCENE.instantiate()
+	fireball.direction = data["dir"]
+	fireball.speed = data["speed"]
+	fireball.name = data["name"]
+	fireball.position = data["pos"]
+	return fireball
 
 func _apply_elite_trait(unit: Node) -> void:
 	unit.status_manager.cc_resistance = WaveUpgrades.ELITE_CC_RESISTANCE

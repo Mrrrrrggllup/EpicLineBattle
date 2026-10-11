@@ -70,6 +70,20 @@ func consume_status_value(id: StringName, amount: float) -> float:
 		active_statuses.erase(s)
 	return absorbed
 
+## Réseau (B3b) : statuts actifs {id: valeur} (cumulables : valeur totale), envoyés
+## par l'hôte aux autres PC.
+func export_values() -> Dictionary:
+	var values := {}
+	for s in active_statuses:
+		values[s.id] = values.get(s.id, 0.0) + s.value
+	return values
+
+## Hors hôte : remplace les statuts par ceux de l'hôte (qui gère leur durée).
+func import_values(values: Dictionary) -> void:
+	active_statuses.clear()
+	for id in values:
+		active_statuses.append(StatusEffect.new(StringName(id), INF, values[id]))
+
 func _find(id: StringName) -> StatusEffect:
 	for s in active_statuses:
 		if s.id == id and not s.stacks:

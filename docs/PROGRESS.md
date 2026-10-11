@@ -1033,6 +1033,54 @@ Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoind
 VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
 autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
 
+### B3b Actions des non-hôtes + états miroirs (fait — à valider)
+- **États miroirs** : l'hôte fait foi, les autres PC gardent une copie lue par l'UI
+  (aucun écran modifié).
+  - `PlayerState` : toutes les 0,1 s, si l'état a changé, l'hôte envoie or, income,
+    niveau, XP, palier, stock et recharge, grimoire (`SpellBook.net_export`) et stats
+    (`_net_push_state` → `_net_apply`). La copie réémet les signaux EventBus de ce qui
+    change (un `hero_leveled_up` par niveau → écran de choix chez le propriétaire).
+    Hors hôte : pas de regen de stock ni d'income local.
+  - `TeamState` : chaque événement (vague, PV de base, base détruite, votes, achat,
+    compte à rebours) passe par `_emit()`, qui envoie d'abord l'état de l'équipe puis
+    l'événement. La fin de partie suit donc d'elle-même (`base_destroyed` →
+    `GameManager` → `match_ended`).
+- **Actions → demandes à l'hôte** (RPC `any_peer`, vérifiées par
+  `Network.sender_controls(pid)`) :
+  - sorts : `hero._request_cast(slot, pos)` → `_execute_cast` chez l'hôte (revérifie
+    recharge, blocage, stun, cible, emplacement), qui renvoie la recharge au
+    propriétaire (`_start_cooldown` → `_net_cooldown`) ;
+  - draft et choix de level up / rank up (`SpellBook`) : appliqués tout de suite en
+    local, puis confirmés par l'hôte ;
+  - envois de monstres (`PlayerState.send_monsters`, logique sortie de `SpawnPanel`),
+    palier de monstres, proposition d'amélioration et vote (`TeamState`).
+- **Statuts** : héros → `net_statuses` dans `HostSync`. Chez le propriétaire, le stun,
+  le slow et le blocage (Saboteur) agissent donc sur son déplacement et sa SpellBar,
+  bouclier compris. Monstres → `net_status_flags` (teintes, icône de stun).
+- **Effets visuels** : nouvel autoload **`NetFx`** (novas, traits, éclair en chaîne,
+  flashs, copies visuelles des zones, Muraille). Les tours et boules de feu passent par
+  le spawner de la ligne (`spawn_unit` kinds `tower` / `fireball`, qui renvoie le nœud) :
+  la logique est branchée chez l'hôte seulement. Rayon Ardent, Charge (déplacée chez le
+  propriétaire) et taille du Colosse passent par des RPC du héros.
+- **Animations hors hôte** : compteurs d'attaques répliqués (`net_attack_count`).
+  Flash, chiffres de dégâts, blessure et mort sont déduits des baisses de PV reçues.
+- **Démarrage** : la partie se lance chez tous quand TOUS les joueurs ont fini héros
+  et draft (`Match._net_player_ready` → `_net_begin`), avec le message « En attente des
+  autres joueurs… ».
+- Limites connues :
+  - un joueur qui se déconnecte avant d'être prêt bloque le démarrage ;
+  - les déconnexions en cours de partie ne sont pas gérées ;
+  - un choix de level up peut « clignoter » une fraction de seconde (état de l'hôte
+    envoyé juste avant de recevoir le choix).
+- À tester (2 instances, en hôte et en client) :
+  - héros, draft, attente puis départ simultané ;
+  - côté client : sorts de chaque famille avec effets visibles chez l'hôte (et
+    inversement), recharges sur la SpellBar ;
+  - tours et Muraille visibles et attaquées partout ;
+  - or, XP, level up et rank up côté client ;
+  - envois de monstres, palier, vote 2v2, Saboteur, stun / slow sur le héros du client ;
+  - victoire / défaite des deux côtés ; solo et coop inchangés.
+
 ### Repères visuels de ligne et de héros (fait — à valider)
 - Retour de test : difficile de savoir si on regarde sa ligne ou celle de l'adversaire
   (surtout avec le même héros des deux côtés).

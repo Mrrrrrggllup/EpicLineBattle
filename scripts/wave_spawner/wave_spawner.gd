@@ -42,10 +42,10 @@ func _process(_delta: float) -> void:
 		var secs := int(ceil(wave_timer.time_left))
 		if secs != _last_countdown_second:
 			_last_countdown_second = secs
-			EventBus.wave_countdown.emit(team_id, float(secs))
+			GameManager.team(team_id).broadcast(&"wave_countdown", [team_id, float(secs)])
 	elif _last_countdown_second != 0:
 		_last_countdown_second = 0
-		EventBus.wave_countdown.emit(team_id, 0.0)
+		GameManager.team(team_id).broadcast(&"wave_countdown", [team_id, 0.0])
 
 func _start_wave() -> void:
 	var team := GameManager.team(team_id)

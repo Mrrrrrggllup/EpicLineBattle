@@ -76,9 +76,30 @@ func _on_attack_timer_timeout() -> void:
 		return
 	if _get_attack_targets().is_empty():
 		return
+	net_attack_count += 1  # rejoue l'animation chez les autres PC (en ligne)
+	_play_attack_visual()
+	get_tree().create_timer(_attack_hit_delay()).timeout.connect(_apply_attack_damage)
+
+func _play_attack_visual() -> void:
+	if _is_dying:
+		return
 	_is_attacking = true
 	_anim.play(&"attack")
-	get_tree().create_timer(_attack_hit_delay()).timeout.connect(_apply_attack_damage)
+
+# Hors hôte (en ligne) : animations rejouées d'après les PV reçus de l'hôte
+func _on_net_hurt() -> void:
+	if _is_dying:
+		return
+	_anim.play(&"hurt")
+	_hurt_timer = HURT_LOCK
+
+func _on_net_death() -> void:
+	if _is_dying:
+		return
+	_is_dying = true
+	health_bar.visible = false
+	if _anim.sprite_frames and _anim.sprite_frames.has_animation(&"death"):
+		_anim.play(&"death")
 
 func _attack_hit_delay() -> float:
 	if _anim.sprite_frames and _anim.sprite_frames.has_animation(&"attack"):

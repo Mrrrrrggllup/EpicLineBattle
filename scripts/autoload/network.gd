@@ -58,6 +58,15 @@ func peer_of_player(player_id: int) -> int:
 func is_simulation_authority() -> bool:
 	return multiplayer.is_server()
 
+## Dans un RPC "any_peer" reçu par l'hôte : vrai si l'expéditeur contrôle ce joueur
+## (un PC ne peut agir que pour son propre héros).
+func sender_controls(player_id: int) -> bool:
+	return multiplayer.get_remote_sender_id() == peer_of_player(player_id)
+
+## Vrai chez l'hôte en ligne : il doit diffuser l'état / les événements aux autres.
+func should_broadcast() -> bool:
+	return is_online() and is_simulation_authority()
+
 func team_members(team: int) -> Array[int]:
 	var ids: Array[int] = []
 	for peer_id in lobby:

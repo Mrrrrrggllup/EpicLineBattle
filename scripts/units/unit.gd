@@ -1,6 +1,5 @@
 extends BaseUnit
 
-const NOVA_FX_SCRIPT: GDScript = preload("res://scripts/fx/retribution_explosion.gd")
 const HEAL_TICK: float = 0.5
 
 @export var cost: int = 10
@@ -28,6 +27,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if not Network.is_simulation_authority():
+		return  # en ligne : comportements simulés chez l'hôte seulement
 	if heal_aura_per_sec > 0.0:
 		_tick_heal_aura(delta)
 	if explosion_damage > 0.0 and not _exploded and not _get_attack_targets().is_empty():
@@ -77,11 +78,4 @@ func _on_hit(body: Node) -> void:
 			_spawn_fx(40.0, Color(0.6, 0.3, 0.9))
 
 func _spawn_fx(radius: float, color: Color) -> void:
-	var fx: Node2D = NOVA_FX_SCRIPT.new()
-	fx.set("radius", radius)
-	fx.set("color", color)
-	get_parent().add_child(fx)
-	fx.global_position = global_position
-	var tween := fx.create_tween()
-	tween.tween_property(fx, "_progress", 1.0, 0.3)
-	tween.tween_callback(fx.queue_free)
+	NetFx.nova(get_parent(), global_position, radius, color, 0.3)

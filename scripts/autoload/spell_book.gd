@@ -15,9 +15,23 @@ var ulti_spell: SpellData = null
 func _ready() -> void:
 	active_spells.resize(ACTIVE_SLOT_COUNT)
 
+## En ligne, hors hôte, les choix du joueur (draft, level up, rank up) sont appliqués
+## tout de suite ici (l'écran suivant en dépend) ET envoyés à l'hôte, qui fait foi :
+## son état revient par PlayerState (net_import).
 func set_chosen_families(families: Array[StringName]) -> void:
 	chosen_families = families
 	EventBus.families_chosen.emit(player_id, chosen_families)
+	if not Network.is_simulation_authority():
+		_net_request_families.rpc_id(1, families)
+
+@rpc("any_peer", "reliable")
+func _net_request_families(families: Array) -> void:
+	if not Network.is_simulation_authority() or not Network.sender_controls(player_id):
+		return
+	var typed: Array[StringName] = []
+	for f in families:
+		typed.append(StringName(f))
+	set_chosen_families(typed)
 
 func is_ulti_level(level: int) -> bool:
 	return level % ULTI_LEVEL_INTERVAL == 0
@@ -52,6 +66,78 @@ func get_level_up_choices(level: int) -> Array[SpellData]:
 func apply_choice(level: int, spell: SpellData) -> void:
 	_do_apply_choice(level, spell)
 	EventBus.spells_changed.emit(player_id)
+	if not Network.is_simulation_authority():
+		_net_request_choice.rpc_id(1, level, spell.id)
+
+@rpc("any_peer", "reliable")
+func _net_request_choice(level: int, spell_id: StringName) -> void:
+	if not Network.is_simulation_authority() or not Network.sender_controls(player_id):
+		return
+	var spell := SpellLibrary.get_by_id(spell_id)
+	if spell:
+		apply_choice(level, spell)
+
+# --- Réseau : état du grimoire (hôte → autres PC, via PlayerState) ---
+
+## {"families": [...], "active": [[id, rang] ou null ×4], "ulti": [id, rang] ou null}
+func net_export() -> Dictionary:
+	var active: Array = []
+	for s in active_spells:
+		active.append([s.id, s.level] if s != null else null)
+	return {
+		"families": Array(chosen_families),
+		"active": active,
+		"ulti": [ulti_spell.id, ulti_spell.level] if ulti_spell != null else null,
+	}
+
+## Hors hôte : aligne le grimoire sur celui de l'hôte, en n'émettant les signaux
+## (HUD, SpellBar, passifs) que pour ce qui a réellement changé.
+func net_import(data: Dictionary) -> void:
+	var families: Array[StringName] = []
+	for f in data["families"]:
+		families.append(StringName(f))
+	if families != chosen_families:
+		chosen_families = families
+		EventBus.families_chosen.emit(player_id, chosen_families)
+	var changed := false
+	var active: Array = data["active"]
+	for i in ACTIVE_SLOT_COUNT:
+		var entry = active[i] if i < active.size() else null
+		var current: SpellData = active_spells[i]
+		if entry == null:
+			if current != null:
+				active_spells[i] = null
+				changed = true
+		elif current == null or current.id != StringName(entry[0]):
+			active_spells[i] = _net_spell(entry)
+			changed = true
+			if active_spells[i] != null:
+				EventBus.spell_equipped.emit(player_id, i, active_spells[i])
+		elif current.level != int(entry[1]):
+			current.level = int(entry[1])
+			changed = true
+	var ulti = data["ulti"]
+	if ulti == null:
+		if ulti_spell != null:
+			ulti_spell = null
+			changed = true
+	elif ulti_spell == null or ulti_spell.id != StringName(ulti[0]):
+		ulti_spell = _net_spell(ulti)
+		changed = true
+	elif ulti_spell.level != int(ulti[1]):
+		ulti_spell.level = int(ulti[1])
+		changed = true
+	if changed:
+		EventBus.spells_changed.emit(player_id)
+
+## Copie d'un sort de la bibliothèque au rang donné ([id, rang]).
+func _net_spell(entry: Array) -> SpellData:
+	var base := SpellLibrary.get_by_id(StringName(entry[0]))
+	if base == null:
+		return null
+	var copy: SpellData = base.duplicate()
+	copy.level = int(entry[1])
+	return copy
 
 func _do_apply_choice(level: int, spell: SpellData) -> void:
 	if is_ulti_level(level):

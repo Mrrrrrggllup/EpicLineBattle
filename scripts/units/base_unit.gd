@@ -30,6 +30,16 @@ var tower_damage_multiplier: float = 1.0
 var rush_base: bool = false
 # Assassin : ne cible ni n'attaque les tours
 var ignore_towers: bool = false
+# Réseau (B3b), répliqués de l'hôte vers les autres PC (TeamLine._build_unit) :
+# statuts visibles (bits STATUS_FLAG_*) et compteur d'attaques (déclenche l'animation)
+const STATUS_FLAG_DAMAGE_BUFF: int = 1
+const STATUS_FLAG_SHIELD: int = 2
+const STATUS_FLAG_SLOW: int = 4
+const STATUS_FLAG_STUN: int = 8
+var net_status_flags: int = 0
+var net_attack_count: int = 0
+var _net_last_attack_count: int = 0
+var _net_last_health: float = 0.0
 
 func _ready() -> void:
 	health = max_health
@@ -67,11 +77,57 @@ func _ready() -> void:
 		set_physics_process(false)
 		attack_timer.stop()
 		attack_timer.autostart = false
+	_net_last_health = health
 
 func _process(_delta: float) -> void:
+	if Network.is_simulation_authority():
+		if Network.is_online():
+			net_status_flags = _compute_status_flags()
+	else:
+		_sync_from_host_state()
 	_update_status_visuals()
-	if not Network.is_simulation_authority():
-		health_bar.set_ratio(health / max_health if max_health > 0.0 else 1.0)
+
+## Statuts visibles, en bits (STATUS_FLAG_*), pour les autres PC.
+func _compute_status_flags() -> int:
+	var flags := 0
+	if status_manager.has_status(&"damage_buff"):
+		flags |= STATUS_FLAG_DAMAGE_BUFF
+	if status_manager.has_status(&"shield"):
+		flags |= STATUS_FLAG_SHIELD
+	if status_manager.has_status(&"slow"):
+		flags |= STATUS_FLAG_SLOW
+	if status_manager.has_status(&"stun"):
+		flags |= STATUS_FLAG_STUN
+	return flags
+
+## Hors hôte : PV, attaques et mort arrivent de l'hôte → barre de vie, flash, chiffres
+## de dégâts et animations rejoués ici.
+func _sync_from_host_state() -> void:
+	if health < _net_last_health - 0.01:
+		EventBus.damage_dealt.emit(global_position, _net_last_health - health, team_id)
+		_flash()
+		if health <= 0.0:
+			_on_net_death()
+		else:
+			_on_net_hurt()
+	_net_last_health = health
+	health_bar.set_ratio(health / max_health if max_health > 0.0 else 1.0)
+	if net_attack_count != _net_last_attack_count:
+		_net_last_attack_count = net_attack_count
+		_play_attack_visual()
+
+## Hors hôte : animations (surchargées par les monstres animés). L'hôte détruit
+## l'unité, ce qui la retire aussi ici : pas de queue_free local.
+func _on_net_hurt() -> void:
+	pass
+
+func _on_net_death() -> void:
+	health_bar.visible = false
+
+func _play_attack_visual() -> void:
+	var visual := get_node_or_null("Visual")
+	if visual and visual.has_method("flash_attack"):
+		visual.flash_attack()
 
 func apply_knockback(direction: Vector2, force: float) -> void:
 	_knockback_velocity = direction.normalized() * force
@@ -213,15 +269,17 @@ func _flash() -> void:
 	tween.tween_property(self, "modulate", Color.WHITE, 0.15)
 
 func _update_status_visuals() -> void:
-	if status_manager.has_status(&"damage_buff"):
+	# Hors hôte, les statuts ne sont connus que par net_status_flags
+	var flags := _compute_status_flags() if Network.is_simulation_authority() else net_status_flags
+	if flags & STATUS_FLAG_DAMAGE_BUFF:
 		modulate = Color(1.5, 0.55, 0.55, 1.0)  # aura rouge (Appel de la Horde)
-	elif status_manager.has_status(&"shield"):
+	elif flags & STATUS_FLAG_SHIELD:
 		modulate = Color(1.0, 0.85, 0.2, 1.0)
-	elif status_manager.has_status(&"slow"):
+	elif flags & STATUS_FLAG_SLOW:
 		modulate = Color(0.7, 0.8, 1.0, 1.0)
 	else:
 		modulate = Color.WHITE
-	_stun_label.visible = status_manager.has_status(&"stun")
+	_stun_label.visible = (flags & STATUS_FLAG_STUN) != 0
 
 ## Dégâts d'une attaque, statuts inclus (damage_buff, attack_debuff).
 ## Seul point de calcul — aussi utilisé par enemy_animated.gd.
@@ -241,6 +299,5 @@ func _on_attack_timer_timeout() -> void:
 		_on_hit(body)
 		hit = true
 	if hit:
-		var visual := get_node_or_null("Visual")
-		if visual and visual.has_method("flash_attack"):
-			visual.flash_attack()
+		net_attack_count += 1
+		_play_attack_visual()

@@ -38,9 +38,47 @@ func _ready() -> void:
 	add_child(_vote_timer)
 	EventBus.spells_changed.connect(_on_spells_changed)
 
+# --- Réseau (B3b) : l'hôte fait foi sur l'état de l'équipe ---
+
+## Émet un signal EventBus ici et, chez l'hôte en ligne, chez tous les autres PC —
+## après leur avoir envoyé l'état à jour (leurs écouteurs relisent la TeamState).
+func _emit(signal_name: StringName, args: Array) -> void:
+	EventBus.callv(&"emit_signal", [signal_name] + args)
+	if Network.should_broadcast():
+		_net_apply.rpc(_net_state())
+		_net_event.rpc(signal_name, args)
+
+## Pour les systèmes de l'hôte qui annoncent un événement de l'équipe (ex. compte
+## à rebours des vagues, WaveSpawner).
+func broadcast(signal_name: StringName, args: Array) -> void:
+	_emit(signal_name, args)
+
+func _net_state() -> Dictionary:
+	return {
+		"wave": current_wave, "hp": base_health, "max_hp": base_max_health,
+		"eliminated": is_eliminated, "tier": wave_tier, "choices": Array(wave_choices),
+		"vote": _vote,
+	}
+
+@rpc("authority", "reliable")
+func _net_apply(state: Dictionary) -> void:
+	current_wave = state["wave"]
+	base_health = state["hp"]
+	base_max_health = state["max_hp"]
+	is_eliminated = state["eliminated"]
+	wave_tier = state["tier"]
+	wave_choices.clear()
+	for c in state["choices"]:
+		wave_choices.append(StringName(c))
+	_vote = state["vote"]
+
+@rpc("authority", "reliable")
+func _net_event(signal_name: StringName, args: Array) -> void:
+	EventBus.callv(&"emit_signal", [signal_name] + args)
+
 func start_next_wave() -> int:
 	current_wave += 1
-	EventBus.wave_started.emit(team_id, current_wave)
+	_emit(&"wave_started", [team_id, current_wave])
 	return current_wave
 
 # --- Cagnotte & améliorations des vagues ---
@@ -77,26 +115,43 @@ func propose_upgrade(proposer_id: int, option: StringName) -> String:
 	var cost := WaveUpgrades.get_cost(tier)
 	if get_team_gold() < cost:
 		return "Or d'équipe insuffisant (%d / %d)." % [get_team_gold(), cost]
+	if not Network.is_simulation_authority():
+		# En ligne, hors hôte : vérifié sur la copie miroir, le vote se fait chez l'hôte
+		_net_request_upgrade.rpc_id(1, proposer_id, option)
+		return ""
 	_vote = {"tier": tier, "option": option, "cost": cost, "proposer": proposer_id,
 		"votes": {proposer_id: true}}
 	if player_ids.size() == 1:
 		_resolve_vote()
 		return ""
-	EventBus.wave_upgrade_vote_started.emit(team_id, proposer_id, tier, option, cost, VOTE_DURATION)
-	EventBus.wave_upgrade_vote_cast.emit(team_id, proposer_id, true)
+	_emit(&"wave_upgrade_vote_started", [team_id, proposer_id, tier, option, cost, VOTE_DURATION])
+	_emit(&"wave_upgrade_vote_cast", [team_id, proposer_id, true])
 	_vote_timer.start(VOTE_DURATION)
 	return ""
 
+@rpc("any_peer", "reliable")
+func _net_request_upgrade(proposer_id: int, option: StringName) -> void:
+	if Network.is_simulation_authority() and Network.sender_controls(proposer_id):
+		propose_upgrade(proposer_id, option)
+
 func cast_vote(player_id: int, accepted: bool) -> void:
 	if not is_vote_active() or player_id not in player_ids:
+		return
+	if not Network.is_simulation_authority():
+		_net_request_vote.rpc_id(1, player_id, accepted)
 		return
 	var votes: Dictionary = _vote["votes"]
 	if votes.has(player_id):
 		return
 	votes[player_id] = accepted
-	EventBus.wave_upgrade_vote_cast.emit(team_id, player_id, accepted)
+	_emit(&"wave_upgrade_vote_cast", [team_id, player_id, accepted])
 	if votes.size() >= player_ids.size():
 		_resolve_vote()
+
+@rpc("any_peer", "reliable")
+func _net_request_vote(player_id: int, accepted: bool) -> void:
+	if Network.is_simulation_authority() and Network.sender_controls(player_id):
+		cast_vote(player_id, accepted)
 
 func _resolve_vote() -> void:
 	if not is_vote_active():
@@ -110,16 +165,16 @@ func _resolve_vote() -> void:
 			yes += 1
 	var label := "%s (T%d)" % [WaveUpgrades.get_display_name(vote["option"]), vote["tier"]]
 	if yes < votes_required():
-		EventBus.wave_upgrade_vote_resolved.emit(team_id, false, "Amélioration refusée : %s" % label)
+		_emit(&"wave_upgrade_vote_resolved", [team_id, false, "Amélioration refusée : %s" % label])
 		return
 	# Or revérifié à la validation (les joueurs ont pu dépenser pendant le vote)
 	if not _charge_team(vote["cost"]):
-		EventBus.wave_upgrade_vote_resolved.emit(team_id, false, "Amélioration refusée : or insuffisant")
+		_emit(&"wave_upgrade_vote_resolved", [team_id, false, "Amélioration refusée : or insuffisant"])
 		return
 	wave_tier = vote["tier"]
 	wave_choices.append(vote["option"])
-	EventBus.wave_upgrade_purchased.emit(team_id, wave_tier, vote["option"])
-	EventBus.wave_upgrade_vote_resolved.emit(team_id, true, "Amélioration validée : %s" % label)
+	_emit(&"wave_upgrade_purchased", [team_id, wave_tier, vote["option"]])
+	_emit(&"wave_upgrade_vote_resolved", [team_id, true, "Amélioration validée : %s" % label])
 
 ## Répartition équitable plafonnée (MONSTERS.md §4) : des plus pauvres aux plus
 ## riches, chacun paie min(son or, reste / joueurs restants). Le dernier (le plus
@@ -143,7 +198,7 @@ func _charge_team(cost: int) -> bool:
 ## Maître Bâtisseur : PV max de la base = base + bonus cumulé de l'équipe (règle
 ## des 50%). Les PV max gagnés sont aussi ajoutés aux PV courants.
 func _on_spells_changed(pid: int) -> void:
-	if pid not in player_ids:
+	if pid not in player_ids or not Network.is_simulation_authority():
 		return
 	var bonus := roundi(get_stacked_passive_value(&"fortify_master_builder", "base_health_bonus"))
 	var new_max := BASE_MAX_HEALTH + bonus
@@ -152,7 +207,7 @@ func _on_spells_changed(pid: int) -> void:
 	var gained := maxi(new_max - base_max_health, 0)
 	base_max_health = new_max
 	base_health = clampi(base_health + gained, 0, base_max_health)
-	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)
+	_emit(&"base_health_changed", [team_id, base_health, base_max_health])
 
 ## Relancer pendant l'effet remplace multiplicateur et durée (pas de cumul).
 func boost_kill_rewards(multiplier: float, duration: float) -> void:
@@ -166,16 +221,16 @@ func damage_base(amount: int = 1) -> void:
 	if is_eliminated:
 		return
 	base_health = max(0, base_health - amount)
-	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)
+	_emit(&"base_health_changed", [team_id, base_health, base_max_health])
 	if base_health <= 0:
 		is_eliminated = true
-		EventBus.base_destroyed.emit(team_id)
+		_emit(&"base_destroyed", [team_id])
 
 func heal_base(amount: int) -> void:
 	if is_eliminated:
 		return
 	base_health = mini(base_health + amount, base_max_health)
-	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)
+	_emit(&"base_health_changed", [team_id, base_health, base_max_health])
 
 ## Toutes les copies équipées d'un passif d'équipe, tous joueurs de l'équipe confondus.
 func get_team_passive_copies(spell_id: StringName) -> Array[SpellData]:
@@ -221,4 +276,4 @@ func reset() -> void:
 	wave_choices.clear()
 	_vote = {}
 	_vote_timer.stop()
-	EventBus.base_health_changed.emit(team_id, base_health, base_max_health)
+	_emit(&"base_health_changed", [team_id, base_health, base_max_health])

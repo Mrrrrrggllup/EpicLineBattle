@@ -35,6 +35,7 @@ var _health_bar: Node2D
 var _overcharge_left: float = 0.0
 var _base_tick_interval: float
 var _base_attack_range: float
+var _net_last_health: float  # hors hôte : PV précédents (flash / chiffres de dégâts)
 
 func _ready() -> void:
 	health = max_health
@@ -71,9 +72,16 @@ func _ready() -> void:
 	_tick_timer.wait_time = tick_interval
 	_tick_timer.timeout.connect(_tick)
 	add_child(_tick_timer)
-	_tick_timer.start()
+	_net_last_health = health
+	# En ligne, hors hôte : copie visuelle (PV, durée, surcharge arrivent de l'hôte)
+	if Network.is_simulation_authority():
+		_tick_timer.start()
 
 func _process(delta: float) -> void:
+	if not Network.is_simulation_authority():
+		_sync_from_host_state()
+		queue_redraw()
+		return
 	if _overcharge_left > 0.0:
 		_overcharge_left -= delta
 		if _overcharge_left <= 0.0:
@@ -105,6 +113,14 @@ func _end_overcharge() -> void:
 	_tick_timer.wait_time = tick_interval
 	_range_shape.radius = attack_range
 
+## Hors hôte : barre de vie, flash et chiffres de dégâts déduits des PV reçus.
+func _sync_from_host_state() -> void:
+	if health < _net_last_health - 0.01:
+		EventBus.damage_dealt.emit(global_position, _net_last_health - health, team_id)
+		_hit_flash()
+	_net_last_health = health
+	_health_bar.set_ratio(health / max_health if max_health > 0.0 else 0.0)
+
 func is_overcharged() -> bool:
 	return _overcharge_left > 0.0
 
@@ -127,22 +143,18 @@ func take_damage(amount: float, _attacker_player_id: int = -1) -> void:
 	health -= amount
 	_health_bar.set_ratio(health / max_health)
 	EventBus.damage_dealt.emit(global_position, amount, team_id)
-	modulate = Color(1.5, 0.5, 0.5, 1.0)
-	create_tween().tween_property(self, "modulate", Color.WHITE, 0.15)
+	_hit_flash()
 	if health <= 0.0:
 		remove()
 
+func _hit_flash() -> void:
+	modulate = Color(1.5, 0.5, 0.5, 1.0)
+	create_tween().tween_property(self, "modulate", Color.WHITE, 0.15)
+
 ## FX de tir : trait de la tour vers la cible, fondu rapide.
 func spawn_shot_fx(target_pos: Vector2) -> void:
-	var line := Line2D.new()
-	line.width = 2.0
-	line.default_color = tower_color.lightened(0.3)
-	line.add_point(global_position + Vector2(0.0, -10.0))
-	line.add_point(target_pos)
-	get_parent().add_child(line)
-	var t := line.create_tween()
-	t.tween_property(line, "modulate:a", 0.0, 0.15)
-	t.tween_callback(line.queue_free)
+	NetFx.line(get_parent(), global_position + Vector2(0.0, -10.0), target_pos,
+		tower_color.lightened(0.3), 2.0, 0.15)
 
 ## Détruite, expirée ou remplacée par une nouvelle tour du même type.
 func remove() -> void:

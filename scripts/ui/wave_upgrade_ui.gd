@@ -313,11 +313,12 @@ func _on_option_pressed(index: int) -> void:
 
 func _on_monster_tier_pressed() -> void:
 	var ps := GameManager.player(player_id)
+	var next := ps.monster_tier + 1  # en ligne, hors hôte, le palier arrive un peu après
 	var err := ps.unlock_next_monster_tier()
 	if err != "":
 		show_toast(err, Color(1.0, 0.5, 0.5))
 		return
-	show_toast("Monstres T%d débloqués : %s" % [ps.monster_tier, MonsterRoster.get_unlocked_names(ps.monster_tier)],
+	show_toast("Monstres T%d débloqués : %s" % [next, MonsterRoster.get_unlocked_names(next)],
 		Color(0.5, 1.0, 0.5))
 	_refresh_panel()
 

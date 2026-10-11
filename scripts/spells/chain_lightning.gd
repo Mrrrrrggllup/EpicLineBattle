@@ -1,7 +1,6 @@
 class_name ChainLightning
 extends Node2D
 
-var caster_player_id: int = -1
 var _positions: PackedVector2Array = []
 var _alpha: float = 1.0
 
@@ -31,14 +30,17 @@ static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
 		var dmg := base_damage * pow(falloff, i)
 		(targets[i] as Node2D).take_damage(dmg, caster_pid)
 
-	var node := ChainLightning.new()
-	node.caster_player_id = caster_pid
+	var positions := PackedVector2Array([caster.global_position])
 	for t in targets:
-		node._positions.append((t as Node2D).global_position)
-	node._positions.insert(0, caster.global_position)
+		positions.append((t as Node2D).global_position)
+	NetFx.chain(parent, positions)  # visible par tous les PC (en ligne)
+
+## Dessin seul de l'éclair (lanceur puis cibles), appelé par NetFx.
+static func spawn_visual(parent: Node, positions: PackedVector2Array) -> void:
+	var node := ChainLightning.new()
+	node._positions = positions
 	parent.add_child(node)
 	node.queue_redraw()
-
 	var tween := node.create_tween()
 	tween.tween_property(node, "_alpha", 0.0, 0.3)
 	tween.tween_callback(node.queue_free)
