@@ -62,6 +62,8 @@ var _pending_zone_slot: int = -1
 var _zone_indicator: Node2D = null
 ## Tours posables sur les 2/3 de la ligne côté base (SPELLBOOK.md Fortify)
 const TOWER_ZONE_RATIO: float = 2.0 / 3.0
+## Taille du Mortier (tour géante) par rapport à une tour normale
+const MORTAR_VISUAL_SCALE: float = 1.5
 var _tower_zone: ColorRect = null  # voile de la zone autorisée (placement)
 # Lisibilité de l'auto-attaque (retours du test n°1), sur le PC du joueur seulement :
 # anneau de portée autour du héros + marqueur sur la cible visée
@@ -561,6 +563,13 @@ func _create_zone_indicator(spell: SpellData) -> void:
 	ind.global_position = _clamp_cast_position(
 		spell, get_global_mouse_position() if _uses_kbm() else global_position
 	)
+	if _tower_spell_ids.has(spell.id):
+		# Tours : la tour elle-même en fantôme (rouge si l'emplacement est interdit)
+		var ghost := Tower.make_sprite(spell.id, MORTAR_VISUAL_SCALE if spell.id == &"ulti_mortar" else 1.0)
+		if ghost:
+			ghost.visibility_layer = ind.visibility_layer
+			ind.add_child(ghost)
+			ind.ghost = ghost
 	get_parent().add_child(ind)
 	_zone_indicator = ind
 	if _tower_spell_ids.has(spell.id):
@@ -1461,7 +1470,7 @@ func _cast_mortar(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 			_spawn_nova_fx(impact, shell_radius, Color(1.0, 0.5, 0.2))
 		)
 	_place_tower(spell, slot_index, cast_pos, Color(0.85, 0.35, 0.2),
-		SpellLibrary.get_value(spell, "shot_interval"), fire_shell, 1.8)
+		SpellLibrary.get_value(spell, "shot_interval"), fire_shell, MORTAR_VISUAL_SCALE)
 
 func _master_builder_bonus() -> float:
 	for spell in GameManager.player(player_id).spell_book.active_spells:

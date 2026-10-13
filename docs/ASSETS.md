@@ -228,19 +228,20 @@ la zone d'arrivée, 110×110) :
 
 ---
 
-## 5. Tours et structures Fortify — ❌
+## 5. Tours et structures Fortify — ✅ tours (Pixel Defenders), ❌ muraille
 
-Aujourd'hui : formes dessinées en code (`scripts/towers/tower.gd`, `wall.gd`).
+Tours : `Tower.SPRITES` (planche `pixel_defenders/towers.png`, cases 96×96, ×1 ; le
+fantôme de placement montre la tour en translucide, rouge si interdit).
 
-| Structure | id du sort | Détail |
+| Structure | id du sort | Sprite |
 |---|---|---|
-| Tour d'Archer | `fortify_archer_tower` | Tour en bois ; + projectile flèche (optionnel) |
-| Tour de Givre | `fortify_frost_tower` | Tour de glace / cristal ; + effet d'impulsion (optionnel) |
-| Tour de Brèche | `fortify_breach_tower` | Tour violette / runique ; aura au sol (optionnel) |
-| Mortier | `ulti_mortar` | Tour **géante** (~1.8× une tour normale) avec un canon ; + obus (optionnel) |
-| Muraille | `ulti_wall` | **Segment de mur répétable** (posé en arc autour du nexus : ~18 segments) |
+| Tour d'Archer | `fortify_archer_tower` | ✅ tour en bois (col 0, ligne 1) |
+| Tour de Givre | `fortify_frost_tower` | ✅ tour-mage à toit conique, teinte bleue (col 2, ligne 3) |
+| Tour de Brèche | `fortify_breach_tower` | ✅ tour en métal riveté, teinte violette (col 0, ligne 2) |
+| Mortier | `ulti_mortar` | ✅ tour-canon ×1.5 (col 3, ligne 3) |
+| Muraille | `ulti_wall` | ❌ **segment de mur répétable** (posé en arc autour du nexus : ~18 segments) — dessin en code en attendant |
 
-Une frame par structure suffit au début ; une petite animation d'attaque est un bonus.
+Bastion : halo doré au pied des tours ; durée de vie : arc au sol qui se vide.
 
 ---
 
@@ -263,5 +264,5 @@ Une frame par structure suffit au début ; une petite animation d'attaque est un
 | Icônes de sorts | ✅ 34 / 34 |
 | Héros, neutres, monstres envoyables | ✅ HAS (Siège : teinte provisoire) |
 | Nexus | ✅ Stone Castle |
-| Tours / structures | à intégrer (Pixel Defenders) ; **segment de muraille à trouver** |
+| Tours / structures | ✅ tours Pixel Defenders ; **segment de muraille à trouver** |
 | Bonus | portraits de héros, icônes de familles, FX |

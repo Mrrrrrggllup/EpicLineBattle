@@ -13,6 +13,43 @@ const COLLISION_LAYER_TOWER: int = 8
 const BODY_RADIUS: float = 14.0
 const HEALTH_BAR_SCENE: PackedScene = preload("res://scenes/ui/health_bar.tscn")
 
+## Sprites : planche Pixel Defenders (cases de 96 px, cf. docs/ASSETS.md §5).
+## cell = (colonne, ligne) ; tint = teinte pour distinguer les tours de même forme.
+const SHEET: Texture2D = preload("res://assets/third_party/pixel_defenders/towers.png")
+const CELL: int = 96
+## Ligne (en px dans la case) du pied de la tour : posé un peu sous le centre du nœud
+const CELL_FOOT_Y: float = 85.0
+const SPRITES: Dictionary = {
+	&"fortify_archer_tower": {"cell": Vector2i(0, 1), "tint": Color(1.0, 1.0, 1.0)},
+	&"fortify_frost_tower": {"cell": Vector2i(2, 3), "tint": Color(0.7, 0.88, 1.35)},
+	&"fortify_breach_tower": {"cell": Vector2i(0, 2), "tint": Color(1.05, 0.7, 1.3)},
+	&"ulti_mortar": {"cell": Vector2i(3, 3), "tint": Color(1.0, 1.0, 1.0)},
+}
+
+## Sprite d'une tour (aussi utilisé par le fantôme de placement du héros), ou null.
+static func make_sprite(id: StringName, sprite_scale: float = 1.0) -> Sprite2D:
+	var d: Dictionary = SPRITES.get(id, {})
+	if d.is_empty():
+		return null
+	var cell: Vector2i = d["cell"]
+	var atlas := AtlasTexture.new()
+	atlas.atlas = SHEET
+	atlas.region = Rect2(cell.x * CELL, cell.y * CELL, CELL, CELL)
+	var sprite := Sprite2D.new()
+	sprite.texture = atlas
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.self_modulate = d["tint"]
+	sprite.scale = Vector2.ONE * sprite_scale
+	# Pied de la tour juste sous le centre du nœud (là où les monstres l'attaquent)
+	sprite.position = Vector2(0.0, -(CELL_FOOT_Y - CELL * 0.5) * sprite_scale + 6.0)
+	return sprite
+
+## Haut du sprite (local), pour poser la barre de vie au-dessus.
+static func sprite_top(sprite_scale: float) -> float:
+	return -(CELL_FOOT_Y - CELL * 0.5) * sprite_scale + 6.0 - CELL * 0.5 * sprite_scale
+
+var _sprite: Sprite2D = null
+
 var spell_id: StringName
 var owner_player_id: int = 0
 var team_id: int = 0  # ligne où la tour est posée
@@ -63,8 +100,11 @@ func _ready() -> void:
 	_range_area.add_child(range_cs)
 	add_child(_range_area)
 
+	_sprite = make_sprite(spell_id, visual_scale)
+	if _sprite:
+		add_child(_sprite)
 	_health_bar = HEALTH_BAR_SCENE.instantiate()
-	_health_bar.position = Vector2(-18.0, -30.0 * visual_scale)
+	_health_bar.position = Vector2(-18.0, (sprite_top(visual_scale) + 8.0) if _sprite else -30.0 * visual_scale)
 	add_child(_health_bar)
 	_health_bar.set_ratio(1.0)
 
@@ -153,7 +193,9 @@ func _hit_flash() -> void:
 
 ## FX de tir : trait de la tour vers la cible, fondu rapide.
 func spawn_shot_fx(target_pos: Vector2) -> void:
-	NetFx.line(get_parent(), global_position + Vector2(0.0, -10.0), target_pos,
+	# Depuis le sommet de la tour
+	var top := Vector2(0.0, sprite_top(visual_scale) * 0.85) if _sprite else Vector2(0.0, -10.0)
+	NetFx.line(get_parent(), global_position + top, target_pos,
 		tower_color.lightened(0.3), 2.0, 0.15)
 
 ## Détruite, expirée ou remplacée par une nouvelle tour du même type.
@@ -163,16 +205,21 @@ func remove() -> void:
 	tower_removed.emit(self)
 	queue_free()
 
+## Dessiné SOUS le sprite (enfant) : portée, halo du Bastion, durée de vie restante.
 func _draw() -> void:
 	# Portée (discrète)
 	draw_circle(Vector2.ZERO, attack_range, Color(tower_color, 0.06))
 	draw_arc(Vector2.ZERO, attack_range, 0.0, TAU, 48, Color(tower_color, 0.25), 1.0)
-	# Corps : socle sombre + sommet coloré
 	var s := visual_scale
-	draw_rect(Rect2(-11.0 * s, -11.0 * s, 22.0 * s, 22.0 * s), Color(0.15, 0.15, 0.18))
-	draw_rect(Rect2(-7.0 * s, -15.0 * s, 14.0 * s, 14.0 * s), tower_color)
-	var outline := Color(1.0, 0.85, 0.2) if is_overcharged() else Color(0.0, 0.0, 0.0, 0.8)
-	draw_rect(Rect2(-11.0 * s, -11.0 * s, 22.0 * s, 22.0 * s), outline, false, 2.5 if is_overcharged() else 1.5)
-	# Durée de vie restante (arc qui se vide)
+	if _sprite == null:
+		# Sans sprite (sort inconnu) : ancien corps dessiné
+		draw_rect(Rect2(-11.0 * s, -11.0 * s, 22.0 * s, 22.0 * s), Color(0.15, 0.15, 0.18))
+		draw_rect(Rect2(-7.0 * s, -15.0 * s, 14.0 * s, 14.0 * s), tower_color)
+	# Bastion : halo doré au pied de la tour
+	if is_overcharged():
+		var pulse := 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008)
+		draw_circle(Vector2.ZERO, 30.0 * s, Color(1.0, 0.85, 0.2, 0.25 * pulse))
+		draw_arc(Vector2.ZERO, 30.0 * s, 0.0, TAU, 32, Color(1.0, 0.85, 0.2, 0.9 * pulse), 2.5)
+	# Durée de vie restante : arc au sol qui se vide
 	var ratio := clampf(_time_left / duration, 0.0, 1.0) if duration > 0.0 else 0.0
-	draw_arc(Vector2.ZERO, BODY_RADIUS * s + 6.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 32, Color(tower_color, 0.9), 2.0)
+	draw_arc(Vector2.ZERO, 34.0 * s, -PI * 0.5, -PI * 0.5 + TAU * ratio, 40, Color(tower_color, 0.9), 2.0)
