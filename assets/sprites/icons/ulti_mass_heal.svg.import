@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://db1qgdumjt8h5"
-path="res://.godot/imported/fortify_archer_tower.svg-4c3334711f7ec298ea6f99d153132706.ctex"
+uid="uid://hv2i0qtulu8t"
+path="res://.godot/imported/ulti_mass_heal.svg-4537222c4f0fc77ec72ccb5514ddc7d7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/fortify_archer_tower.svg"
-dest_files=["res://.godot/imported/fortify_archer_tower.svg-4c3334711f7ec298ea6f99d153132706.ctex"]
+source_file="res://assets/sprites/icons/ulti_mass_heal.svg"
+dest_files=["res://.godot/imported/ulti_mass_heal.svg-4537222c4f0fc77ec72ccb5514ddc7d7.ctex"]
 
 [params]
 

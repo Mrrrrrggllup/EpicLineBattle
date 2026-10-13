@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhc2vpw3ef1sv"
-path="res://.godot/imported/ulti_mass_heal.svg-196860b27573089e983b836632bc876a.ctex"
+uid="uid://caqs8vfipiquh"
+path="res://.godot/imported/ulti_wall.svg-3efb697e01d36329e47dc9d5ca6751c0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_mass_heal.svg"
-dest_files=["res://.godot/imported/ulti_mass_heal.svg-196860b27573089e983b836632bc876a.ctex"]
+source_file="res://assets/sprites/icons/ulti_wall.svg"
+dest_files=["res://.godot/imported/ulti_wall.svg-3efb697e01d36329e47dc9d5ca6751c0.ctex"]
 
 [params]
 

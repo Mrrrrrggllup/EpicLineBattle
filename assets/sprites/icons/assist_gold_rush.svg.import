@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://iynh84r3dwy6"
-path="res://.godot/imported/ulti_wall (1).svg-10a2234a190f894875f0a86864e4e849.ctex"
+uid="uid://cvmpjf2y7dqgi"
+path="res://.godot/imported/assist_gold_rush.svg-239f4888fdeeb45e5742a703d495e247.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_wall (1).svg"
-dest_files=["res://.godot/imported/ulti_wall (1).svg-10a2234a190f894875f0a86864e4e849.ctex"]
+source_file="res://assets/sprites/icons/assist_gold_rush.svg"
+dest_files=["res://.godot/imported/assist_gold_rush.svg-239f4888fdeeb45e5742a703d495e247.ctex"]
 
 [params]
 

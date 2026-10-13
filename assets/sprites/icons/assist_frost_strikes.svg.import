@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ck54m5m5hi05"
-path="res://.godot/imported/ulti_wall.svg-88bf6dd52e589c1d7d01c9ba493654c6.ctex"
+uid="uid://uuy672iwmows"
+path="res://.godot/imported/assist_frost_strikes.svg-90bffbe41a90ac426c0bac144a610da8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_wall.svg"
-dest_files=["res://.godot/imported/ulti_wall.svg-88bf6dd52e589c1d7d01c9ba493654c6.ctex"]
+source_file="res://assets/sprites/icons/assist_frost_strikes.svg"
+dest_files=["res://.godot/imported/assist_frost_strikes.svg-90bffbe41a90ac426c0bac144a610da8.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bcuukld68uj5d"
-path="res://.godot/imported/ulti_frenzy.svg-88f3ea9b102089a84989200c7d5ac709.ctex"
+uid="uid://by2amtuv1h03q"
+path="res://.godot/imported/fortify_archer_tower.svg-ddbe090c4bb9b71610cb17d610cf5ecf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_frenzy.svg"
-dest_files=["res://.godot/imported/ulti_frenzy.svg-88f3ea9b102089a84989200c7d5ac709.ctex"]
+source_file="res://assets/sprites/icons/fortify_archer_tower.svg"
+dest_files=["res://.godot/imported/fortify_archer_tower.svg-ddbe090c4bb9b71610cb17d610cf5ecf.ctex"]
 
 [params]
 

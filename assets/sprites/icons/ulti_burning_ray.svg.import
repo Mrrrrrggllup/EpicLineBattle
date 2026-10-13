@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hw1ucd8dqfhu"
-path="res://.godot/imported/fortify_breach_tower.svg-128cc1d7354909f2a7a7506e15837daa.ctex"
+uid="uid://b01bix02yda46"
+path="res://.godot/imported/ulti_burning_ray.svg-fee214fabbe1c08259e9cbd69ff942d7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/fortify_breach_tower.svg"
-dest_files=["res://.godot/imported/fortify_breach_tower.svg-128cc1d7354909f2a7a7506e15837daa.ctex"]
+source_file="res://assets/sprites/icons/ulti_burning_ray.svg"
+dest_files=["res://.godot/imported/ulti_burning_ray.svg-fee214fabbe1c08259e9cbd69ff942d7.ctex"]
 
 [params]
 

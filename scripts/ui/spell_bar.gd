@@ -289,10 +289,7 @@ func _on_spells_changed(pid: int) -> void:
 
 func _set_slot_icon(slot_index: int, spell: SpellData) -> void:
 	var icon_rect := _icon_rects[slot_index]
-	var tex: Texture2D = null
-	var icon_path := "res://assets/sprites/icons/%s.svg" % spell.id
-	if ResourceLoader.exists(icon_path):
-		tex = load(icon_path)
+	var tex := SpellLibrary.get_icon(spell)
 	if tex:
 		icon_rect.texture = tex
 		_spell_labels[slot_index].visible = false

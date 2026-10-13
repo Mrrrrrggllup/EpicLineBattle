@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ck1q2i5c5h4o"
-path="res://.godot/imported/assist_gold_rush.svg-40736b39f5e885633c37b9a7bac85dd1.ctex"
+uid="uid://d2p8mvc8csjsp"
+path="res://.godot/imported/fortify_frost_tower.svg-f41e7788eb5e602eb49a19c8757af356.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/assist_gold_rush.svg"
-dest_files=["res://.godot/imported/assist_gold_rush.svg-40736b39f5e885633c37b9a7bac85dd1.ctex"]
+source_file="res://assets/sprites/icons/fortify_frost_tower.svg"
+dest_files=["res://.godot/imported/fortify_frost_tower.svg-f41e7788eb5e602eb49a19c8757af356.ctex"]
 
 [params]
 

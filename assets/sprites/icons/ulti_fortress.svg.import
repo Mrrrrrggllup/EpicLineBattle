@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq23pwhmxibv4"
-path="res://.godot/imported/fortify_master_builder.svg-a0310a3ee5d3c755c6b708f0bfb165ae.ctex"
+uid="uid://dr75u4ftefk2j"
+path="res://.godot/imported/ulti_fortress.svg-5fb65dc6d219261567fff9be3ea227a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/fortify_master_builder.svg"
-dest_files=["res://.godot/imported/fortify_master_builder.svg-a0310a3ee5d3c755c6b708f0bfb165ae.ctex"]
+source_file="res://assets/sprites/icons/ulti_fortress.svg"
+dest_files=["res://.godot/imported/ulti_fortress.svg-5fb65dc6d219261567fff9be3ea227a4.ctex"]
 
 [params]
 

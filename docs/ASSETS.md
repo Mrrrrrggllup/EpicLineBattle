@@ -52,7 +52,7 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
 | Neutres de base | **skeleton, zombie** ✅ (×3) |
 | Nuée | **spider, imp** ✅ (×2.5 ; Élites = version `_1`). Demon / blood monster (ancien style) retirés des vagues, fichiers gardés |
 | Brutes | **troll, cyclop** ✅ (×4) |
-| Élites | **version `_1` du neutre** ✅ (Nuée : teinte violette) |
+| Élites | **version `_1` du neutre** ✅ |
 | Grunt / Archer (T1) | **goblin / archer** ✅ |
 | Coureur | **wolf rider** ✅ |
 | Essaim | **gremlin** ✅ (×0.7) |
@@ -111,17 +111,19 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
 ### Crédits à prévoir (écran / fichier de crédits)
 - **Obligatoire** : Aleksandr Makarov (HAS Creature Pack).
 - Appréciés : ThePixelGame (Stone Castle, Pixel Defenders), CottonCandyNapalm (RPG Asset
-  Pack 2), s4m_ur4i si utilisé ; plus les packs déjà en jeu (Tiny RPG, Knight, Samurai,
-  Kobold) tant qu'ils ne sont pas remplacés.
+  Pack 2), s4m_ur4i si utilisé. (Tiny RPG, Knight, Samurai, Kobold : plus utilisés en
+  jeu depuis le passage au HAS.)
 
 ### Toujours à trouver
-22 icônes de sorts (§1), **segment de muraille** (§5), portraits de héros et icônes de
-familles (§6). Le Nexus (§4) et les tours (§5) sont couverts par Stone Castle et
+**Segment de muraille** (§5), portraits de héros et icônes de familles (§6). Le Nexus (§4) et les tours (§5) sont couverts par Stone Castle et
 Pixel Defenders.
 
 ---
 
-## 1. Icônes de sorts — 22 manquantes sur 34
+## 1. Icônes de sorts — ✅ 34 / 34 (22 ajoutées le 2026-10-14)
+
+Affichées dans la SpellBar et sur les cartes de l'écran de level up
+(`SpellLibrary.get_icon`).
 
 ### DPS — ✅ complet
 | Sort | id | Statut |
@@ -147,87 +149,68 @@ Pixel Defenders.
 | Vol de Vie | `heal_life_drain` | ✅ |
 | Bouclier de Rétribution | `heal_retribution_shield` | ✅ |
 
-### Assist — ❌ 3 manquantes
+### Assist — ✅ complet
 | Sort | id | Type | Idée visuelle |
 |---|---|---|---|
-| Slow Field | `assist_slow_field` | Actif, zone | Cercle au sol bleu, flèches ralenties / sablier |
-| Gold Rush | `assist_gold_rush` | Passif d'équipe | Pièces d'or qui jaillissent, flèche montante |
-| Frappes Givrantes | `assist_frost_strikes` | Passif d'équipe | Épée / poing entouré de givre, flocon |
+| Slow Field | `assist_slow_field` | Actif, zone | ✅ |
+| Gold Rush | `assist_gold_rush` | Passif d'équipe | ✅ |
+| Frappes Givrantes | `assist_frost_strikes` | Passif d'équipe | ✅ |
 
-### Fortify — ❌ 4 manquantes
+### Fortify — ✅ complet
 | Sort | id | Type | Idée visuelle |
 |---|---|---|---|
-| Tour d'Archer | `fortify_archer_tower` | Actif, tour | Tour en bois avec un arc |
-| Tour de Givre | `fortify_frost_tower` | Actif, tour | Tour de cristal bleu, flocon |
-| Tour de Brèche | `fortify_breach_tower` | Actif, tour | Tour violette, armure fissurée / cible |
-| Maître Bâtisseur | `fortify_master_builder` | Passif | Marteau + truelle, brique |
+| Tour d'Archer | `fortify_archer_tower` | Actif, tour | ✅ |
+| Tour de Givre | `fortify_frost_tower` | Actif, tour | ✅ |
+| Tour de Brèche | `fortify_breach_tower` | Actif, tour | ✅ |
+| Maître Bâtisseur | `fortify_master_builder` | Passif | ✅ |
 
-### Ultis — ❌ 15 manquantes
-Suggestion : un cadre doré ou un fond plus riche pour distinguer les ultis des sorts normaux.
+### Ultis — ✅ complet (liseré doré pour les distinguer des sorts normaux)
 
 | Ulti | id | Famille | Idée visuelle |
 |---|---|---|---|
-| Météore | `ulti_meteor_strike` | DPS | Météore enflammé qui tombe |
-| Frénésie | `ulti_frenzy` | DPS | Lames croisées rouges, traits de vitesse |
-| Rayon Ardent | `ulti_burning_ray` | DPS | Faisceau orange horizontal |
-| Séisme | `ulti_earthquake` | Tank | Sol fissuré, poing qui frappe |
-| Forteresse | `ulti_fortress` | Tank | Bouclier massif + aimant / flèche vers soi |
-| Colosse | `ulti_colossus` | Tank | Silhouette géante, flèches d'agrandissement |
-| Soin de Masse | `ulti_mass_heal` | Heal | Plusieurs croix vertes / cœurs |
-| Ange Gardien | `ulti_guardian_angel` | Heal | Ailes d'ange, auréole |
-| Fontaine de Vie | `ulti_fountain_of_life` | Heal | Fontaine / source verte |
-| Cri de Guerre | `ulti_war_cry` | Assist | Cor de guerre, ondes sonores |
-| Appel de la Horde | `ulti_horde_call` | Assist | Crâne / bannière rouge, silhouettes de monstres |
-| Ruée vers l'Or | `ulti_gold_fever` | Assist | Sac d'or débordant, ×2 |
-| Muraille | `ulti_wall` | Fortify | Rempart de pierre en arc |
-| Bastion | `ulti_bastion` | Fortify | Tour avec contour doré / éclair |
-| Mortier | `ulti_mortar` | Fortify | Canon de mortier, obus en cloche |
+| Météore | `ulti_meteor_strike` | DPS | ✅ |
+| Frénésie | `ulti_frenzy` | DPS | ✅ |
+| Rayon Ardent | `ulti_burning_ray` | DPS | ✅ |
+| Séisme | `ulti_earthquake` | Tank | ✅ |
+| Forteresse | `ulti_fortress` | Tank | ✅ |
+| Colosse | `ulti_colossus` | Tank | ✅ |
+| Soin de Masse | `ulti_mass_heal` | Heal | ✅ |
+| Ange Gardien | `ulti_guardian_angel` | Heal | ✅ |
+| Fontaine de Vie | `ulti_fountain_of_life` | Heal | ✅ |
+| Cri de Guerre | `ulti_war_cry` | Assist | ✅ |
+| Appel de la Horde | `ulti_horde_call` | Assist | ✅ |
+| Ruée vers l'Or | `ulti_gold_fever` | Assist | ✅ |
+| Muraille | `ulti_wall` | Fortify | ✅ |
+| Bastion | `ulti_bastion` | Fortify | ✅ |
+| Mortier | `ulti_mortar` | Fortify | ✅ |
 
 ---
 
-## 2. Monstres de vague (neutres)
+## 2. Monstres de vague (neutres) — ✅ (HAS Creature Pack)
 
-Animations requises : `idle`, `walk`, `attack`, `hurt`, `death`.
+Apparence tirée selon l'amélioration reçue (`WaveUpgrades.NEUTRAL_LOOKS`, scène
+`enemy_has.tscn`) :
 
-| Monstre | Rôle | Statut |
-|---|---|---|
-| Demon | Neutre de base (T1) | ✅ `assets/sprites/enemies/demon/` |
-| Blood Monster | Neutre de base (T1) | ✅ `assets/sprites/enemies/blood_monster/` |
-| **Nuée** (T2) | Beaucoup de petits monstres rapides | ❌ — placeholder : neutre de base teinté vert, ×0.75 |
-| **Brutes** (T2) | Peu de gros monstres lents et costauds | ❌ — placeholder : neutre de base teinté rouge, ×1.45 |
-
-Traits T3 (s'ajoutent au type T2 → 4 combinaisons). Plutôt qu'un sprite complet par
-combinaison, prévoir un **élément visuel ajouté** (accessoire / aura) :
-
-| Trait | Idée | Statut |
-|---|---|---|
-| **Siège** | Bélier, casque à pointe, outil de démolition | ❌ — placeholder : teinte ocre |
-| **Élites** | Armure / couronne, aura violette | ❌ — placeholder : teinte violette |
-
----
-
-## 3. Monstres envoyables (roster) — ❌ 10 sprites
-
-Aujourd'hui tous utilisent `creature-sheet.png` / `creature-sheet (1).png` (bande de
-marche 4 frames de 24×24, sans attaque ni mort), teintés et redimensionnés par monstre.
-Animations requises : `idle`, `walk`, `attack`, `hurt`, `death`.
-
-⚠️ Côté code : les unités envoyées n'ont qu'une animation de marche
-(`scripts/units/unit_visual.gd`). Il faudra les passer sur le système multi-animations
-des neutres (`enemy_animated.gd`) quand les sprites arriveront.
-
-| Monstre | Palier | Silhouette / rôle à faire passer | Taille relative |
+| Vague | Créatures | Échelle | Statut |
 |---|---|---|---|
-| Grunt | T1 | Soldat de base, mêlée | 1 |
-| Archer | T1 | Arc, frêle | 1 |
-| Coureur | T2 | Fin, penché en avant, rapide | 0.85 |
-| Essaim | T2 | Toute petite créature (5 par envoi) | 0.6 |
-| Brute | T2 | Massif, lent | 1.4 |
-| Sapeur | T2 | Porte une pioche / une charge, cible les tours | 1.1 |
-| Chaman | T2 | Bâton, masque, aura de soin verte | 1 |
-| Kamikaze | T3 | Porte un baril / une bombe | 0.9 |
-| Assassin | T3 | Capuche, dagues | 1 |
-| Saboteur | T3 | Silhouette sombre, artefact qui bloque la magie | 1.15 |
+| Base (T1) | skeleton, zombie | ×3 | ✅ |
+| **Nuée** (T2) | spider, imp | ×2.5 | ✅ |
+| **Brutes** (T2) | troll, cyclop | ×4 | ✅ |
+| **Élites** (T3) | version `_1` de la créature | — | ✅ |
+| **Siège** (T3) | teinte ocre (pas d'accessoire dédié) | — | ⚠️ placeholder |
+
+Anciens sprites (demon, blood monster, `assets/sprites/enemies/`) : plus utilisés,
+gardés tant que le style n'est pas définitivement choisi.
+
+---
+
+## 3. Monstres envoyables (roster) — ✅ (HAS Creature Pack)
+
+Planches HAS avec les 5 animations (`unit_visual.gd`, mode `has_sheet`) : idle, marche,
+attaque, blessure, **mort animée**. ×3 × l'échelle du monstre ; version `_1` quand le
+palier du joueur dépasse le palier de déblocage. Correspondance : tableau du
+§ « Packs disponibles » (goblin, archer, wolf rider, gremlin, golem, dwarf, shaman,
+magma elemental, vampire, lich). Icônes 32 px dans la roue d'envoi.
 
 ---
 
@@ -274,11 +257,10 @@ Une frame par structure suffit au début ; une petite animation d'attaque est un
 
 ## Récapitulatif
 
-| Catégorie | Manquants |
+| Catégorie | État |
 |---|---|
-| Icônes de sorts | 22 (3 Assist, 4 Fortify, 15 ultis) |
-| Neutres améliorés | 2 sprites (Nuée, Brutes) + 2 éléments de trait (Siège, Élites) |
-| Monstres envoyables | 10 sprites animés |
-| Nexus | 1 bâtiment (+ états de dégâts) |
-| Tours / structures | 4 tours + 1 segment de muraille |
-| Bonus | animations de héros, portraits, icônes de familles, FX |
+| Icônes de sorts | ✅ 34 / 34 |
+| Héros, neutres, monstres envoyables | ✅ HAS (Siège : teinte provisoire) |
+| Nexus | à intégrer (Stone Castle) |
+| Tours / structures | à intégrer (Pixel Defenders) ; **segment de muraille à trouver** |
+| Bonus | portraits de héros, icônes de familles, FX |

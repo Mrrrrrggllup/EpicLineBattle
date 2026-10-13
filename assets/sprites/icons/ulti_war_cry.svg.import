@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bk6ixr6f88g6g"
-path="res://.godot/imported/ulti_fountain_of_life.svg-d3d4dd3384245acf2ef3257a64a72d3c.ctex"
+uid="uid://bt2xc6hkdwdwo"
+path="res://.godot/imported/ulti_war_cry.svg-7dbfc31d293b02b9691721d17ba9300a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_fountain_of_life.svg"
-dest_files=["res://.godot/imported/ulti_fountain_of_life.svg-d3d4dd3384245acf2ef3257a64a72d3c.ctex"]
+source_file="res://assets/sprites/icons/ulti_war_cry.svg"
+dest_files=["res://.godot/imported/ulti_war_cry.svg-7dbfc31d293b02b9691721d17ba9300a.ctex"]
 
 [params]
 

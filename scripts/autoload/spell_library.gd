@@ -41,6 +41,18 @@ func get_by_id(id: StringName) -> SpellData:
 			return spell
 	return null
 
+const ICONS_DIR: String = "res://assets/sprites/icons/"
+var _icon_cache: Dictionary = {}
+
+## Icône du sort (assets/sprites/icons/<id>.svg), ou null si elle n'existe pas encore.
+func get_icon(spell: SpellData) -> Texture2D:
+	if spell == null:
+		return null
+	if not _icon_cache.has(spell.id):
+		var path := ICONS_DIR + "%s.svg" % spell.id
+		_icon_cache[spell.id] = load(path) if ResourceLoader.exists(path) else null
+	return _icon_cache[spell.id]
+
 ## Ultis d'une famille (toutes familles si family est vide).
 func get_ultis(family: StringName = &"") -> Array[SpellData]:
 	var result: Array[SpellData] = []

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnsmtcqqvwoov"
-path="res://.godot/imported/ulti_earthquake.svg-4f528a7096d5748a244673cb94d936a7.ctex"
+uid="uid://ci6vbhlmainus"
+path="res://.godot/imported/ulti_mortar.svg-47b8305c1f6236bfafac2cbc2b608c3b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_earthquake.svg"
-dest_files=["res://.godot/imported/ulti_earthquake.svg-4f528a7096d5748a244673cb94d936a7.ctex"]
+source_file="res://assets/sprites/icons/ulti_mortar.svg"
+dest_files=["res://.godot/imported/ulti_mortar.svg-47b8305c1f6236bfafac2cbc2b608c3b.ctex"]
 
 [params]
 

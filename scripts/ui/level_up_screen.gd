@@ -36,6 +36,11 @@ func show_choices(level: int, choices: Array[SpellData]) -> void:
 		if i < choices.size():
 			cards[i].visible = true
 			cards[i].text = _format_card_text(choices[i])
+			# Icône du sort au-dessus du texte (rien si elle n'existe pas encore)
+			cards[i].icon = SpellLibrary.get_icon(choices[i])
+			cards[i].icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cards[i].vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			cards[i].expand_icon = false
 			visible_cards.append(cards[i])
 		else:
 			cards[i].visible = false

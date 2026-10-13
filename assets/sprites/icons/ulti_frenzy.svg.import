@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwvgmflscubo"
-path="res://.godot/imported/ulti_meteor_strike.svg-d07424790383def2060e5c9572d530f0.ctex"
+uid="uid://bstgln5o6di8a"
+path="res://.godot/imported/ulti_frenzy.svg-6b9c8c62baf2bc8db939919a6360b5b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_meteor_strike.svg"
-dest_files=["res://.godot/imported/ulti_meteor_strike.svg-d07424790383def2060e5c9572d530f0.ctex"]
+source_file="res://assets/sprites/icons/ulti_frenzy.svg"
+dest_files=["res://.godot/imported/ulti_frenzy.svg-6b9c8c62baf2bc8db939919a6360b5b1.ctex"]
 
 [params]
 

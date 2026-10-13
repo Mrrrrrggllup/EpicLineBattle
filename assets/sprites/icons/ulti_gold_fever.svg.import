@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vynfijiotmn8"
-path="res://.godot/imported/ulti_war_cry.svg-1e8296169d679150df8366fae0f8b3f1.ctex"
+uid="uid://bs3taam4edyn4"
+path="res://.godot/imported/ulti_gold_fever.svg-7aae11310d81aa8704e1314705c7cba9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_war_cry.svg"
-dest_files=["res://.godot/imported/ulti_war_cry.svg-1e8296169d679150df8366fae0f8b3f1.ctex"]
+source_file="res://assets/sprites/icons/ulti_gold_fever.svg"
+dest_files=["res://.godot/imported/ulti_gold_fever.svg-7aae11310d81aa8704e1314705c7cba9.ctex"]
 
 [params]
 

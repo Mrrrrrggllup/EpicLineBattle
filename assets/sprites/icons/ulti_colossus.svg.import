@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wvvp7bn43fjr"
-path="res://.godot/imported/ulti_burning_ray.svg-103a8dda497acad7fff714f9543f3761.ctex"
+uid="uid://bx8rmtqfw74cx"
+path="res://.godot/imported/ulti_colossus.svg-f4a32ed8efd6ba0d161cac9bff8b0c17.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_burning_ray.svg"
-dest_files=["res://.godot/imported/ulti_burning_ray.svg-103a8dda497acad7fff714f9543f3761.ctex"]
+source_file="res://assets/sprites/icons/ulti_colossus.svg"
+dest_files=["res://.godot/imported/ulti_colossus.svg-f4a32ed8efd6ba0d161cac9bff8b0c17.ctex"]
 
 [params]
 

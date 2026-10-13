@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bv45mxinkphwh"
-path="res://.godot/imported/fortify_frost_tower.svg-086761ae71fead38a2b41ddf4a0506c1.ctex"
+uid="uid://cj7rlawsma3o5"
+path="res://.godot/imported/ulti_bastion.svg-845f39c03d23008260bff62f54a8215d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/fortify_frost_tower.svg"
-dest_files=["res://.godot/imported/fortify_frost_tower.svg-086761ae71fead38a2b41ddf4a0506c1.ctex"]
+source_file="res://assets/sprites/icons/ulti_bastion.svg"
+dest_files=["res://.godot/imported/ulti_bastion.svg-845f39c03d23008260bff62f54a8215d.ctex"]
 
 [params]
 

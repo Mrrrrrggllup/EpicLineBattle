@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://braonsglaosmj"
-path="res://.godot/imported/ulti_gold_fever.svg-d9d11b9e5740aa1ed472956339a0ea52.ctex"
+uid="uid://bph32llfo3rj7"
+path="res://.godot/imported/fortify_master_builder.svg-ec189cf16cbef5011a733667331bfbba.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_gold_fever.svg"
-dest_files=["res://.godot/imported/ulti_gold_fever.svg-d9d11b9e5740aa1ed472956339a0ea52.ctex"]
+source_file="res://assets/sprites/icons/fortify_master_builder.svg"
+dest_files=["res://.godot/imported/fortify_master_builder.svg-ec189cf16cbef5011a733667331bfbba.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bl0q71nfm2cj3"
-path="res://.godot/imported/ulti_guardian_angel.svg-5b242382bea95025d78fc679a82e5d8d.ctex"
+uid="uid://dp17n874kb8dc"
+path="res://.godot/imported/fortify_breach_tower.svg-4498b4d1bd3387e82e07d9864ef5f1a3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ulti_guardian_angel.svg"
-dest_files=["res://.godot/imported/ulti_guardian_angel.svg-5b242382bea95025d78fc679a82e5d8d.ctex"]
+source_file="res://assets/sprites/icons/fortify_breach_tower.svg"
+dest_files=["res://.godot/imported/fortify_breach_tower.svg-4498b4d1bd3387e82e07d9864ef5f1a3.ctex"]
 
 [params]
 

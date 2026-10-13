@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://da86bu1tshfpx"
-path="res://.godot/imported/assist_slow_field.svg-6b3cc06d618a1352fa3ebe4dce34bbc2.ctex"
+uid="uid://dw37aim3wwtf6"
+path="res://.godot/imported/ulti_horde_call.svg-14e1f80eb323cc03ef69ce849bcb862c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/assist_slow_field.svg"
-dest_files=["res://.godot/imported/assist_slow_field.svg-6b3cc06d618a1352fa3ebe4dce34bbc2.ctex"]
+source_file="res://assets/sprites/icons/ulti_horde_call.svg"
+dest_files=["res://.godot/imported/ulti_horde_call.svg-14e1f80eb323cc03ef69ce849bcb862c.ctex"]
 
 [params]
 

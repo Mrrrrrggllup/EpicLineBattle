@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Background -->
+  <rect width="64" height="64" rx="6" fill="#1a1a2e"/>
+  <!-- Gold ulti border -->
+  <rect x="1" y="1" width="62" height="62" rx="5" fill="none" stroke="#aa7700" stroke-width="2.5"/>
+
+  <!-- Tower base -->
+  <rect x="22" y="34" width="20" height="22" rx="1" fill="#445566" stroke="#778899" stroke-width="1"/>
+  <!-- Tower battlements -->
+  <rect x="22" y="28" width="5" height="8" rx="1" fill="#556677" stroke="#778899" stroke-width="1"/>
+  <rect x="30" y="26" width="5" height="10" rx="1" fill="#556677" stroke="#778899" stroke-width="1"/>
+  <rect x="38" y="28" width="5" height="8" rx="1" fill="#556677" stroke="#778899" stroke-width="1"/>
+  <!-- Tower window -->
+  <rect x="29" y="40" width="7" height="8" rx="1" fill="#223344"/>
+
+  <!-- Lightning bolt — gold, from top right -->
+  <polyline points="46,8 38,28 44,28 34,50" fill="none" stroke="#ffcc00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="46,8 38,28 44,28 34,50" fill="none" stroke="#fff8aa" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+
+  <!-- Gold glow ring around tower -->
+  <ellipse cx="32" cy="56" rx="12" ry="3" fill="none" stroke="#aa7700" stroke-width="1.5" opacity="0.6"/>
+</svg>
