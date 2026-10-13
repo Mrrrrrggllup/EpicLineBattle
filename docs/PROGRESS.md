@@ -1997,8 +1997,9 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    - icônes 32 px des créatures dans la roue d'envoi ;
    - UI : icônes d'état, glyphes manette, panneaux (RPG Asset Pack 2) ;
    - fichier / écran de crédits (attribution obligatoire Aleksandr Makarov) ;
-   - Nexus = Stone Castle (états de dégâts + effondrement) ; tours = Pixel Defenders
-     (ThePixelGame) ; ses 19 sons = première base audio ;
+   - ✅ casting HAS (héros, neutres, roster), ✅ 34 icônes de sorts, ✅ Nexus = Stone
+     Castle (drapeau aux couleurs de l'équipe, états de dégâts, effondrement) ;
+   - tours = Pixel Defenders (ThePixelGame) ; ses 19 sons = première base audio ;
    - restent à trouver ailleurs : **22 icônes de sorts**, segment de muraille.
 
 ### Améliorations de spell par rang (SpellModifier)

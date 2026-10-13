@@ -175,13 +175,10 @@ func _ready() -> void:
 	_build_identity_markers()
 	_build_attack_feedback()
 
-## Couleurs d'équipe (pseudo) : équipe 1 bleue, équipe 2 rouge.
-const TEAM_COLORS: Array[Color] = [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.35)]
-
-## Repère d'identité : pseudo aux couleurs de l'équipe au-dessus de la barre de vie —
-## distingue deux héros identiques.
+## Repère d'identité : pseudo aux couleurs de l'équipe (TeamState.TEAM_COLORS) au-dessus
+## de la barre de vie — distingue deux héros identiques.
 func _build_identity_markers() -> void:
-	var team_color: Color = TEAM_COLORS[team_id % TEAM_COLORS.size()]
+	var team_color := TeamState.color_of(team_id)
 	var name_label := Label.new()
 	name_label.text = Network.player_names.get(player_id, "J%d" % (player_id + 1))
 	name_label.position = Vector2(-50.0, -46.0)

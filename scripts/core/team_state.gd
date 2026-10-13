@@ -2,6 +2,11 @@ class_name TeamState
 extends Node
 
 const BASE_MAX_HEALTH: int = 30
+## Couleur de chaque équipe (pseudo des héros, drapeau du Nexus) : équipe 1 bleue, 2 rouge.
+const TEAM_COLORS: Array[Color] = [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.35)]
+
+static func color_of(team_id: int) -> Color:
+	return TEAM_COLORS[team_id % TEAM_COLORS.size()]
 # Cumul des passifs d'équipe : chaque copie supplémentaire vaut ×0.5 de la précédente.
 const TEAM_STACK_DECAY: float = 0.5
 

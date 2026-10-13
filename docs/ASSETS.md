@@ -214,16 +214,17 @@ magma elemental, vampire, lich). Icônes 32 px dans la roue d'envoi.
 
 ---
 
-## 4. Nexus (base) — ❌
+## 4. Nexus (base) — ✅ Stone Castle (intégré le 2026-10-14)
 
-Aujourd'hui : un rectangle de couleur (`scenes/base/base.tscn`, nœud `Visual`).
+`scripts/base/base.gd` construit le château en code (`scenes/base/base.tscn` ne garde que
+la zone d'arrivée, 110×110) :
 
-| Élément | Détail |
+| Élément | Intégration |
 |---|---|
-| Nexus intact | Bâtiment / cristal défendu, à droite de la lane (~80×120 px à l'écran) |
-| États de dégâts | Idéalement 2-3 variantes selon les PV restants (fissures, fumée) |
-| Destruction | Frame ou petite animation d'effondrement (fin de partie) |
-| Couleur d'équipe | Une variante par équipe, ou une partie colorable (teinte en jeu) |
+| Nexus intact | bande « Castle » (4 images 48×80, drapeau qui flotte), ×2.5 |
+| États de dégâts | PV ≤ 66 % : image 1 de l'effondrement ; ≤ 33 % : image 2 ; flash rouge à chaque PV perdu |
+| Destruction | bande « Castle Destroyed » jouée en entier (7 images 64×80), reste effondré |
+| Couleur d'équipe | drapeau recoloré par shader (`shaders/team_flag.gdshader`) avec `TeamState.TEAM_COLORS` (bleu / rouge, comme les pseudos) |
 
 ---
 
@@ -261,6 +262,6 @@ Une frame par structure suffit au début ; une petite animation d'attaque est un
 |---|---|
 | Icônes de sorts | ✅ 34 / 34 |
 | Héros, neutres, monstres envoyables | ✅ HAS (Siège : teinte provisoire) |
-| Nexus | à intégrer (Stone Castle) |
+| Nexus | ✅ Stone Castle |
 | Tours / structures | à intégrer (Pixel Defenders) ; **segment de muraille à trouver** |
 | Bonus | portraits de héros, icônes de familles, FX |
