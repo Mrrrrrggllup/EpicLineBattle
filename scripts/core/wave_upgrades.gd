@@ -9,8 +9,8 @@ const MAX_TIER: int = 3
 
 ## Coût (or d'équipe) pour PASSER au tier indiqué.
 const COSTS: Dictionary = {
-	2: 300,
-	3: 900,
+	2: 600,
+	3: 1800,
 }
 
 ## Options proposées pour chaque tier (choix définitif).

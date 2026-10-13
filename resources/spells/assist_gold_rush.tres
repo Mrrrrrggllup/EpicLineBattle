@@ -9,7 +9,8 @@ name = "Gold Rush"
 description = "Augmente l'or gagné par l'équipe de {value}%."
 family = &"Assist"
 base_values = {
-"gold_bonus_percent": 0.20
+"gold_bonus_percent": 0.10,
+"gold_bonus_cap": 0.25
 }
 level = 1
 is_passive = true

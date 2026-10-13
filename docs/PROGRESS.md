@@ -1070,20 +1070,20 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
   smartcast) → réglages centralisés dans GameSettings.
 
 **Équilibrage** (valeurs validées le 2026-10-13, à reporter dans les .md de référence)
-- [ ] **Gold Rush (passif Assist)** — le vrai problème, pas l'ulti : +20 % sur TOUT l'or
+- [x] *(fait, à valider)* **Gold Rush (passif Assist)** — le vrai problème, pas l'ulti : +20 % sur TOUT l'or
       (income compris), +15 %/rang, cumul d'équipe → ~+48 % avec 2 copies de rang 5.
       Proposé : base **10 %**, plafond d'équipe **+25 %**. L'ulti Ruée vers l'Or reste
       inchangée.
 - (Rappel, déjà en jeu : les neutres améliorés rapportent plus par kill — Nuée / Brutes
   ≈ ×2 par vague, T3 ×1.5 en plus — à l'équipe qui les REÇOIT = rattrapage voulu.)
-- [ ] Chaman : 3 Chamans = pack immortel → soin **mono-cible** (le plus blessé), non
+- [x] *(fait, à valider)* Chaman : 3 Chamans = pack immortel → soin **mono-cible** (le plus blessé), non
       cumulable sur une même cible, **un Chaman ne soigne pas un autre Chaman**.
-- [ ] Paliers de monstres : T2 500 → **900**, T3 1500 → **3000**.
-- [ ] Améliorations de vagues : T2 300 → **600**, T3 900 → **1800**.
-- [ ] Income : gain d'income d'un envoi calculé sur le **coût de base** (sans le ×1.6 /
+- [x] *(fait, à valider)* Paliers de monstres : T2 500 → **900**, T3 1500 → **3000**.
+- [x] *(fait, à valider)* Améliorations de vagues : T2 300 → **600**, T3 900 → **1800**.
+- [x] *(fait, à valider)* Income : gain d'income d'un envoi calculé sur le **coût de base** (sans le ×1.6 /
       ×2.5 de palier) ; income de base 5 → **8**.
-- [ ] PV de base 20 → **30** (parties plus longues).
-- [ ] Ligne 1280 × 360 → **1600 × 450** ; caméra à zoom fixe qui suit le héros (au lieu
+- [x] *(fait, à valider)* PV de base 20 → **30** (parties plus longues).
+- [x] *(fait, à valider)* Ligne 1280 × 360 → **1600 × 450** ; caméra à zoom fixe qui suit le héros (au lieu
       de cadrer toute la largeur).
 
 ### B3c Robustesse réseau + tableau de fin (fait — à valider)

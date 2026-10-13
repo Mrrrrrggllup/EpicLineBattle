@@ -268,10 +268,13 @@ héros de l'équipe, pas seulement à celui qui l'a équipé. Voir la section
 - **Description :** `Augmente l'or gagné par l'équipe de {value}%.`
 - **cast_range :** `0.0` (passif, pas de cast)
 - **base_values :**
-  - `gold_bonus_percent` : 0.20 — **clé cumulée** (règle de cumul d'équipe)
+  - `gold_bonus_percent` : 0.10 — **clé cumulée** (règle de cumul d'équipe) ; 0.20 avant
+    le test n°1 (trop fort : ~+48 % avec 2 copies de rang 5, income compris)
+  - `gold_bonus_cap` : 0.25 — **fixe** : plafond du bonus cumulé de l'équipe
 - **Notes :**
   - S'applique à tout l'or **gagné** par chaque joueur de l'équipe (income passif
-    + kills), pas aux dépenses.
+    + kills), pas aux dépenses. Bonus d'équipe = min(cumul des copies, plafond de la
+    meilleure copie).
   - Les fractions d'or sont conservées d'un gain à l'autre (pas de perte d'arrondi).
   - Le HUD affiche l'income passif bonus inclus.
 

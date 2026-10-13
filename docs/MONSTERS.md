@@ -91,14 +91,14 @@ choisi en T2 (ex. Nuée + Siège = nuée qui cible les tours) → 4 combinaisons
 
 Repère de puissance : ~×2 de "PV totaux de la vague" par tier.
 
-### T2 — Nature des monstres — coût **300** or (équipe)
+### T2 — Nature des monstres — coût **600** or (équipe) — 300 avant le test n°1
 
 | Option | Nombre | PV | Dégâts | Vitesse | Récompense / kill | Contre |
 |---|---|---|---|---|---|---|
 | **Nuée** | ×2.5 | ×0.8 | ×0.8 | ×1.3 | ×0.8 | héros mono-cible |
 | **Brutes** | ×0.5 | ×4 | ×2 | ×0.8 | ×4 | héros à dégâts de zone |
 
-### T3 — Trait — coût **900** or (équipe)
+### T3 — Trait — coût **1800** or (équipe) — 900 avant le test n°1
 
 S'ajoute au type T2. Multiplicateurs supplémentaires sur PV et dégâts : ×1.6.
 
@@ -159,7 +159,7 @@ Brutes rouge ×1.45, Siège ocre, Élites violet (+ teinte dorée tant que le bo
 
 ### Décisions (2026-10)
 - **Envoyer = investir** : chaque envoi coûte de l'or et augmente l'income du joueur
-  (`PlayerState.add_income(cost)` → +`cost / 10` par tick de 20 s). Cœur de l'économie.
+  (+`coût de base / 10` par tick de 20 s, cf. §6). Cœur de l'économie.
 - **Paliers globaux, par joueur = arbre de technologie** : chaque palier **débloque de
   nouveaux monstres** ET améliore **tous** les monstres du joueur. Au départ (T1) :
   seulement Grunt et Archer. Arbitrage central : envoyer un maximum de Grunts/Archers
@@ -185,7 +185,7 @@ puis monstres trop violents dès le niveau 1 (dégâts ÷2, cf. §1b). Grunt / A
 | **Essaim** | T2 | 70 | 4 | 6 s | 8 ×5 | 1 | 130 | 20 | Un envoi = 5 petits monstres |
 | **Sapeur** | T2 | 80 | 4 | 8 s | 35 | 3 | 80 | 20 | Siège : cible les tours en priorité, dégâts ×3 contre elles |
 | **Brute** | T2 | 100 | 4 | 8 s | 100 | 3 | 60 | 25 | Encaisse |
-| **Chaman** | T2 | 120 | 3 | 12 s | 30 | 1 | 80 | 120 | Soigne les monstres alliés proches (6 PV/s, rayon 120) |
+| **Chaman** | T2 | 120 | 3 | 12 s | 30 | 1 | 80 | 120 | Soigne **un** monstre allié (le plus blessé, jamais un autre Chaman) : 10 PV toutes les 1.5 s, rayon 120 ; non cumulable (voir ci-dessous) |
 | **Kamikaze** | T3 | 75 | 5 | 6 s | 20 | — | 140 | 20 | Explose au contact du héros ou d'une tour : 30 dégâts, rayon 60, meurt |
 | **Assassin** | T3 | 180 | 2 | 20 s | 40 | 8 | 120 | 20 | Ignore les tours, aggro large (400) sur le héros |
 | **Saboteur** | T3 | 300 | 1 | 30 s | 50 | 2 | 90 | 20 | Voir ci-dessous |
@@ -199,6 +199,12 @@ Roue (souris) : **Tab** ouvre / ferme ; clic gauche sur un segment = 1 envoi, cl
 = max, la roue reste ouverte ; **molette** ou **flèches** sous la roue = page ; clic hors
 de la roue ou Échap = fermer. Manette : LT maintenu, L1 / R1 = page.
 
+**Chaman** (refait après le test n°1 : 3 Chamans rendaient un pack immortel, leurs
+auras de zone se cumulant et se soignant entre elles) : soin **mono-cible** du monstre
+allié le plus blessé à portée, envoyé par la même équipe, **jamais un autre Chaman**.
+Une cible soignée est « verrouillée » 1.5 s : aucun autre Chaman ne peut la soigner
+pendant ce temps. Le soin suit le multiplicateur de palier (comme les PV / dégâts).
+
 **Saboteur** : à son **premier coup sur le héros**, bloque un sort actif au hasard parmi
 les slots 1-4 (jamais l'ulti ni un passif) pendant **4 s**. **Non cumulable** : tant
 qu'un sort du héros est bloqué, aucun autre Saboteur ne bloque. Contre-jeu : le tuer
@@ -211,11 +217,11 @@ monstre ; les multiplicateurs ci-dessous sont **relatifs** à ce palier (une Bru
 débloquée en T2, a 100 PV en T2 et 100 × 3.2/1.8 ≈ 178 PV en T3). Implémenté par
 `MonsterRoster._relative_mult()`.
 
-| Palier | Coût de déblocage | Monstres débloqués | PV / dégâts | Coût d'envoi (et donc income) |
+| Palier | Coût de déblocage | Monstres débloqués | PV / dégâts | Coût d'envoi |
 |---|---|---|---|---|
 | T1 | — (départ) | Grunt, Archer | ×1 | ×1 |
-| T2 | 500 or | + Coureur, Essaim, Sapeur, Brute, Chaman | ×1.8 | ×1.6 |
-| T3 | 1500 or | + Kamikaze, Assassin, Saboteur | ×3.2 | ×2.5 |
+| T2 | **900** or (500 avant le test n°1) | + Coureur, Essaim, Sapeur, Brute, Chaman | ×1.8 | ×1.6 (income : non, cf. §6) |
+| T3 | **3000** or (1500 avant le test n°1) | + Kamikaze, Assassin, Saboteur | ×3.2 | ×2.5 (income : non, cf. §6) |
 
 Achat : panneau **U / Select** (section "Vos monstres"), avec son or personnel.
 Les monstres verrouillés apparaissent grisés dans la roue avec leur palier requis.
@@ -235,6 +241,23 @@ de cagnotte) : c'est l'arbre **du joueur**.
   PV / dégâts par niveau, coût ×1.5 par niveau) pour ne pas contredire §1b (la menace
   doit venir du nombre, pas de monstres individuellement énormes) et limiter l'effet
   boule de neige du joueur le plus riche.
+
+---
+
+## 6. Économie et base (valeurs globales)
+
+Valeurs revues après le test réel n°1 (2026-10-13 : parties un peu courtes, T3 atteint
+trop tôt, income qui s'emballe en fin de partie, début lent).
+
+| Valeur | Avant | Maintenant | Code |
+|---|---|---|---|
+| Income de base (par tick de 20 s) | 5 | **8** | `PlayerState.PASSIVE_INCOME_BASE` |
+| Income gagné par envoi | +coût d'envoi / 10 (coût ×1.6 / ×2.5 aux paliers) | +**coût de base** / 10 (coût au palier de déblocage, sans multiplicateur de palier) | `PlayerState.consume_monster_send` |
+| PV de la base | 20 | **30** | `TeamState.BASE_MAX_HEALTH` |
+| Taille d'une ligne | 1280 × 360 | **1600 × 450** | `LaneConstants` |
+
+Les paliers T2 / T3 coûtent toujours plus cher à envoyer (×1.6 / ×2.5) mais ne font
+plus grimper l'income plus vite : monter de palier sert la pression, pas l'économie.
 
 ---
 

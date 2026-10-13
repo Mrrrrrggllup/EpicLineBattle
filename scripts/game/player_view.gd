@@ -11,6 +11,8 @@ extends Node
 signal setup_finished(player_id: int)
 
 const WAVE_UPGRADE_UI_SCRIPT: GDScript = preload("res://scripts/ui/wave_upgrade_ui.gd")
+## Largeur de monde visible au zoom initial (échelle des sprites inchangée)
+const VIEW_WORLD_WIDTH: float = 1280.0
 const ZOOM_MIN: float = 0.5
 const ZOOM_MAX: float = 4.0
 
@@ -157,8 +159,10 @@ func _process(delta: float) -> void:
 	if not _zoom_initialized:
 		var vp_size := camera.get_viewport_rect().size
 		if vp_size.x > 0.0:
-			# La ligne remplit la largeur de la vue (solo 1280×720, splitscreen 1280×360)
-			var z := vp_size.x / LaneConstants.LANE_WIDTH
+			# Échelle fixe : 1280 px de monde sur la largeur de la vue (solo 1280×720,
+			# splitscreen 1280×360). La ligne est plus large (1600 depuis le test n°1) :
+			# la caméra suit le héros, bornée à la ligne.
+			var z := vp_size.x / VIEW_WORLD_WIDTH
 			camera.zoom = Vector2(z, z)
 			_zoom_initialized = true
 			_update_camera(true)

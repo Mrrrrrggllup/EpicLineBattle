@@ -1,7 +1,7 @@
 class_name TeamState
 extends Node
 
-const BASE_MAX_HEALTH: int = 20
+const BASE_MAX_HEALTH: int = 30
 # Cumul des passifs d'équipe : chaque copie supplémentaire vaut ×0.5 de la précédente.
 const TEAM_STACK_DECAY: float = 0.5
 

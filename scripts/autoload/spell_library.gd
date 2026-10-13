@@ -9,7 +9,7 @@ const FIXED_KEYS: Array[String] = [
 	"cooldown", "execute_threshold", "execute_multiplier", "hits_required",
 	"slow_cap", "impact_delay", "size_scale", "reward_multiplier", "max_targets",
 	"attack_interval", "pulse_interval", "wall_radius", "attack_speed_multiplier",
-	"shot_interval", "base_health_bonus", "max_range",
+	"shot_interval", "base_health_bonus", "max_range", "gold_bonus_cap",
 ]
 
 var spells: Array[SpellData] = []

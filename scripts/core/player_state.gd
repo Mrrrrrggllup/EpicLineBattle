@@ -1,7 +1,7 @@
 class_name PlayerState
 extends Node
 
-const PASSIVE_INCOME_BASE: int = 5
+const PASSIVE_INCOME_BASE: int = 8
 const PASSIVE_INCOME_INTERVAL: float = 20.0
 const BASE_XP: float = 20.0
 const XP_LEVEL_EXPONENT: float = 1.5
@@ -136,13 +136,15 @@ func _spawn_in_target_line(monster_id: StringName) -> void:
 	if target:
 		target.receive_monster(monster_id, monster_tier, my_team, player_id)
 
-## Paie un envoi : or, +income (cost/10), stock −1, stats. false si impossible.
+## Paie un envoi : or, +income, stock −1, stats. false si impossible.
+## L'income suit le coût de BASE du monstre (palier de déblocage), pas le coût majoré
+## des paliers supérieurs : sinon l'income s'emballait en fin de partie (MONSTERS.md §6).
 func consume_monster_send(id: StringName) -> bool:
 	if not can_send_monster(id):
 		return false
 	var cost := MonsterRoster.get_cost(id, monster_tier)
 	spend_gold(cost)
-	add_income(cost)
+	add_income(MonsterRoster.get_cost(id, MonsterRoster.get_unlock_tier(id)))
 	monster_stock[id] -= 1
 	stats.record_unit_sent()
 	return true
@@ -157,11 +159,16 @@ func add_gold(amount: int) -> void:
 	stats.record_gold(whole)
 	EventBus.gold_changed.emit(player_id, gold)
 
+## 1 + bonus Gold Rush de l'équipe : cumul des copies, plafonné (SPELLBOOK.md).
 func get_gold_multiplier() -> float:
 	var team := GameManager.team_of(player_id)
 	if team == null:
 		return 1.0
-	return 1.0 + team.get_stacked_passive_value(&"assist_gold_rush", "gold_bonus_percent")
+	var best := team.get_best_team_passive(&"assist_gold_rush")
+	if best == null:
+		return 1.0
+	var bonus := team.get_stacked_passive_value(&"assist_gold_rush", "gold_bonus_percent")
+	return 1.0 + minf(bonus, SpellLibrary.get_value(best, "gold_bonus_cap"))
 
 func spend_gold(amount: int) -> bool:
 	if gold < amount:

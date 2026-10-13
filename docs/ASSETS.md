@@ -15,7 +15,7 @@ s'intègrent au jeu. ✅ = existe déjà, ❌ = manquant (placeholder en jeu).
 | **Personnage animé** (héros, monstres) | PNG, **une bande horizontale par animation** | `assets/sprites/<catégorie>/<nom>/<anim>.png` | Toutes les frames de la même taille ; le nombre de frames est déduit de la largeur. Animations : `idle`, `walk` (ou `run`), `attack`, `hurt`, `death`. Pixel art, filtre "nearest". |
 | **Structure** (tours, nexus, muraille) | PNG, frame unique ou petite bande | `assets/sprites/structures/<nom>/…png` | Vue de face / légère 3/4, comme les personnages. |
 
-Taille de référence : la lane fait 1280 × 360 px ; un monstre de base occupe ~32-40 px à
+Taille de référence : la lane fait 1600 × 450 px (vue : 1280 px de large au zoom initial) ; un monstre de base occupe ~32-40 px à
 l'écran, un héros ~50-60 px. Les monstres de vague existants sont en frames de 100×100
 (personnage centré, beaucoup de marge transparente).
 

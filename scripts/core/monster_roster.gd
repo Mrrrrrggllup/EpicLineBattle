@@ -45,7 +45,7 @@ const DATA: Dictionary = {
 		"color": Color(0.75, 0.6, 0.35), "tint": Color(0.9, 0.75, 0.45), "scale": 1.1},
 	&"shaman": {"name": "Chaman", "tier": 2, "cost": 120, "stock": 3, "regen": 12.0, "health": 30.0,
 		"damage": 1.0, "speed": 80.0, "range": 120.0, "ranged": true,
-		"heal_per_sec": 6.0, "heal_radius": 120.0,
+		"heal_amount": 10.0, "heal_interval": 1.5, "heal_radius": 120.0,
 		"color": Color(0.4, 0.9, 0.7), "tint": Color(0.55, 1.0, 0.8), "scale": 1.0},
 	&"kamikaze": {"name": "Kamikaze", "tier": 3, "cost": 75, "stock": 5, "regen": 6.0, "health": 20.0,
 		"damage": 0.0, "speed": 140.0, "range": 20.0,
@@ -61,7 +61,7 @@ const DATA: Dictionary = {
 
 ## Paliers globaux par joueur (MONSTERS.md §5).
 const MAX_TIER: int = 3
-const TIER_UNLOCK_COSTS: Dictionary = {2: 500, 3: 1500}
+const TIER_UNLOCK_COSTS: Dictionary = {2: 900, 3: 3000}
 const TIER_STAT_MULT: Dictionary = {1: 1.0, 2: 1.8, 3: 3.2}
 const TIER_COST_MULT: Dictionary = {1: 1.0, 2: 1.6, 3: 2.5}
 
@@ -79,7 +79,8 @@ static func _relative_mult(table: Dictionary, id: StringName, tier: int) -> floa
 	var effective := maxi(tier, unlock)
 	return float(table.get(effective, 1.0)) / float(table.get(unlock, 1.0))
 
-## Coût d'envoi au palier donné (l'income gagné suit : cost / 10 par tick).
+## Coût d'envoi au palier donné (l'income gagné, lui, suit le coût au palier de
+## déblocage : cf. PlayerState.consume_monster_send).
 static func get_cost(id: StringName, tier: int = 1) -> int:
 	return roundi(float(get_data(id).get("cost", 0)) * _relative_mult(TIER_COST_MULT, id, tier))
 
@@ -139,8 +140,9 @@ static func configure(unit: Node, id: StringName, tier: int) -> void:
 	if d.get("siege", false):                                        # Sapeur
 		unit.prioritize_towers = true
 		unit.tower_damage_multiplier = WaveUpgrades.SIEGE_TOWER_DAMAGE_MULT
-	unit.heal_aura_per_sec = float(d.get("heal_per_sec", 0.0)) * stat_mult  # Chaman
-	unit.heal_aura_radius = float(d.get("heal_radius", 0.0))
+	unit.heal_amount = float(d.get("heal_amount", 0.0)) * stat_mult  # Chaman (mono-cible)
+	unit.heal_interval = float(d.get("heal_interval", 1.5))
+	unit.heal_radius = float(d.get("heal_radius", 0.0))
 	unit.explosion_damage = float(d.get("explosion_damage", 0.0)) * stat_mult  # Kamikaze
 	unit.explosion_radius = float(d.get("explosion_radius", 0.0))
 	unit.silence_duration = float(d.get("silence_duration", 0.0))    # Saboteur

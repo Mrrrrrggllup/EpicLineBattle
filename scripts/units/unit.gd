@@ -1,7 +1,5 @@
 extends BaseUnit
 
-const HEAL_TICK: float = 0.5
-
 @export var cost: int = 10
 # Équipe qui a ENVOYÉ l'unité (≠ team_id, qui est la ligne où elle se trouve).
 # -1 = envoyée par l'IA de survie. Utilisé par Appel de la Horde.
@@ -12,14 +10,16 @@ var sender_player_id: int = -1
 var monster_id: StringName = &""
 
 # Comportements spéciaux, renseignés par MonsterRoster.configure() (0 = inactif)
-var heal_aura_per_sec: float = 0.0   # Chaman
-var heal_aura_radius: float = 0.0
+var heal_amount: float = 0.0         # Chaman : soin par impulsion, mono-cible
+var heal_interval: float = 1.5
+var heal_radius: float = 0.0
 var explosion_damage: float = 0.0    # Kamikaze
 var explosion_radius: float = 0.0
 var silence_duration: float = 0.0    # Saboteur
 
-var _heal_tick_left: float = HEAL_TICK
-var _heal_pulse_left: float = 0.0
+var _heal_left: float = 0.0
+## Anti-cumul des Chamans : instant (ms) jusqu'auquel aucun Chaman ne soigne cette unité
+var heal_locked_until_ms: int = 0
 var _exploded: bool = false
 var _has_silenced: bool = false
 
@@ -31,29 +31,38 @@ func _process(delta: float) -> void:
 	super(delta)
 	if not Network.is_simulation_authority():
 		return  # en ligne : comportements simulés chez l'hôte seulement
-	if heal_aura_per_sec > 0.0:
-		_tick_heal_aura(delta)
+	if heal_amount > 0.0:
+		_tick_heal(delta)
 	if explosion_damage > 0.0 and not _exploded and not _get_attack_targets().is_empty():
 		_explode()
 
-# --- Chaman : soigne les monstres de la même équipe émettrice autour de lui ---
+# --- Chaman : soigne UN monstre allié (le plus blessé), jamais un autre Chaman ---
+# (refait après le test n°1 : les auras de zone cumulées rendaient un pack immortel)
 
-func _tick_heal_aura(delta: float) -> void:
-	_heal_tick_left -= delta
-	_heal_pulse_left -= delta
-	if _heal_tick_left > 0.0:
+func _tick_heal(delta: float) -> void:
+	_heal_left -= delta
+	if _heal_left > 0.0:
 		return
-	_heal_tick_left += HEAL_TICK
-	var healed := false
+	_heal_left = heal_interval
+	var now := Time.get_ticks_msec()
+	var best: Node2D = null
+	var best_missing := 0.0
 	for ally in get_tree().get_nodes_in_group("line_units_" + str(team_id)):
 		if ally == self or not is_instance_valid(ally) or ally.get("sender_team_id") != sender_team_id:
 			continue
-		if global_position.distance_to(ally.global_position) <= heal_aura_radius and ally.health < ally.max_health:
-			ally.heal(heal_aura_per_sec * HEAL_TICK)
-			healed = true
-	if healed and _heal_pulse_left <= 0.0:
-		_heal_pulse_left = 1.5
-		_spawn_fx(heal_aura_radius, Color(0.4, 1.0, 0.6))
+		if ally.heal_amount > 0.0 or ally.heal_locked_until_ms > now or ally.health <= 0.0:
+			continue  # pas un autre Chaman ; pas une cible déjà soignée (non cumulable)
+		if global_position.distance_to(ally.global_position) > heal_radius:
+			continue
+		var missing: float = ally.max_health - ally.health
+		if missing > best_missing:
+			best_missing = missing
+			best = ally
+	if best == null:
+		return
+	best.heal(heal_amount)
+	best.heal_locked_until_ms = now + int(heal_interval * 1000.0)
+	NetFx.line(get_parent(), global_position, best.global_position, Color(0.4, 1.0, 0.6), 2.0, 0.3)
 
 # --- Kamikaze : explose au contact du héros ou d'une tour, puis meurt ---
 

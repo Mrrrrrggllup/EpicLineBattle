@@ -124,7 +124,7 @@ librement sur le terrain pour les intercepter.
 - **TeamState** (`scripts/core/team_state.gd`, `class_name TeamState`, Node) :
   état per-équipe. Instancié et géré par `GameManager`.
   - Champs : `team_id`, `player_ids: Array[int]`, `base_health`, `base_max_health`
-    (`BASE_MAX_HEALTH = 20`), `is_eliminated`.
+    (`BASE_MAX_HEALTH = 30`, 20 avant le test n°1), `is_eliminated`.
   - `damage_base(amount)` : retire des PV à la base, émet
     `EventBus.base_health_changed(team_id, ...)`, puis `base_destroyed(team_id)`
     à 0 PV. Guard `is_eliminated` pour idempotence.
@@ -307,7 +307,7 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
   Reprend la logique de l'ancien `lane.gd` : héros → draft → `setup_finished`, file de
   level up, roue (Tab / LT), rank up (Ctrl+1-4 / RT+ABXY).
   - **Caméra** : suit son héros, bornée à la ligne regardée ; zoom initial
-    `largeur vue / LANE_WIDTH` ; molette / croix haut-bas = zoom ; **Espace / R3** =
+    `largeur vue / VIEW_WORLD_WIDTH` (1280) ; molette / croix haut-bas = zoom ; **Espace / R3** =
     bascule entre sa ligne et la ligne adverse ; secousse au `match_ended`.
   - **Tableau des scores en direct** : Alt (clavier) / L3 (manette) maintenu →
     `Scoreboard` dans une couche à part, rafraîchi 2×/s.
@@ -810,7 +810,7 @@ logique partagée entre ennemis de vague et unités envoyées par le joueur.
 - `BaseUnit` : priorité de ciblage héros > tour (`_find_tower_in_aggro_range()`) > base ;
   `_get_attack_targets()` = héros au contact, sinon une tour (aussi utilisé par
   `enemy_animated.gd`) ; statut `vulnerable` appliqué dans `take_damage()`.
-- `TeamState._on_spells_changed()` : PV max de la base = 20 + bonus Maître Bâtisseur
+- `TeamState._on_spells_changed()` : PV max de la base = 30 + bonus Maître Bâtisseur
   cumulé de l'équipe ; PV gagnés ajoutés aux PV courants ; remis à 20 dans `reset()`.
 
 ## Conventions
@@ -822,20 +822,20 @@ PascalCase, signaux préférés aux appels directs, etc.).
 ### Espace de jeu logique (Phase 17 — lane horizontale)
 La lane est **horizontale** depuis Phase 17. Les constantes sont centralisées dans
 `scripts/core/lane_constants.gd` (`class_name LaneConstants`) :
-- `LANE_WIDTH = 1280.0` px (axe X)
-- `LANE_HEIGHT = 360.0` px (axe Y)
+- `LANE_WIDTH = 1600.0` px (axe X) — 1280 avant le test n°1
+- `LANE_HEIGHT = 450.0` px (axe Y) — 360 avant le test n°1
 - `LANE_MARGIN_TOP = 80.0` px — marge gauche (spawn ennemis)
 - `LANE_MARGIN_BOTTOM = 80.0` px — marge droite (base)
 
-Les ennemis spawnent à **gauche** (x ≈ 80) et marchent vers la **droite** (base à x ≈ 1200).
+Les ennemis spawnent à **gauche** (x ≈ 80) et marchent vers la **droite** (base à x ≈ 1520).
 `base_unit.gd` : direction fallback = `Vector2.RIGHT` (était `Vector2.DOWN`).
 
 `LINE_SPACING = 1400` (Phase 22) : écart vertical entre deux lignes d'équipe dans le
 monde partagé — aucune portée ne déborde d'une ligne à l'autre, et une caméra centrée
 sur une ligne ne voit pas la voisine.
 
-Positions (relatives à `origin` de la ligne) : `SpawnPoint (80, 180)`, `Base (1200, 180)`,
-héros à x = 1000, répartis sur la hauteur s'ils sont plusieurs. `LaneBg` couvre
+Positions (relatives à `origin` de la ligne) : `SpawnPoint (80, 225)`, `Base (1520, 225)`,
+héros à x = 1320, répartis sur la hauteur s'ils sont plusieurs. `LaneBg` couvre
 `origin → origin + (LANE_WIDTH, LANE_HEIGHT)`.
 
 `hero.gd` : `lane_origin` + `lane_bounds` (posés par `TeamLine.add_hero`) bornent le
@@ -844,8 +844,9 @@ héros, le placement des tours et la Charge à SA ligne.
 ### Caméra (Phase 22 : dans PlayerView, plus dans le héros)
 Voir `PlayerView` (section Scènes) : suit le héros dans sa ligne, bornée à la ligne
 regardée, zoom molette / croix, bascule Espace / R3 vers la ligne adverse.
-Solo 1280×720 : zoom 1, la ligne (360 px) est centrée verticalement ; splitscreen
-1280×360 : zoom 1, la ligne remplit la vue.
+Zoom initial = largeur de la vue / `VIEW_WORLD_WIDTH` (1280) : zoom 1 en solo (1280×720)
+comme en splitscreen (1280×360). La ligne (1600×450 depuis le test n°1) est plus
+grande que la vue : la caméra suit le héros, bornée à la ligne.
 
 ### Minimap
 `scenes/ui/minimap.tscn` + `scripts/ui/minimap.gd` (CanvasLayer, layer=5) +
