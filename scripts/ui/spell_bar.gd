@@ -1,17 +1,18 @@
 extends CanvasLayer
 
 ## Barre de sorts (Phase 5, habillage Foozle UI « Lucifer » depuis la phase polish) :
-## cadre Hotbar avec sphère de vie (gauche), sphère de bouclier (droite), barre d'XP
-## (haut, « Niv. N »), 4 sorts + ulti dans les cases du cadre. Construite en code : ×3
-## en plein écran, ×2 dans une vue d'écran partagé (360 px de haut).
+## cadre Hotbar retouché avec sphère de vie (gauche), sphère de bouclier (droite), barre
+## d'XP (haut, « Niv. N »), 4 sorts + ulti dans les 5 cases. Construite en code : ×3 en
+## plein écran, ×2 dans une vue d'écran partagé (360 px de haut).
 
 signal spell_ranked_up()
 
 const KEYBOARD_LABELS: Array[String] = ["1", "2", "3", "4", "R"]
 const GAMEPAD_LABELS: Array[String] = ["A", "B", "X", "Y", "R1"]
 
-# --- Cadre Foozle (coordonnées en pixels de Hotbar.png, 198×40) ---
-const FRAME_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar/Hotbar.png")
+# --- Cadre Foozle retouché (assets/sprites/ui/hotbar_5.png, 178×40 : sans les logos de
+# souris, 5 cases au lieu de 6 ; coordonnées en pixels de cette image) ---
+const FRAME_TEX: Texture2D = preload("res://assets/sprites/ui/hotbar_5.png")
 const HP_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar/MainBars/Png/MainBars1.png")
 const SHIELD_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar/MainBars/Png/MainBars3.png")
 const EMPTY_GLOBE_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar/MainBars/Png/MainBars4.png")
@@ -19,18 +20,16 @@ const XP_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar
 const XP_BG_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar/LevelBar/Png/LevelBarBackground.png")
 const SLOT_BG_TEX: Texture2D = preload("res://assets/third_party/foozle_ui/HUD/Hotbar/HotbarSkillBackground/Png/HotbarSkillBackground1.png")
 const GLOBE_SHADER: Shader = preload("res://shaders/globe_fill.gdshader")
-const FRAME_SIZE := Vector2(198.0, 40.0)
+const FRAME_SIZE := Vector2(178.0, 40.0)
 const GLOBE_PX: float = 30.0
 const HP_GLOBE_POS := Vector2(4.0, 4.0)
-const SHIELD_GLOBE_POS := Vector2(164.0, 4.0)
+const SHIELD_GLOBE_POS := Vector2(144.0, 4.0)
 const XP_BAR_POS := Vector2(38.0, 15.0)
-const XP_BAR_SIZE := Vector2(122.0, 3.0)
+const XP_BAR_SIZE := Vector2(102.0, 3.0)
 const SLOT_PX: float = 14.0
 const SLOT_Y: float = 22.0
-const SLOT_X: Array[float] = [42.0, 62.0, 82.0, 102.0, 122.0, 142.0]
-## Case du cadre de chaque slot de sort (0-3 = sorts, 4 = ulti) ; la 5e case reste vide
-const SPELL_CELLS: Array[int] = [0, 1, 2, 3, 5]
-const EMPTY_CELL: int = 4
+## Une case par slot de sort : 0-3 = sorts, 4 = ulti
+const SLOT_X: Array[float] = [42.0, 62.0, 82.0, 102.0, 122.0]
 const SILENCE_OVERLAY_COLOR := Color(0.45, 0.15, 0.6, 0.8)
 const COOLDOWN_COLOR := Color(0.0, 0.0, 0.0, 0.6)
 
@@ -124,10 +123,9 @@ func _build_bar() -> void:
 	# Barre d'XP
 	_tex_rect(XP_BG_TEX, XP_BAR_POS, XP_BAR_SIZE)
 	_xp_fill = _tex_rect(XP_TEX, XP_BAR_POS, XP_BAR_SIZE)
-	# Cases : la 5e reste vide (simple fond), les autres reçoivent un sort
-	_tex_rect(SLOT_BG_TEX, Vector2(SLOT_X[EMPTY_CELL], SLOT_Y), Vector2.ONE * SLOT_PX)
-	for i in SPELL_CELLS.size():
-		_build_slot(i, Vector2(SLOT_X[SPELL_CELLS[i]], SLOT_Y))
+	# Cases : 4 sorts + l'ulti
+	for i in SLOT_X.size():
+		_build_slot(i, Vector2(SLOT_X[i], SLOT_Y))
 	# Cadre par-dessus (ses fenêtres sont transparentes)
 	_tex_rect(FRAME_TEX, Vector2.ZERO, FRAME_SIZE)
 

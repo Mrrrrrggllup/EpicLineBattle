@@ -111,7 +111,8 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
   animé (40 images 480×270), maquettes complètes.
 - **Intégré** : barre de sorts (`spell_bar.gd`, construite en code, ×3 / ×2 en écran
   partagé) — sphère gauche = vie, sphère droite = bouclier, barre du haut = XP
-  (« Niv. N »), 4 sorts + case vide + ulti.
+  (« Niv. N »), 4 sorts + ulti. Cadre **retouché** (`assets/sprites/ui/hotbar_5.png`,
+  178×40) : logos de souris effacés, 5 cases au lieu de 6 (une période de 20 px retirée).
 - À utiliser ensuite : panneaux et boutons (level up, améliorations, menu Échap,
   tableau des scores), cadre de minimap, fond du menu principal.
 
