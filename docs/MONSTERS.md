@@ -21,6 +21,11 @@ demande une resynchronisation du code / des ressources.
   `BASE_XP × level^1.5`, freine déjà le leader.)
 - **L'amélioration est offensive** : elle renforce les vagues qui arrivent chez
   l'**équipe adverse**, jamais les siennes.
+  **Exceptions** (`GameManager.wave_upgrade_source`, décidé le 2026-10-14) :
+  - sans adversaire (solo / bac à sable, coop) : elle renforce les vagues de **sa
+    propre ligne**, pour pouvoir l'essayer ;
+  - **survie** : c'est **l'ordinateur** qui choisit les améliorations des vagues du
+    joueur (§7) ; le joueur n'achète rien.
 - **Ce qui arrive doit être visible** : les adversaires voient le tier et le type
   des vagues qui leur arrivent (HUD), pour pouvoir s'adapter.
 
@@ -258,6 +263,25 @@ trop tôt, income qui s'emballe en fin de partie, début lent).
 
 Les paliers T2 / T3 coûtent toujours plus cher à envoyer (×1.6 / ×2.5) mais ne font
 plus grimper l'income plus vite : monter de palier sert la pression, pas l'économie.
+
+---
+
+## 7. Mode survie : l'ordinateur (`scripts/ai/ai_opponent.gd`)
+
+L'ordinateur envoie des monstres dans la ligne du joueur et choisit les améliorations
+de ces vagues. Valeurs de départ (2026-10-14), à régler à l'essai :
+
+| Valeur | Valeur | Code |
+|---|---|---|
+| Revenu de base (par tick de 20 s) | 50 + income de ses envois (coût de base / 10) | `AI_INCOME_BASE` |
+| Amélioration de vagues T2 / T3 | au plus tôt à **4 min** / **9 min**, option au hasard, mêmes coûts que les joueurs (600 / 1800) | `WAVE_UPGRADE_MIN_TIME` |
+| Palier de monstres T2 / T3 | au plus tôt à **5 min** / **10 min**, mêmes coûts (900 / 3000) | `MONSTER_TIER_MIN_TIME` |
+| Épargne | une fois un achat débloqué : **60 %** du revenu mis de côté, le reste en monstres | `SAVING_RATIO` |
+| Envois | monstres débloqués au hasard parmi ceux qu'il peut payer, sans limite de stock | `_spend_all()` |
+
+Priorité : les améliorations de vagues d'abord, puis les paliers de monstres. Côté
+joueur : annonce de chaque amélioration, panneau « Ordinateur » (or, épargne, paliers)
+en bas à gauche ; le panneau d'achat (U) n'est pas disponible en survie.
 
 ---
 

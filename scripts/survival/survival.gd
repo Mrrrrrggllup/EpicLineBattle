@@ -10,8 +10,8 @@ func setup(ai: Node) -> void:
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 8.0
-	panel.offset_top = -70.0
-	panel.offset_right = 260.0
+	panel.offset_top = -86.0
+	panel.offset_right = 320.0
 	panel.offset_bottom = -8.0
 	add_child(panel)
 
@@ -35,9 +35,15 @@ func setup(ai: Node) -> void:
 	_ai_gold_label.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(_ai_gold_label)
 
-	_update_ai_label(ai.gold, ai.get_income_per_tick())
-	ai.state_changed.connect(func(g: int, ipt: int) -> void: _update_ai_label(g, ipt))
+	_update_ai_label(ai)
+	ai.state_changed.connect(_update_ai_label.bind(ai))
 
-func _update_ai_label(gold: int, income_per_tick: int) -> void:
-	if is_instance_valid(_ai_gold_label):
-		_ai_gold_label.text = "Or : %d  (+%d/20s)" % [gold, income_per_tick]
+## Or, épargne (pour ses prochaines améliorations) et paliers de l'ordinateur.
+func _update_ai_label(ai: Node) -> void:
+	if not is_instance_valid(_ai_gold_label):
+		return
+	var text := "Or : %d  (+%d/20s)" % [ai.gold, ai.get_income_per_tick()]
+	if ai.savings > 0:
+		text += "  ·  Épargne : %d" % ai.savings
+	text += "\nMonstres T%d  ·  Vagues %s" % [ai.monster_tier, ai.get_wave_description()]
+	_ai_gold_label.text = text

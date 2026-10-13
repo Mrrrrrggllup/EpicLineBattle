@@ -1064,6 +1064,14 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
 - [x] *(fait, à valider)* Tableau des scores en cours de partie : **Alt maintenu (clavier) / L3 (manette)**,
       en réutilisant celui de l'écran de fin (validé).
 - [ ] Plus tard : **remappage des touches** par le joueur (dans les Options).
+- [ ] Plus tard : renommer le mode **Solo → « Bac à sable »** et proposer un
+      **didacticiel** au démarrage (« Voulez-vous lancer le didacticiel ? »).
+- [x] *(fait, à valider)* Sans adversaire (solo / coop), les améliorations de vagues
+      s'appliquent à SA propre ligne (avant : jamais visibles en solo).
+- [x] *(fait, à valider)* Survie : l'ordinateur choisit les améliorations des vagues
+      (T2 dès 4 min, T3 dès 9 min) et débloque ses paliers de monstres (T2 dès 5 min,
+      T3 dès 10 min), en épargnant 60 % de son revenu ; il envoie tout son roster
+      débloqué. Annonces + panneau « Ordinateur » (MONSTERS.md §7).
 - Au passage : les flashs d'impact (héros et monstres) étaient effacés à chaque image
   par la teinte de statut → teinte déplacée (sprite / self_modulate) ; fenêtre Options
   du menu principal qui effaçait le fichier de réglages (pseudo / IP du salon,

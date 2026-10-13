@@ -23,7 +23,8 @@ l'écran, un héros ~50-60 px. Les monstres de vague existants sont en frames de
 
 ## Packs disponibles et plan d'intégration (inventaire 2026-10-13)
 
-Dossier actuel : `assets/items/` (à renommer en `assets/third_party/` à l'intégration).
+Dossier : `assets/third_party/` (`has_creature_pack`, `rpg_asset_pack_2`, `s4m_ur4i`,
+`stone_castle`, `pixel_defenders`). Crédits : `CREDITS.md` à la racine du projet.
 
 ### HAS Creature Pack v1.4 (Aleksandr Makarov) — à utiliser
 - 55 créatures pixel art **16×16**, 7 factions (castle, dark bastion, elementals, great
@@ -36,29 +37,31 @@ Dossier actuel : `assets/items/` (à renommer en `assets/third_party/` à l'int�
   du pack interdite ; **attribution obligatoire à Aleksandr Makarov** (crédits).
 - **Décidé : tout le casting passe en HAS, héros compris** (cohérence de style). Les
   sprites actuels (knight / samurai / kobold, demon / blood monster) seront remplacés.
-- Intégration : agrandissement ×4 environ, filtre « nearest » ; un mode « planche »
-  (frames 16 px, une ligne par animation) dans le chargeur d'animations.
+- Intégration : agrandissement ×4 environ, filtre « nearest » ; mode « planche »
+  (`SheetFrames.build`, frames 16 px, une ligne par animation) — fait pour les héros
+  (`HeroArchetype.sprite_sheet`).
 
-Correspondance proposée (à confirmer à l'intégration) :
+Correspondance (intégrée — monstres envoyés ×3 × échelle du monstre, version `_1` quand
+le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la roue) :
 
 | Besoin | Créature HAS |
 |---|---|
-| Héros Tank | paladin |
-| Héros Bruiser | swordsman (ou death knight) |
-| Héros Distance | archer (ou hunter) |
-| Neutres de base | skeleton, zombie |
-| Nuée | spider ou imp |
-| Brutes | troll ou cyclop |
-| Élites | version `_1` du neutre |
-| Grunt / Archer (T1) | swordsman / archer — ou goblin / centaur pour distinguer des héros |
-| Coureur | wolf rider ou hell hound |
-| Essaim | gremlin ou pixie |
-| Brute (envoi) | golem |
-| Sapeur | dwarf |
-| Chaman | shaman |
-| Kamikaze | magma elemental |
-| Assassin | ghost ou vampire |
-| Saboteur | lich ou mind elemental |
+| Héros Tank | **paladin `_0`** ✅ (en jeu) |
+| Héros Bruiser | **swordsman `_1`** ✅ (en jeu) |
+| Héros Distance | **hunter `_0`** ✅ (en jeu ; l'archer reste pour le monstre Archer) |
+| Neutres de base | **skeleton, zombie** ✅ (×3) |
+| Nuée | **spider, imp** ✅ (×2.5 ; Élites = version `_1`). Demon / blood monster (ancien style) retirés des vagues, fichiers gardés |
+| Brutes | **troll, cyclop** ✅ (×4) |
+| Élites | **version `_1` du neutre** ✅ (Nuée : teinte violette) |
+| Grunt / Archer (T1) | **goblin / archer** ✅ |
+| Coureur | **wolf rider** ✅ |
+| Essaim | **gremlin** ✅ (×0.7) |
+| Brute (envoi) | **golem** ✅ (×1.35) |
+| Sapeur | **dwarf** ✅ |
+| Chaman | **shaman** ✅ |
+| Kamikaze | **magma elemental** ✅ (pas de version `_1`) |
+| Assassin | **vampire** ✅ |
+| Saboteur | **lich** ✅ |
 
 ### RPG Asset Pack 2 (CottonCandyNapalm) — UI
 - Kit d'interface pixel art : panneaux, boutons, barres de vie, bulles, glyphes manette
@@ -261,8 +264,8 @@ Une frame par structure suffit au début ; une petite animation d'attaque est un
 
 | Élément | Statut |
 |---|---|
-| Héros Distance (kobold) : animations `hurt` et `death` | ❌ (le pack ne les fournit pas) |
-| Héros Bruiser (samurai) : animation `death` | ❌ |
+| Héros Distance : animations `hurt` et `death` | ✅ (passage au HAS hunter) |
+| Héros Bruiser : animation `death` | ✅ (passage au HAS swordsman) |
 | Portraits de héros (champ `icon` de l'archétype, écran de sélection / SpellBar) | ❌ |
 | Icônes de familles (draft, pastilles du HUD — aujourd'hui des carrés de couleur) | ❌ ×5 |
 | Effets : boule de feu, impacts, ondes (aujourd'hui dessinés en code) | ❌ (optionnel) |

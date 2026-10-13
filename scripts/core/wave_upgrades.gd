@@ -47,13 +47,56 @@ const SIEGE_TOWER_DAMAGE_MULT: float = 3.0
 const ELITE_SHIELD_PERCENT: float = 0.30
 const ELITE_CC_RESISTANCE: float = 0.50
 
-## Visuel provisoire par option, en attendant les sprites dédiés : teinte + échelle.
+## Teintes des traits T3 : Siège toujours ; Élites seulement sans version `_1` du
+## sprite (Nuée). Cf. pick_neutral_look().
 const VISUALS: Dictionary = {
-	&"swarm": {"tint": Color(0.75, 1.0, 0.6), "scale": 0.75},
-	&"brutes": {"tint": Color(1.0, 0.55, 0.45), "scale": 1.45},
 	&"siege": {"tint": Color(0.85, 0.75, 0.5), "scale": 1.0},
 	&"elite": {"tint": Color(0.8, 0.7, 1.0), "scale": 1.0},
 }
+
+const HAS_ROOT: String = "res://assets/third_party/has_creature_pack/"
+## Apparence des neutres selon le type T2 reçu (docs/ASSETS.md) :
+## - "sheets" : planches HAS (chemin sans le suffixe "_<variante>_16x16.png") ; Élites =
+##   variante `_1` ;
+## - "scenes" : anciennes scènes animées (index dans WaveSpawner.enemy_scenes : demon,
+##   blood monster) ;
+## - "scale" : agrandissement du sprite (pixel art, filtre nearest).
+const NEUTRAL_LOOKS: Dictionary = {
+	&"": {"sheets": ["necropolis/skeleton/sprite_sheet_skeleton",
+		"necropolis/zombie/sprite_sheet_zombie"], "scale": 3.0},
+	&"brutes": {"sheets": ["stronghold/troll/sprite_sheet_troll",
+		"stronghold/cyclop/sprite_sheet_cyclop"], "scale": 4.0},
+	# Nuée : petits monstres (×2.5, plus petits que la base) ; avant : demon / blood
+	# monster (anciennes scènes, "scenes": [0, 1]), remplacés pour la cohérence de style
+	&"swarm": {"sheets": ["necropolis/spider/sprite_sheet_spider",
+		"dark bastion/imp/sprite_sheet_imp"], "scale": 2.5},
+}
+
+## Tire l'apparence d'un neutre (chez l'hôte : le résultat part dans les données
+## d'apparition, identiques chez tous). {"sheet": chemin ou "", "scene_idx": int ou -1,
+## "scale": float, "tint": Color}.
+static func pick_neutral_look(choices: Array[StringName]) -> Dictionary:
+	var t2: StringName = choices[0] if not choices.is_empty() else &""
+	var look: Dictionary = NEUTRAL_LOOKS.get(t2, NEUTRAL_LOOKS[&""])
+	var elite := &"elite" in choices
+	var tint := Color.WHITE
+	if &"siege" in choices:
+		tint = VISUALS[&"siege"]["tint"]
+	var result := {"sheet": "", "scene_idx": -1, "scale": float(look["scale"])}
+	if look.has("sheets"):
+		var base: String = (look["sheets"] as Array).pick_random()
+		var path := HAS_ROOT + base + ("_1_16x16.png" if elite else "_0_16x16.png")
+		if not ResourceLoader.exists(path):
+			path = HAS_ROOT + base + "_0_16x16.png"
+			if elite:
+				tint *= VISUALS[&"elite"]["tint"]
+		result["sheet"] = path
+	else:
+		result["scene_idx"] = (look["scenes"] as Array).pick_random()
+		if elite:
+			tint *= VISUALS[&"elite"]["tint"]
+	result["tint"] = tint
+	return result
 
 ## Produit des multiplicateurs `key` de toutes les options choisies.
 static func get_multiplier(choices: Array[StringName], key: String) -> float:

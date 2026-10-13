@@ -4,6 +4,10 @@ extends Control
 const RADIUS: float = RadialWheel.RADIUS
 const INNER_RADIUS: float = RadialWheel.INNER_RADIUS
 const ARC_POINTS: int = 24
+const ICON_SIZE: float = 32.0
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # icônes pixel art nettes
 
 func _draw() -> void:
 	var wheel: RadialWheel = get_parent()
@@ -45,6 +49,11 @@ func _draw() -> void:
 		var label_angle := start_angle + segment * 0.5
 		var label_pos := center + Vector2.from_angle(label_angle) * (RADIUS + INNER_RADIUS) * 0.5
 		var text_col := Color.WHITE if sendable else Color(1.0, 1.0, 1.0, 0.5)
+		if entry.icon:
+			# Icône au milieu du segment, nom + stock juste en dessous
+			draw_texture_rect(entry.icon, Rect2(label_pos - Vector2(ICON_SIZE * 0.5, ICON_SIZE * 0.5 + 12.0),
+				Vector2(ICON_SIZE, ICON_SIZE)), false, Color.WHITE if sendable else Color(0.6, 0.6, 0.6, 0.6))
+			label_pos += Vector2(0.0, 18.0)
 		draw_string(font, label_pos - Vector2(30, 6), entry.label,
 			HORIZONTAL_ALIGNMENT_CENTER, 60, 13, text_col)
 		var sub := "%d/%d" % [stock, MonsterRoster.get_max_stock(entry.monster_id)] if unlocked \

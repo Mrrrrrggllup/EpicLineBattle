@@ -33,6 +33,10 @@ extends Resource
 @export var sprite_frame_width: int = 96
 @export var sprite_frame_height: int = 96
 @export var sprite_scale: float = 1.0
+## Planche unique (HAS Creature Pack : une ligne par animation, frames carrées de
+## sprite_sheet_frame px). Si renseignée, elle remplace les 5 textures ci-dessus.
+@export var sprite_sheet: Texture2D
+@export var sprite_sheet_frame: int = 16
 
 @export_group("Scaling par niveau")
 @export var health_per_level: float = 4.0

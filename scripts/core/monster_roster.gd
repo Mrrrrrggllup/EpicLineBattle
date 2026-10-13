@@ -28,35 +28,35 @@ const IMPLEMENTED: Array[StringName] = [
 ## ranged = scène distance (sinon mêlée).
 const DATA: Dictionary = {
 	&"grunt": {"name": "Grunt", "tier": 1, "cost": 25, "stock": 12, "regen": 2.0, "health": 24.0,
-		"damage": 1.8, "speed": 90.0, "range": 20.0, "color": Color(0.2, 0.75, 0.2)},
+		"damage": 1.8, "speed": 90.0, "range": 20.0, "color": Color(0.2, 0.75, 0.2), "sheet": "stronghold/goblin/sprite_sheet_goblin"},
 	&"archer": {"name": "Archer", "tier": 1, "cost": 30, "stock": 8, "regen": 3.0, "health": 18.0,
-		"damage": 1.5, "speed": 90.0, "range": 150.0, "ranged": true, "color": Color(0.2, 0.7, 0.85)},
+		"damage": 1.5, "speed": 90.0, "range": 150.0, "ranged": true, "color": Color(0.2, 0.7, 0.85), "sheet": "castle/archer/sprite_sheet_archer"},
 	&"runner": {"name": "Coureur", "tier": 2, "cost": 60, "stock": 8, "regen": 4.0, "health": 15.0,
 		"damage": 1.5, "speed": 180.0, "range": 20.0, "rush_base": true,
-		"color": Color(0.95, 0.85, 0.3), "tint": Color(1.0, 0.95, 0.5), "scale": 0.85},
+		"color": Color(0.95, 0.85, 0.3), "sheet": "stronghold/wolf rider/sprite_sheet_wolf_rider", "scale": 1.0},
 	&"swarm": {"name": "Essaim", "tier": 2, "cost": 70, "stock": 4, "regen": 6.0, "health": 8.0,
 		"damage": 1.0, "speed": 130.0, "range": 20.0, "count": 5,
-		"color": Color(0.6, 0.9, 0.4), "tint": Color(0.7, 1.0, 0.6), "scale": 0.6},
+		"color": Color(0.6, 0.9, 0.4), "sheet": "wizards/gremlin/sprite_sheet_gremlin", "scale": 0.7},
 	&"brute": {"name": "Brute", "tier": 2, "cost": 100, "stock": 4, "regen": 8.0, "health": 100.0,
 		"damage": 3.0, "speed": 60.0, "range": 25.0,
-		"color": Color(0.7, 0.35, 0.25), "tint": Color(1.0, 0.6, 0.5), "scale": 1.4},
+		"color": Color(0.7, 0.35, 0.25), "sheet": "wizards/golem/sprite_sheet_golem", "scale": 1.35},
 	&"sapper": {"name": "Sapeur", "tier": 2, "cost": 80, "stock": 4, "regen": 8.0, "health": 35.0,
 		"damage": 3.0, "speed": 80.0, "range": 20.0, "siege": true,
-		"color": Color(0.75, 0.6, 0.35), "tint": Color(0.9, 0.75, 0.45), "scale": 1.1},
+		"color": Color(0.75, 0.6, 0.35), "sheet": "great elf/dwarf/sprite_sheet_dwarf", "scale": 1.0},
 	&"shaman": {"name": "Chaman", "tier": 2, "cost": 120, "stock": 3, "regen": 12.0, "health": 30.0,
 		"damage": 1.0, "speed": 80.0, "range": 120.0, "ranged": true,
 		"heal_amount": 10.0, "heal_interval": 1.5, "heal_radius": 120.0,
-		"color": Color(0.4, 0.9, 0.7), "tint": Color(0.55, 1.0, 0.8), "scale": 1.0},
+		"color": Color(0.4, 0.9, 0.7), "sheet": "stronghold/shaman/sprite_sheet_shaman", "scale": 1.0},
 	&"kamikaze": {"name": "Kamikaze", "tier": 3, "cost": 75, "stock": 5, "regen": 6.0, "health": 20.0,
 		"damage": 0.0, "speed": 140.0, "range": 20.0,
 		"explosion_damage": 30.0, "explosion_radius": 60.0,
-		"color": Color(0.95, 0.4, 0.2), "tint": Color(1.0, 0.5, 0.3), "scale": 0.9},
+		"color": Color(0.95, 0.4, 0.2), "sheet": "elementals/magma elemental/sprite_sheet_magma_elemental", "scale": 0.9},
 	&"assassin": {"name": "Assassin", "tier": 3, "cost": 180, "stock": 2, "regen": 20.0, "health": 40.0,
 		"damage": 8.0, "speed": 120.0, "range": 20.0, "ignore_towers": true, "aggro_range": 400.0,
-		"color": Color(0.5, 0.3, 0.7), "tint": Color(0.6, 0.4, 0.85), "scale": 1.0},
+		"color": Color(0.5, 0.3, 0.7), "sheet": "necropolis/vampire/sprite_sheet_vampire", "scale": 1.0},
 	&"saboteur": {"name": "Saboteur", "tier": 3, "cost": 300, "stock": 1, "regen": 30.0, "health": 50.0,
 		"damage": 2.0, "speed": 90.0, "range": 20.0, "silence_duration": 4.0,
-		"color": Color(0.3, 0.3, 0.4), "tint": Color(0.45, 0.45, 0.6), "scale": 1.15},
+		"color": Color(0.3, 0.3, 0.4), "sheet": "necropolis/lich/sprite_sheet_lich", "scale": 1.1},
 }
 
 ## Paliers globaux par joueur (MONSTERS.md §5).
@@ -147,8 +147,32 @@ static func configure(unit: Node, id: StringName, tier: int) -> void:
 	unit.explosion_radius = float(d.get("explosion_radius", 0.0))
 	unit.silence_duration = float(d.get("silence_duration", 0.0))    # Saboteur
 
-## Visuel provisoire (teinte + échelle du sprite) — APRÈS add_child.
-static func apply_visual(unit: Node, id: StringName) -> void:
+## Agrandissement des planches HAS des monstres envoyés (× "scale" du monstre).
+const SPRITE_SCALE: float = 3.0
+
+## Sprite du monstre — AVANT add_child (le Visual construit ses animations au _ready).
+## Planche HAS "sheet" (docs/ASSETS.md) : version `_1` quand le palier du joueur dépasse
+## le palier de déblocage du monstre (monstre « amélioré »), sinon `_0`.
+static func apply_visual(unit: Node, id: StringName, tier: int = 1) -> void:
 	var d := get_data(id)
+	var visual := unit.get_node_or_null("Visual")
+	var base: String = d.get("sheet", "")
+	if visual and base != "":
+		var variant := 1 if tier > get_unlock_tier(id) else 0
+		var path := WaveUpgrades.HAS_ROOT + base + "_%d_16x16.png" % variant
+		if not ResourceLoader.exists(path):
+			path = WaveUpgrades.HAS_ROOT + base + "_0_16x16.png"
+		visual.sprite_sheet = load(path)
+		visual.has_sheet = true
+		visual.scale = Vector2.ONE * SPRITE_SCALE * float(d.get("scale", 1.0))
+		return
 	if d.has("tint") or d.has("scale"):
 		unit.apply_variant_visual(d.get("tint", Color.WHITE), float(d.get("scale", 1.0)))
+
+## Icône 32 px du monstre (roue d'envoi), ou null.
+static func get_icon(id: StringName) -> Texture2D:
+	var base: String = get_data(id).get("sheet", "")
+	if base == "":
+		return null
+	var path := WaveUpgrades.HAS_ROOT + base.replace("sprite_sheet_", "icon_") + "_0_32x32.png"
+	return load(path) if ResourceLoader.exists(path) else null

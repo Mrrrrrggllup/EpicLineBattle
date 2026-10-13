@@ -42,10 +42,14 @@ func _ready() -> void:
 	EventBus.wave_upgrade_vote_started.connect(_on_vote_started)
 	EventBus.wave_upgrade_vote_cast.connect(_on_vote_cast)
 	EventBus.wave_upgrade_vote_resolved.connect(_on_vote_resolved)
-	EventBus.wave_upgrade_purchased.connect(func(_tid: int, _tier: int, _opt: StringName) -> void:
+	EventBus.wave_upgrade_purchased.connect(func(tid: int, tier: int, opt: StringName) -> void:
 		_refresh_status()
 		if _panel.visible:
 			_refresh_panel()
+		# Survie : annonce des améliorations choisies par l'ordinateur
+		if GameManager.config.ai_opponent and tid != GameManager.team_of(player_id).team_id:
+			show_toast("L'ordinateur renforce ses vagues : %s (T%d)" % [WaveUpgrades.get_display_name(opt), tier],
+				Color(1.0, 0.6, 0.4))
 	)
 	EventBus.monster_tier_changed.connect(func(pid: int, _tier: int) -> void:
 		if pid == player_id:
@@ -215,8 +219,11 @@ func _update_vote_button_labels() -> void:
 
 func _refresh_status() -> void:
 	var mine := GameManager.team_of(player_id)
-	var opp := GameManager.opponent_team_of(player_id)
-	var incoming := WaveUpgrades.describe(opp.wave_tier, opp.wave_choices) if opp else "T1"
+	var source := GameManager.wave_upgrade_source(mine.team_id)  # soi-même sans adversaire
+	var incoming := WaveUpgrades.describe(source.wave_tier, source.wave_choices)
+	if GameManager.config.ai_opponent:
+		_status_label.text = "Vagues reçues : %s (choisies par l'ordinateur)" % incoming
+		return
 	var key := "Select" if PlayerInput.uses_gamepad(player_id) else "U"
 	_status_label.text = "Vagues reçues : %s\nVos vagues : %s  ·  Vos monstres : T%d  [%s]" % [
 		incoming, WaveUpgrades.describe(mine.wave_tier, mine.wave_choices),
@@ -284,6 +291,10 @@ func _update_gamepad_highlight() -> void:
 		buttons[i].modulate = Color(1.3, 1.2, 0.6) if selected else Color.WHITE
 
 func toggle_panel() -> void:
+	# Survie : c'est l'ordinateur qui améliore les vagues, et le joueur n'envoie rien
+	if GameManager.config.ai_opponent:
+		show_toast("Mode survie : c'est l'ordinateur qui choisit les améliorations des vagues.")
+		return
 	_panel.visible = not _panel.visible
 	if _panel.visible:
 		_refresh_panel()

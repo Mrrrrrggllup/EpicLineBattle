@@ -12,6 +12,7 @@ extends Node2D
 const HERO_SCENE: PackedScene = preload("res://scenes/hero/hero.tscn")
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/fx/damage_number.tscn")
 const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
+const ENEMY_HAS_SCENE: PackedScene = preload("res://scenes/enemy/enemy_has.tscn")
 
 const LANE_WIDTH: float = LaneConstants.LANE_WIDTH
 const LANE_HEIGHT: float = LaneConstants.LANE_HEIGHT
@@ -123,19 +124,26 @@ func _build_unit(data: Dictionary) -> Node:
 		return _build_fireball(data)
 	var unit: Node
 	if data["kind"] == "neutral":
-		var scenes: Array = wave_spawner.enemy_scenes
-		var idx: int = data["scene_idx"]
-		var scene: PackedScene = scenes[idx] if idx >= 0 and idx < scenes.size() else wave_spawner.enemy_scene
-		unit = scene.instantiate()
+		# Apparence tirée par l'hôte (WaveUpgrades.pick_neutral_look) : planche HAS ou
+		# ancienne scène (Nuée), échelle, teinte de trait
+		var sheet_path: String = data.get("sheet", "")
+		var tint: Color = data.get("tint", Color.WHITE)
+		if sheet_path != "":
+			unit = ENEMY_HAS_SCENE.instantiate()
+			unit.sheet = load(sheet_path)
+			unit.sheet_scale = data.get("visual_scale", 3.0)
+			unit.apply_variant_visual(tint, 1.0)
+		else:
+			var scenes: Array = wave_spawner.enemy_scenes
+			var idx: int = data["scene_idx"]
+			var scene: PackedScene = scenes[idx] if idx >= 0 and idx < scenes.size() else wave_spawner.enemy_scene
+			unit = scene.instantiate()
+			unit.apply_variant_visual(tint, data.get("visual_scale", 1.0))
 		var stats: Dictionary = data["stats"]
 		for prop in stats:
 			unit.set(prop, stats[prop])
 		unit.team_id = team_id
 		var choices: Array = data.get("choices", [])
-		for c in choices:
-			var visual: Dictionary = WaveUpgrades.VISUALS.get(c, {})
-			if not visual.is_empty():
-				unit.apply_variant_visual(visual["tint"], visual["scale"])
 		# Traits qui touchent la simulation : seulement chez l'hôte, après le _ready
 		if &"elite" in choices and Network.is_simulation_authority():
 			unit.ready.connect(_apply_elite_trait.bind(unit), CONNECT_ONE_SHOT)
@@ -146,7 +154,7 @@ func _build_unit(data: Dictionary) -> Node:
 		unit.sender_team_id = data["sender_team"]
 		unit.sender_player_id = data.get("sender_player", -1)
 		MonsterRoster.configure(unit, monster_id, data["tier"])
-		MonsterRoster.apply_visual(unit, monster_id)
+		MonsterRoster.apply_visual(unit, monster_id, data["tier"])
 	unit.name = data["name"]
 	unit.position = data["pos"]
 	if Network.is_online():

@@ -29,6 +29,7 @@ func get_wheel_pages() -> Array:
 			e.monster_id = id
 			e.label = MonsterRoster.get_display_name(id)
 			e.color = MonsterRoster.get_data(id).get("color", Color.GRAY)
+			e.icon = MonsterRoster.get_icon(id)
 			e.player_id = player_id
 			page.append(e)
 		pages.append(page)

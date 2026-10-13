@@ -1,11 +1,7 @@
-[gd_resource type="Resource" script_class="HeroArchetype" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="HeroArchetype" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://resources/heroes/hero_archetype.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/heroes/knight/idle.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/sprites/heroes/knight/run.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/sprites/heroes/knight/attack.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/sprites/heroes/knight/hurt.png" id="5"]
-[ext_resource type="Texture2D" path="res://assets/sprites/heroes/knight/death.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/third_party/has_creature_pack/castle/paladin/sprite_sheet_paladin_0_16x16.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -22,13 +18,8 @@ cleave_ratio = 0.5
 cleave_radius = 50.0
 primary_spell_family = &"Tank"
 primary_family_bonus = 1.2
-sprite_idle = ExtResource("2")
-sprite_run = ExtResource("3")
-sprite_attack = ExtResource("4")
-sprite_hurt = ExtResource("5")
-sprite_death = ExtResource("6")
-sprite_frame_width = 96
-sprite_frame_height = 84
+sprite_scale = 4.0
+sprite_sheet = ExtResource("2")
 health_per_level = 8.0
 armor_per_level = 0.01
 attack_damage_per_level = 0.5

@@ -26,6 +26,9 @@ func _ready() -> void:
 func _on_archetype_loaded(arch: HeroArchetype) -> void:
 	if arch == null:
 		return
+	if arch.sprite_sheet:
+		_load_sheet(arch)
+		return
 	var textures: Dictionary = {
 		&"idle":   arch.sprite_idle,
 		&"run":    arch.sprite_run,
@@ -52,6 +55,17 @@ func _on_archetype_loaded(arch: HeroArchetype) -> void:
 			atlas.region = Rect2(i * fw, 0, fw, fh)
 			frames.add_frame(anim_name, atlas)
 	_anim.sprite_frames = frames
+	var s := arch.sprite_scale if arch.sprite_scale > 0.0 else 1.0
+	_anim.scale = Vector2(s, s)
+	_anim.play(&"idle")
+
+## Planche HAS : lignes idle / marche / attaque / blessure / mort (la marche s'appelle
+## "run" côté héros). Pixel art agrandi sans lissage.
+func _load_sheet(arch: HeroArchetype) -> void:
+	var rows: Array = [&"idle", &"run", &"attack", &"hurt", &"death"]
+	_anim.sprite_frames = SheetFrames.build(arch.sprite_sheet, arch.sprite_sheet_frame, rows,
+		ANIM_FPS, [&"idle", &"run"])
+	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var s := arch.sprite_scale if arch.sprite_scale > 0.0 else 1.0
 	_anim.scale = Vector2(s, s)
 	_anim.play(&"idle")

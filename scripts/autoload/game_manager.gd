@@ -62,6 +62,16 @@ func opponent_team_of(player_id: int) -> TeamState:
 			return t
 	return null
 
+## Équipe dont les améliorations de vagues s'appliquent aux vagues de la ligne team_id :
+## l'équipe ADVERSE (l'amélioration est offensive). Survie : l'équipe de l'ORDINATEUR
+## (sans joueur, c'est l'IA qui achète, cf. ai_opponent.gd). Sans adversaire (solo /
+## bac à sable, coop) : l'équipe elle-même, pour essayer ses améliorations.
+func wave_upgrade_source(team_id: int) -> TeamState:
+	for t in teams:
+		if t.team_id != team_id and (config.ai_opponent or not t.player_ids.is_empty()):
+			return t
+	return teams[team_id]
+
 func is_local_player(player_id: int) -> bool:
 	return player_id in config.local_players
 

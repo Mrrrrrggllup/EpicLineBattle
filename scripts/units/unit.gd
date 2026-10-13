@@ -26,6 +26,53 @@ var _has_silenced: bool = false
 func _ready() -> void:
 	super()
 	add_to_group("line_units_" + str(team_id))
+	# Planche HAS : barre de vie et icône de stun juste au-dessus du sprite
+	var visual := get_node_or_null("Visual")
+	if visual and visual.get("has_sheet"):
+		health_bar.position.y = -visual.get_display_height() * 0.5 - 6.0
+		_stun_label.position.y = health_bar.position.y - 16.0
+
+# --- Animations (planche HAS) : blessure, mort ---
+
+func _flash() -> void:
+	super()
+	var visual := get_node_or_null("Visual")
+	if visual and visual.has_method("play_hurt"):
+		visual.play_hurt()
+
+## Mort : animation jouée avant de disparaître (l'unité ne bouge plus, n'est plus
+## ciblable). Sans animation de mort : disparition immédiate, comme avant.
+func _on_start_death_sequence() -> void:
+	var visual := get_node_or_null("Visual")
+	var duration: float = visual.play_death() if visual and visual.has_method("play_death") else 0.0
+	if duration <= 0.0:
+		queue_free()
+		return
+	_stop_while_dying()
+	await get_tree().create_timer(duration).timeout
+	if is_instance_valid(self):
+		queue_free()
+
+func _stop_while_dying() -> void:
+	set_physics_process(false)
+	attack_timer.stop()
+	health_bar.visible = false
+	remove_from_group("player_units")
+	remove_from_group("line_units_" + str(team_id))
+	$CollisionShape2D.set_deferred("disabled", true)
+
+# Hors hôte (en ligne) : mêmes animations, déclenchées par les PV reçus ; l'hôte
+# détruit l'unité, ce qui la retire aussi ici.
+func _on_net_hurt() -> void:
+	var visual := get_node_or_null("Visual")
+	if visual and visual.has_method("play_hurt"):
+		visual.play_hurt()
+
+func _on_net_death() -> void:
+	health_bar.visible = false
+	var visual := get_node_or_null("Visual")
+	if visual and visual.has_method("play_death"):
+		visual.play_death()
 
 func _process(delta: float) -> void:
 	super(delta)

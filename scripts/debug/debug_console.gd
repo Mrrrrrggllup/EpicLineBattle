@@ -449,13 +449,10 @@ func _cmd_propose(arg: String) -> void:
 	else:
 		_ok("J2 propose %s : réponds dans la notification (O / N)." % WaveUpgrades.get_display_name(StringName(arg)))
 
-## Force les améliorations de l'équipe ADVERSE = les vagues que le joueur reçoit
-## (en solo l'équipe adverse n'achète jamais rien). S'applique dès la vague suivante.
+## Force les améliorations des vagues que le joueur REÇOIT (équipe adverse, ou sa
+## propre équipe sans adversaire : GameManager.wave_upgrade_source). Dès la vague suivante.
 func _cmd_incoming(arg: String) -> void:
-	var opp := GameManager.opponent_team_of(PLAYER_ID)
-	if opp == null:
-		_error("Pas d'équipe adverse.")
-		return
+	var opp := GameManager.wave_upgrade_source(GameManager.team_of(PLAYER_ID).team_id)
 	var choices: Array[StringName] = []
 	if arg != "reset":
 		var parts := arg.split(" ", false)

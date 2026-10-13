@@ -6,9 +6,15 @@ extends "res://scripts/enemy/enemy.gd"
 @export var tex_hurt: Texture2D
 @export var tex_death: Texture2D
 
+## Planche unique HAS (frames 16 px, une ligne par animation), posée AVANT add_child
+## par TeamLine._build_unit : remplace les 5 textures ci-dessus (scène enemy_has.tscn).
+var sheet: Texture2D = null
+var sheet_scale: float = 3.0
+
 @onready var _anim: AnimatedSprite2D = $AnimatedSprite2D
 
 const FRAME_SIZE := 100
+const SHEET_FRAME := 16
 const ANIM_FPS: Dictionary = {
 	&"idle": 8.0, &"walk": 10.0, &"attack": 12.0, &"hurt": 14.0, &"death": 8.0
 }
@@ -25,6 +31,9 @@ func _ready() -> void:
 	_anim.play(&"idle")
 
 func _setup_frames() -> void:
+	if sheet:
+		_setup_sheet()
+		return
 	var textures: Dictionary = {
 		&"idle": tex_idle, &"walk": tex_walk, &"attack": tex_attack,
 		&"hurt": tex_hurt, &"death": tex_death,
@@ -45,6 +54,17 @@ func _setup_frames() -> void:
 			atlas.region = Rect2(i * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE)
 			frames.add_frame(anim_name, atlas)
 	_anim.sprite_frames = frames
+
+## Planche HAS : pixel art agrandi sans lissage ; barre de vie et icône de stun posées
+## juste au-dessus du sprite (sa taille dépend de sheet_scale).
+func _setup_sheet() -> void:
+	_anim.sprite_frames = SheetFrames.build(sheet, SHEET_FRAME, SheetFrames.HAS_ROWS,
+		ANIM_FPS, [&"idle", &"walk"])
+	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_anim.scale *= sheet_scale  # garde un éventuel multiplicateur de variante déjà posé
+	var top := _anim.position.y - SHEET_FRAME * _anim.scale.y * 0.5
+	health_bar.position.y = top - 6.0
+	_stun_label.position.y = top - 22.0
 
 func _process(delta: float) -> void:
 	super(delta)

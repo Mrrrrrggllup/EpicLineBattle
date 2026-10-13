@@ -61,13 +61,10 @@ func _start_wave() -> void:
 	spawn_timer.start()
 
 ## Améliorations qui s'appliquent aux vagues de CETTE ligne = celles achetées par
-## l'équipe ADVERSE (MONSTERS.md §1 : l'amélioration est offensive).
+## l'équipe ADVERSE (MONSTERS.md §1 : l'amélioration est offensive) ; sans adversaire
+## (solo, coop, survie) : celles de l'équipe elle-même (GameManager.wave_upgrade_source).
 func _incoming_choices() -> Array[StringName]:
-	for t in GameManager.teams:
-		if t.team_id != team_id:
-			return t.wave_choices
-	var none: Array[StringName] = []
-	return none
+	return GameManager.wave_upgrade_source(team_id).wave_choices
 
 ## Niveau moyen (arrondi à l'inférieur) des héros de l'équipe qui reçoit la vague.
 func _defending_team_level() -> int:
@@ -108,9 +105,13 @@ func _on_spawn_timer_timeout() -> void:
 ## Décrit le neutre et le confie à la ligne (qui le crée, et le réplique en ligne).
 func _spawn_enemy() -> void:
 	var choices := _incoming_choices()
+	var look := WaveUpgrades.pick_neutral_look(choices)
 	get_parent().spawn_unit({
 		"kind": "neutral",
-		"scene_idx": randi() % enemy_scenes.size() if not enemy_scenes.is_empty() else -1,
+		"scene_idx": look["scene_idx"],
+		"sheet": look["sheet"],
+		"visual_scale": look["scale"],
+		"tint": look["tint"],
 		"stats": _enemy_stats(choices),
 		"choices": choices,
 		# Légèrement étalés : une grosse vague ne s'empile pas sur un seul point

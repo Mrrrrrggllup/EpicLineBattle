@@ -6,6 +6,7 @@ extends RefCounted
 var monster_id: StringName
 var label: String
 var color: Color
+var icon: Texture2D = null  # icône 32 px de la créature (MonsterRoster.get_icon)
 var player_id: int = 0
 
 func get_cost() -> int:
