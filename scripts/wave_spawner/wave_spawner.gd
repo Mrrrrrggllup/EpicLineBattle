@@ -113,5 +113,6 @@ func _spawn_enemy() -> void:
 		"scene_idx": randi() % enemy_scenes.size() if not enemy_scenes.is_empty() else -1,
 		"stats": _enemy_stats(choices),
 		"choices": choices,
-		"pos": spawn_point.position,
+		# Légèrement étalés : une grosse vague ne s'empile pas sur un seul point
+		"pos": spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-50.0, 50.0)),
 	})

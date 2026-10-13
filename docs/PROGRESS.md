@@ -1033,6 +1033,59 @@ Plan : B1 découpler joueurs / périphériques → B2 salon (héberger / rejoind
 VPN, pseudo, équipe) → B3 synchronisation (hôte autoritaire sur le monde, chaque PC
 autoritaire sur déplacement / visée de son héros) → B4 vraie partie à 4.
 
+### Retours du test réel n°1 (2026-10-13, 2v2 en ligne) — à traiter
+Bilan : très positif, pas de bug technique majeur. Partie un peu courte (héros ~niv 15,
+T3 atteint avant la fin) ; difficulté jugée bonne.
+
+**Bugs**
+- [x] *(fait, à valider)* Écran de fin caché par les panneaux ouverts (améliorations : layer 8, roue : 10 ;
+      écran de fin : layer 1) → fermer tous les panneaux et passer l'écran de fin
+      au-dessus.
+- [x] *(fait, à valider : `max_range` 600 + mort hors ligne)* Boule de feu qui sort de la ligne (jusqu'à la ligne adverse) → portée max + mort
+      hors de la ligne. Vérifier les autres sorts (les zones restent dans la portée du
+      héros, l'éclair et le rayon visent déjà la ligne seulement).
+- [x] *(fait, à valider)* Monstres éjectés hors de la carte quand beaucoup apparaissent d'un coup →
+      bornes de la ligne pour les monstres (comme les héros) + apparition plus étalée.
+- [x] *(fait, à valider)* Sanctuaire (Heal) : soigne seulement le lanceur → soigner tous les héros alliés
+      dans la zone (changement de design : SPELLBOOK.md à mettre à jour).
+- [x] *(fait, à valider : position 20 Hz lissée, PV / statuts / attaques « quand ça change »)* Ralentissements chez les clients sur les grosses vagues de fin de partie (pas chez
+      l'hôte) → alléger la synchro des monstres : fréquence plus basse + interpolation,
+      PV / statuts / attaques envoyés seulement quand ils changent.
+
+**Lisibilité / UX**
+- [x] *(fait, à valider)* Zone d'auto-attaque peu lisible : anneau de portée discret autour de SON héros,
+      marqueur sur la cible en cours (focus), retour d'impact sur la cible (flash blanc
+      + étincelle), projectile visible pour le héros Distance.
+- [x] *(fait, à valider : HUD « Base adverse » + PV au-dessus de chaque base)* PV de la base adverse visibles (HUD + vue de la ligne adverse).
+- [x] *(fait, à valider)* Limite de placement des tours : élargir aux 2/3 de la ligne côté base + afficher
+      la zone autorisée pendant le placement.
+- [x] *(fait, à valider : Échap / Start)* Menu Échap : Reprendre / Options / Quitter la partie (avec confirmation ; en
+      ligne pas de pause ; l'hôte qui quitte termine la partie pour tous).
+- [x] *(fait, à valider)* Tableau des scores en cours de partie : **Alt maintenu (clavier) / L3 (manette)**,
+      en réutilisant celui de l'écran de fin (validé).
+- [ ] Plus tard : **remappage des touches** par le joueur (dans les Options).
+- Au passage : les flashs d'impact (héros et monstres) étaient effacés à chaque image
+  par la teinte de statut → teinte déplacée (sprite / self_modulate) ; fenêtre Options
+  du menu principal qui effaçait le fichier de réglages (pseudo / IP du salon,
+  smartcast) → réglages centralisés dans GameSettings.
+
+**Équilibrage** (valeurs validées le 2026-10-13, à reporter dans les .md de référence)
+- [ ] **Gold Rush (passif Assist)** — le vrai problème, pas l'ulti : +20 % sur TOUT l'or
+      (income compris), +15 %/rang, cumul d'équipe → ~+48 % avec 2 copies de rang 5.
+      Proposé : base **10 %**, plafond d'équipe **+25 %**. L'ulti Ruée vers l'Or reste
+      inchangée.
+- (Rappel, déjà en jeu : les neutres améliorés rapportent plus par kill — Nuée / Brutes
+  ≈ ×2 par vague, T3 ×1.5 en plus — à l'équipe qui les REÇOIT = rattrapage voulu.)
+- [ ] Chaman : 3 Chamans = pack immortel → soin **mono-cible** (le plus blessé), non
+      cumulable sur une même cible, **un Chaman ne soigne pas un autre Chaman**.
+- [ ] Paliers de monstres : T2 500 → **900**, T3 1500 → **3000**.
+- [ ] Améliorations de vagues : T2 300 → **600**, T3 900 → **1800**.
+- [ ] Income : gain d'income d'un envoi calculé sur le **coût de base** (sans le ×1.6 /
+      ×2.5 de palier) ; income de base 5 → **8**.
+- [ ] PV de base 20 → **30** (parties plus longues).
+- [ ] Ligne 1280 × 360 → **1600 × 450** ; caméra à zoom fixe qui suit le héros (au lieu
+      de cadrer toute la largeur).
+
 ### B3c Robustesse réseau + tableau de fin (fait — à valider)
 - **Déconnexion d'un joueur** (pas l'hôte) :
   - pause chez tous, avec le bandeau « X s'est déconnecté — reconnexion possible

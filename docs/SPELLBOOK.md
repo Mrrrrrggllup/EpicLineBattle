@@ -18,12 +18,13 @@ directement pour une valeur listée ici.
 - **base_values :**
   - `damage` : 25.0
   - `speed` : 400.0
+  - `max_range` : 600.0 — **fixe** (distance parcourue max ; ajouté après le test n°1 :
+    la boule de feu pouvait atteindre la ligne adverse)
   - `cooldown` : 2.0
-- **Notes (implémenté) :** `hero.gd._cast_fireball()` instancie `fireball.tscn` à la position
-  du héros, dans la direction `visual.rotation`. `fireball.gd` lit `damage` et `speed` via
-  `SpellLibrary.get_value()` dans `_ready()`. Le projectile avance en ligne droite, se détruit
-  hors écran ou au premier contact ennemi/unité (`take_damage(_damage, caster_player_id)`).
-  Le cooldown est géré par `_spell_timers[0]` dans `hero.gd`.
+- **Notes (implémenté) :** `hero.gd._cast_fireball()` fait apparaître la boule de feu via
+  `TeamLine.spawn_unit` (répliquée en ligne), dans la direction `visual.rotation`. Elle
+  avance en ligne droite et se détruit au premier contact ennemi/unité, après
+  `max_range`, ou si elle sort de sa ligne.
 
 ---
 
@@ -160,7 +161,7 @@ directement pour une valeur listée ici.
 
 ### heal_sanctuary — Sanctuary
 - **Type :** Actif, zone posée (câblé Phase 15.2)
-- **Description :** `Zone qui soigne le héros de {value} PV/s pendant 5s.`
+- **Description :** `Zone qui soigne les héros alliés de {value} PV/s pendant 5s.`
 - **cast_range :** `250.0`
 - **base_values :**
   - `heal_per_tick` : 8.0
@@ -169,8 +170,10 @@ directement pour une valeur listée ici.
   - `cooldown` : 14.0
 - **Scaling :** `heal_per_tick` scale avec le rang. `radius`, `duration`, `cast_range` fixes.
 - **Notes (implémenté Phase 15.2) :** Zone posée via smartcast. `tick_interval = 1.0s`.
-  Cible `[&"hero"]` + filtre `player_id` dans le Callable (soigne uniquement le héros allié).
-  Soin clampé à `max_health`. Visuel : cercle vert pulsant `Color(0.2, 0.9, 0.3, 0.3)`.
+  Soigne **tous les héros de l'équipe** dans la zone (retour du test n°1 : avant, le
+  lanceur seulement). Soin par tick = `heal_per_tick` (bonus famille du lanceur) +
+  5 % des PV max **du héros soigné** (comme la Fontaine de Vie) ; soins crédités au
+  lanceur dans les stats de fin. Visuel : cercle vert pulsant `Color(0.2, 0.9, 0.3, 0.3)`.
 
 ---
 
@@ -284,9 +287,11 @@ Règles communes des tours :
   Ne coûtent pas d'or.
 - **1 tour par type** maximum : reposer remplace l'ancienne. (Évolution prévue : +1
   tour via une amélioration de spell débloquée en montant de rang.)
-- **Placement** limité à la moitié de lane côté base (x ≥ `LANE_WIDTH / 2`). Hors zone :
-  fantôme de placement **rouge**, pose refusée, pas de cooldown (pas de recalage
-  automatique au bord). En smartcast : bref cercle rouge, rien n'est posé.
+- **Placement** limité aux **2/3 de la lane côté base** (x ≥ `LANE_WIDTH / 3` ; avant le
+  test n°1 : la moitié). La zone autorisée est affichée (voile vert) pendant le
+  placement. Hors zone : fantôme de placement **rouge**, pose refusée, pas de cooldown
+  (pas de recalage automatique au bord). En smartcast : bref cercle rouge + la zone
+  autorisée s'affiche un instant, rien n'est posé.
 - **Durée de vie** limitée + **PV** : les monstres (vague et envoyés) attaquent les
   tours à portée. Priorité de ciblage des monstres : héros > tour > base.
 - Ne bloquent pas le passage. Valeurs : rang + bonus de famille, **pas** d'ATK du héros.
@@ -584,7 +589,7 @@ Règles générales :
 #### ulti_mortar — Mortier
 - **Type :** Ulti actif, tour géante temporaire
 - **Description :** `Pose une tour géante qui bombarde la zone : obus de {value} dégâts, impact après un court délai.`
-- **cast_range :** `300.0` (placement limité à la moitié de lane côté base, comme les tours)
+- **cast_range :** `300.0` (placement limité aux 2/3 de la lane côté base, comme les tours)
 - **base_values :**
   - `shell_damage` : 30.0
   - `shell_radius` : 70.0

@@ -288,6 +288,11 @@ func toggle_panel() -> void:
 	if _panel.visible:
 		_refresh_panel()
 
+## Fin de partie : panneau d'achat et vote fermés.
+func close_all() -> void:
+	_panel.visible = false
+	_vote_box.visible = false
+
 func show_toast(text: String, color: Color = Color.WHITE) -> void:
 	_toast.text = text
 	_toast.add_theme_color_override("font_color", color)

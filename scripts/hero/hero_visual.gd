@@ -60,7 +60,8 @@ func _process(delta: float) -> void:
 	if _hero == null:
 		return
 	if _hero_visual:
-		_anim.modulate = _hero_visual.modulate
+		# flash (modulate) × teinte de statut (self_modulate), cf. hero._update_status_visuals
+		_anim.modulate = _hero_visual.modulate * _hero_visual.self_modulate
 
 	if bool(_hero.get("is_dead")):
 		_anim.visible = false

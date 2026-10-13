@@ -10,6 +10,8 @@ const FAMILY_COLORS: Dictionary = {
 
 var player_id: int = 0
 var _income_per_tick: int = 0
+var _own_base_text: String = ""
+var _enemy_base_text: String = ""
 
 @onready var wave_label: Label = $WaveLabel
 @onready var wave_timer_label: Label = $WaveTimerLabel
@@ -37,7 +39,10 @@ func _ready() -> void:
 	var ts := GameManager.team_of(player_id)
 	_income_per_tick = ps.get_effective_income_per_tick()
 	_on_wave_started(ts.team_id, ts.current_wave)
-	_on_base_health_changed(ts.team_id, ts.base_health, TeamState.BASE_MAX_HEALTH)
+	_on_base_health_changed(ts.team_id, ts.base_health, ts.base_max_health)
+	var opp := GameManager.opponent_team_of(player_id)
+	if opp and not opp.player_ids.is_empty():
+		_on_base_health_changed(opp.team_id, opp.base_health, opp.base_max_health)
 	_on_gold_changed(player_id, ps.gold)
 	_on_hero_leveled_up(player_id, ps.hero_level)
 
@@ -56,10 +61,18 @@ func _on_wave_countdown(tid: int, seconds_left: float) -> void:
 	else:
 		wave_timer_label.text = ""
 
+## Notre base + la base adverse (retour du test n°1 : savoir s'il faut pousser).
 func _on_base_health_changed(tid: int, current_health: int, max_health: int) -> void:
-	if tid != GameManager.team_of(player_id).team_id:
+	var mine := GameManager.team_of(player_id)
+	var opp := GameManager.opponent_team_of(player_id)
+	if tid == mine.team_id:
+		_own_base_text = "Base : %d / %d" % [current_health, max_health]
+	elif opp and tid == opp.team_id and not opp.player_ids.is_empty():
+		_enemy_base_text = "Base adverse : %d / %d" % [current_health, max_health]
+	else:
 		return
-	base_health_label.text = "Base : %d / %d" % [current_health, max_health]
+	base_health_label.text = _own_base_text if _enemy_base_text == "" \
+		else "%s   ·   %s" % [_own_base_text, _enemy_base_text]
 
 func _on_income_changed(pid: int, income_per_tick: int) -> void:
 	if pid != player_id:

@@ -37,10 +37,16 @@ const STATUS_FLAG_SHIELD: int = 2
 const STATUS_FLAG_SLOW: int = 4
 const STATUS_FLAG_STUN: int = 8
 var net_status_flags: int = 0
-var _last_attacker_id: int = -1  # dernier joueur à avoir touché l'unité (kill, or)
 var net_attack_count: int = 0
+## Position envoyée par l'hôte (20 Hz) ; les autres PC s'en rapprochent en douceur
+var net_position: Vector2 = Vector2.ZERO
+const NET_SMOOTHING: float = 15.0      # vitesse de rattrapage de net_position
+const NET_SNAP_DISTANCE: float = 120.0  # au-delà (ex. gros knockback) : téléportation
 var _net_last_attack_count: int = 0
 var _net_last_health: float = 0.0
+var _last_attacker_id: int = -1  # dernier joueur à avoir touché l'unité (kill, or)
+const LANE_EDGE_MARGIN: float = 10.0
+var _lane_rect: Rect2 = Rect2()  # ligne où se trouve l'unité (bornes de déplacement)
 
 func _ready() -> void:
 	health = max_health
@@ -48,6 +54,9 @@ func _ready() -> void:
 	attack_timer.wait_time = attack_cooldown
 	attack_timer.timeout.connect(_on_attack_timer_timeout)
 	base_node = get_tree().get_first_node_in_group("base_team_" + str(team_id))
+	var line := get_tree().get_first_node_in_group("line_%d" % team_id)
+	if line and line.has_method("get_rect"):
+		_lane_rect = line.get_rect()
 	# Les tours (Fortify) sont attaquables : détectées par l'aggro et l'attaque
 	attack_area.collision_mask |= Tower.COLLISION_LAYER_TOWER
 	aggro_area.collision_mask |= Tower.COLLISION_LAYER_TOWER
@@ -79,14 +88,28 @@ func _ready() -> void:
 		attack_timer.stop()
 		attack_timer.autostart = false
 	_net_last_health = health
+	net_position = position
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Network.is_simulation_authority():
 		if Network.is_online():
 			net_status_flags = _compute_status_flags()
 	else:
 		_sync_from_host_state()
+		_follow_net_position(delta)
 	_update_status_visuals()
+
+## Hors hôte : glisse vers la dernière position reçue (20 Hz) et en déduit la vitesse
+## (animations de marche, orientation du sprite).
+func _follow_net_position(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var previous := position
+	if position.distance_to(net_position) > NET_SNAP_DISTANCE:
+		position = net_position
+	else:
+		position = position.lerp(net_position, minf(1.0, delta * NET_SMOOTHING))
+	velocity = (position - previous) / delta
 
 ## Statuts visibles, en bits (STATUS_FLAG_*), pour les autres PC.
 func _compute_status_flags() -> int:
@@ -134,6 +157,15 @@ func apply_knockback(direction: Vector2, force: float) -> void:
 	_knockback_velocity = direction.normalized() * force
 
 func _physics_process(delta: float) -> void:
+	_physics_move(delta)
+	# Toujours dans SA ligne : sans ça, une grosse vague qui apparaît d'un coup se
+	# pousse elle-même hors de la carte (retour du test n°1)
+	if _lane_rect.has_area():
+		position = position.clamp(_lane_rect.position + Vector2.ONE * LANE_EDGE_MARGIN,
+			_lane_rect.end - Vector2.ONE * LANE_EDGE_MARGIN)
+	net_position = position
+
+func _physics_move(delta: float) -> void:
 	if _knockback_velocity.length() > 10.0:
 		velocity = _knockback_velocity
 		_knockback_velocity = _knockback_velocity.move_toward(Vector2.ZERO, KNOCKBACK_FRICTION * delta)
@@ -270,22 +302,33 @@ func _on_hit(_body: Node) -> void:
 func _on_start_death_sequence() -> void:
 	queue_free()
 
+## Coup reçu : flash blanc-rouge bien visible (retour du test n°1 : impacts peu lisibles).
 func _flash() -> void:
-	modulate = Color(1.5, 0.5, 0.5, 1.0)
+	modulate = Color(2.2, 1.4, 1.4, 1.0)
 	var tween := create_tween()
-	tween.tween_property(self, "modulate", Color.WHITE, 0.15)
+	tween.tween_property(self, "modulate", Color.WHITE, 0.18)
 
+## Nœud qui porte la teinte de statut : le sprite s'il existe, sinon l'unité.
+func _status_tint_node() -> CanvasItem:
+	var sprite := get_node_or_null("AnimatedSprite2D") as CanvasItem
+	if sprite == null:
+		sprite = get_node_or_null("Visual") as CanvasItem
+	return sprite if sprite else self
+
+## Teinte de statut sur le SPRITE (modulate de l'unité reste libre pour les flashs
+## d'impact, qui sinon étaient effacés à l'image suivante).
 func _update_status_visuals() -> void:
 	# Hors hôte, les statuts ne sont connus que par net_status_flags
 	var flags := _compute_status_flags() if Network.is_simulation_authority() else net_status_flags
+	var tinted := _status_tint_node()
 	if flags & STATUS_FLAG_DAMAGE_BUFF:
-		modulate = Color(1.5, 0.55, 0.55, 1.0)  # aura rouge (Appel de la Horde)
+		tinted.modulate = Color(1.5, 0.55, 0.55, 1.0)  # aura rouge (Appel de la Horde)
 	elif flags & STATUS_FLAG_SHIELD:
-		modulate = Color(1.0, 0.85, 0.2, 1.0)
+		tinted.modulate = Color(1.0, 0.85, 0.2, 1.0)
 	elif flags & STATUS_FLAG_SLOW:
-		modulate = Color(0.7, 0.8, 1.0, 1.0)
+		tinted.modulate = Color(0.7, 0.8, 1.0, 1.0)
 	else:
-		modulate = Color.WHITE
+		tinted.modulate = Color.WHITE
 	_stun_label.visible = (flags & STATUS_FLAG_STUN) != 0
 
 ## Dégâts d'une attaque, statuts inclus (damage_buff, attack_debuff).

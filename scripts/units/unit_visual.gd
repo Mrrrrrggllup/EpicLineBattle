@@ -23,10 +23,15 @@ func _ready() -> void:
 	sprite_frames = frames
 	play(&"walk")
 
+## Flash d'attaque sur l'UNITÉ (le modulate du sprite porte la teinte de statut,
+## cf. BaseUnit._update_status_visuals).
 func flash_attack() -> void:
-	modulate = Color(2.0, 1.4, 0.2, 1.0)
-	var tween := create_tween()
-	tween.tween_property(self, "modulate", Color.WHITE, 0.18)
+	var unit := get_parent() as CanvasItem
+	if unit == null:
+		return
+	unit.modulate = Color(2.0, 1.4, 0.2, 1.0)
+	var tween := unit.create_tween()
+	tween.tween_property(unit, "modulate", Color.WHITE, 0.18)
 
 func _process(_delta: float) -> void:
 	var parent := get_parent()

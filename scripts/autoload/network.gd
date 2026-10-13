@@ -112,20 +112,24 @@ func team_members(team: int) -> Array[int]:
 ## Crée un MultiplayerSynchronizer à ajouter comme ENFANT du nœud à répliquer.
 ## props : chemins relatifs à ce nœud (".:position", "Visual:rotation"…), répliqués
 ## en continu par `authority` (peer) vers les autres, toutes les `interval` secondes.
+## on_change : propriétés envoyées seulement quand elles changent (vérifiées toutes les
+## `interval` secondes) — PV, statuts, compteurs : beaucoup moins de trafic.
 ## Seulement vers les peers dont la scène de partie est prête (is_peer_scene_ready) ;
 ## toujours actif, même en pause (pour qu'un joueur qui revient soit servi).
 func make_synchronizer(props: Array, authority: int = 1, interval: float = 0.033,
-		sync_name: String = "Sync") -> MultiplayerSynchronizer:
+		sync_name: String = "Sync", on_change: Array = []) -> MultiplayerSynchronizer:
 	var cfg := SceneReplicationConfig.new()
-	for p in props:
+	for p in props + on_change:
 		var path := NodePath(p)
 		cfg.add_property(path)
 		cfg.property_set_spawn(path, true)
-		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE
+			if p in on_change else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = sync_name
 	sync.replication_config = cfg
 	sync.replication_interval = interval
+	sync.delta_interval = interval
 	sync.set_multiplayer_authority(authority)
 	sync.process_mode = Node.PROCESS_MODE_ALWAYS
 	sync.add_visibility_filter(is_peer_scene_ready)

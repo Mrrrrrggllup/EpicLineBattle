@@ -309,6 +309,19 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
   - **Caméra** : suit son héros, bornée à la ligne regardée ; zoom initial
     `largeur vue / LANE_WIDTH` ; molette / croix haut-bas = zoom ; **Espace / R3** =
     bascule entre sa ligne et la ligne adverse ; secousse au `match_ended`.
+  - **Tableau des scores en direct** : Alt (clavier) / L3 (manette) maintenu →
+    `Scoreboard` dans une couche à part, rafraîchi 2×/s.
+  - Fin de partie : `_close_all_panels()` (roue, choix de sort, améliorations, vote,
+    placement, vue adverse) ; `GameOverScreen` en layer 50.
+- **`scripts/ui/scoreboard.gd`** (`class_name Scoreboard`, GridContainer) : tableau de
+  tous les joueurs par équipe (stats `MatchStats`) ; `refresh(winning_team = -1)`.
+  Utilisé par `GameOverScreen` (nœud `ScoreGrid`) et par `PlayerView`.
+- **`scripts/ui/pause_menu.gd`** (`class_name PauseMenu`, construit en code par `Match`) :
+  Échap / Start → Reprendre, Options (smartcast, volume → `GameSettings`), Quitter
+  (confirmation, message adapté hors ligne / hôte / client). Pause seulement hors ligne.
+  Ne prend pas l'Échap d'un placement de sort en cours.
+- **`GameSettings`** (autoload) : smartcast + volume, lus / écrits dans
+  `user://settings.cfg` sans effacer les autres sections (pseudo / IP du salon).
 - Supprimés en Phase 22 : `scenes/game/lane.tscn` + `lane.gd`, `scenes/main/main.tscn`,
   `scenes/splitscreen/*`, `scenes/survival/survival.tscn` (tout passe par `Match`).
 

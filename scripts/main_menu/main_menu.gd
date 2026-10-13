@@ -1,8 +1,5 @@
 extends Control
 
-const SETTINGS_PATH: String = "user://settings.cfg"
-const MUSIC_BUS: int = 0
-
 @onready var button_solo: Button = $ContentBox/ButtonSolo
 @onready var button_survie: Button = $ContentBox/ButtonSurvie
 @onready var button_split: Button = $ContentBox/ButtonSplit
@@ -80,37 +77,26 @@ func _on_options_pressed() -> void:
 	options_overlay.visible = true
 
 func _on_close_pressed() -> void:
-	_save_settings()
 	options_overlay.visible = false
 
 func _on_quit_pressed() -> void:
 	get_tree().quit()
 
+# Réglages : GameSettings (partagés avec le menu Échap, enregistrés à chaque changement
+# sans effacer les autres sections du fichier — avant, le pseudo / l'IP du salon et le
+# smartcast étaient perdus en fermant les options)
 func _on_music_changed(value: float) -> void:
-	var db: float = linear_to_db(value / 100.0) if value > 0.0 else -80.0
-	AudioServer.set_bus_volume_db(MUSIC_BUS, db)
+	GameSettings.set_music_volume(value)
 
-func _on_sfx_changed(_value: float) -> void:
-	pass
+func _on_sfx_changed(value: float) -> void:
+	GameSettings.set_sfx_volume(value)
 
 func _on_smartcast_toggled(toggled_on: bool) -> void:
 	GameSettings.save_smartcast(toggled_on)
 
 func _load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) != OK:
-		return
-	var music_vol: float = cfg.get_value("audio", "music_volume", 80.0)
-	var sfx_vol: float = cfg.get_value("audio", "sfx_volume", 100.0)
-	music_slider.value = music_vol
-	sfx_slider.value = sfx_vol
-	_on_music_changed(music_vol)
-
-func _save_settings() -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("audio", "music_volume", music_slider.value)
-	cfg.set_value("audio", "sfx_volume", sfx_slider.value)
-	cfg.save(SETTINGS_PATH)
+	music_slider.set_value_no_signal(GameSettings.music_volume)
+	sfx_slider.set_value_no_signal(GameSettings.sfx_volume)
 
 func _style_active_button(btn: Button) -> void:
 	var normal := StyleBoxFlat.new()

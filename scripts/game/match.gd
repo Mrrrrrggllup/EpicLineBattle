@@ -103,6 +103,12 @@ func _ready() -> void:
 	if Network.is_online():
 		_setup_online()
 
+	# Menu Échap / Start (au-dessus des vues, sur toute la fenêtre)
+	var pause_menu := PauseMenu.new()
+	for view in views:
+		pause_menu.heroes.append(view.hero)
+	add_child(pause_menu)
+
 	# Pause pendant la sélection de héros / le draft (écrans en PROCESS_MODE_ALWAYS)
 	get_tree().paused = true
 

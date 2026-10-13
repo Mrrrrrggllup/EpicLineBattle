@@ -60,6 +60,15 @@ var _towers: Dictionary = {}
 var _zone_indicator_colors: Dictionary = {}
 var _pending_zone_slot: int = -1
 var _zone_indicator: Node2D = null
+## Tours posables sur les 2/3 de la ligne côté base (SPELLBOOK.md Fortify)
+const TOWER_ZONE_RATIO: float = 2.0 / 3.0
+var _tower_zone: ColorRect = null  # voile de la zone autorisée (placement)
+# Lisibilité de l'auto-attaque (retours du test n°1), sur le PC du joueur seulement :
+# anneau de portée autour du héros + marqueur sur la cible visée
+var _range_ring: Line2D = null
+var _target_marker: Polygon2D = null
+## Héros "Distance" (portée ≥) : projectile visible à chaque auto-attaque
+const RANGED_ATTACK_RANGE: float = 150.0
 var _on_base: bool = false
 var _shield_accumulated: float = 0.0
 var _shield_timer: Timer = null
@@ -164,6 +173,7 @@ func _ready() -> void:
 	}
 	_setup_network()
 	_build_identity_markers()
+	_build_attack_feedback()
 
 ## Couleurs d'équipe (pseudo) : équipe 1 bleue, équipe 2 rouge.
 const TEAM_COLORS: Array[Color] = [Color(0.35, 0.65, 1.0), Color(1.0, 0.4, 0.35)]
@@ -184,6 +194,52 @@ func _build_identity_markers() -> void:
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(name_label)
 	_identity_nodes = [name_label]
+
+const RING_ALPHA_IDLE: float = 0.12
+const RING_ALPHA_ACTIVE: float = 0.35
+
+## Auto-attaque lisible (PC du joueur seulement) : anneau de portée discret, plus vif
+## quand un monstre est à portée, et marqueur au-dessus de la cible visée (même règle
+## que l'hôte : le monstre à portée avec le moins de PV).
+func _build_attack_feedback() -> void:
+	if not _is_local():
+		return
+	var layer := PlayerInput.private_visibility_layer(player_id)
+	_range_ring = Line2D.new()
+	_range_ring.width = 1.5
+	_range_ring.closed = true
+	_range_ring.default_color = Color(1.0, 1.0, 1.0, RING_ALPHA_IDLE)
+	_range_ring.visibility_layer = layer
+	add_child(_range_ring)
+	_update_range_ring()
+	_target_marker = Polygon2D.new()
+	_target_marker.polygon = PackedVector2Array([Vector2(-6.0, -9.0), Vector2(6.0, -9.0), Vector2(0.0, 0.0)])
+	_target_marker.color = Color(1.0, 0.85, 0.2, 0.9)
+	_target_marker.visibility_layer = layer
+	_target_marker.visible = false
+	get_parent().add_child.call_deferred(_target_marker)  # dans la ligne : la cible peut disparaître
+
+func _update_range_ring() -> void:
+	if _range_ring == null:
+		return
+	var points := PackedVector2Array()
+	for i in 48:
+		points.append(Vector2.from_angle(TAU * i / 48.0) * attack_range)
+	_range_ring.points = points
+
+func _update_attack_feedback() -> void:
+	var target: Node2D = null if is_dead else _pick_attack_target()
+	_range_ring.visible = not is_dead
+	_range_ring.default_color.a = RING_ALPHA_ACTIVE if target else RING_ALPHA_IDLE
+	if is_instance_valid(_target_marker):
+		_target_marker.visible = target != null
+		if target:
+			_target_marker.global_position = target.global_position + Vector2(0.0, -30.0)
+
+func _exit_tree() -> void:
+	if is_instance_valid(_target_marker):
+		_target_marker.queue_free()
+	_hide_tower_zone()
 
 # --- Réseau (Phase 23 B3a) ---
 
@@ -260,6 +316,7 @@ func _recalculate_base_stats() -> void:
 	attack_timer.wait_time = attack_cooldown
 	if _attack_shape:
 		_attack_shape.radius = attack_range
+	_update_range_ring()
 	_apply_passive_bonuses()
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
@@ -279,6 +336,8 @@ func _process(delta: float) -> void:
 		_sync_from_host_state()
 	elif Network.is_online():
 		net_statuses = status_manager.export_values()
+	if _range_ring:
+		_update_attack_feedback()
 	# Sort bloqué (Saboteur, appliqué chez l'hôte) pendant le placement : on annule
 	if _pending_zone_slot >= 0 and _pending_zone_slot == get_silenced_slot():
 		_destroy_zone_indicator()
@@ -479,8 +538,9 @@ func _handle_zone_cast(spell: SpellData, slot_index: int) -> void:
 		var cast_pos := _clamp_cast_position(spell, get_global_mouse_position())
 		if not _is_valid_cast_position(spell, cast_pos):
 			# Emplacement interdit : rien n'est posé, pas de cooldown, bref signal rouge
-			# (vu par ce joueur seulement)
+			# + la zone autorisée s'affiche un instant (vus par ce joueur seulement)
 			NetFx.spawn_nova(get_parent(), cast_pos, 30.0, Color(1.0, 0.15, 0.15))
+			_show_tower_zone(1.2)
 			return
 		_request_cast(slot_index, cast_pos)
 	elif _pending_zone_slot == slot_index:
@@ -506,28 +566,62 @@ func _create_zone_indicator(spell: SpellData) -> void:
 	)
 	get_parent().add_child(ind)
 	_zone_indicator = ind
+	if _tower_spell_ids.has(spell.id):
+		_show_tower_zone()
 
 func _destroy_zone_indicator() -> void:
 	if is_instance_valid(_zone_indicator):
 		_zone_indicator.queue_free()
 	_zone_indicator = null
 	_pending_zone_slot = -1
+	_hide_tower_zone()
 
 ## Position de cast d'un sort posé : clampée à cast_range uniquement. La validité de
 ## l'emplacement (tours) est vérifiée à part : pas de recalage automatique.
 func _clamp_cast_position(spell: SpellData, target_pos: Vector2) -> Vector2:
 	return _clamp_to_range(target_pos, spell.cast_range)
 
-## Tours : seulement dans la moitié de SA ligne côté base (pas au spawn ennemi), et
+## Tours : seulement dans les 2/3 de SA ligne côté base (pas au spawn ennemi), et
 ## dans la ligne. Les autres sorts posés sont valides partout dans leur portée.
 func _is_valid_cast_position(spell: SpellData, pos: Vector2) -> bool:
 	if not _tower_spell_ids.has(spell.id):
 		return true
-	var allowed := Rect2(
-		lane_origin + Vector2(lane_bounds.x * 0.5, 0.0),
-		Vector2(lane_bounds.x * 0.5, lane_bounds.y)
-	)
-	return allowed.has_point(pos)
+	return _tower_zone_rect().has_point(pos)
+
+## Zone de pose des tours (SPELLBOOK.md Fortify : 2/3 de la ligne côté base).
+func _tower_zone_rect() -> Rect2:
+	var start_x := lane_bounds.x * (1.0 - TOWER_ZONE_RATIO)
+	return Rect2(lane_origin + Vector2(start_x, 0.0),
+		Vector2(lane_bounds.x - start_x, lane_bounds.y))
+
+## Voile vert sur la zone de pose des tours, vu par ce joueur seulement. fade > 0 : il
+## s'efface tout seul (smartcast refusé) ; sinon il reste jusqu'à _destroy_zone_indicator.
+func _show_tower_zone(fade: float = 0.0) -> void:
+	_hide_tower_zone()
+	var rect := _tower_zone_rect()
+	var zone := ColorRect.new()
+	zone.color = Color(0.3, 1.0, 0.4, 0.08)
+	zone.position = rect.position
+	zone.size = rect.size
+	zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone.visibility_layer = PlayerInput.private_visibility_layer(player_id)
+	var edge := ColorRect.new()  # limite côté spawn, bien visible
+	edge.color = Color(0.3, 1.0, 0.4, 0.5)
+	edge.size = Vector2(3.0, rect.size.y)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.visibility_layer = zone.visibility_layer
+	zone.add_child(edge)
+	get_parent().add_child(zone)
+	_tower_zone = zone
+	if fade > 0.0:
+		var t := zone.create_tween()
+		t.tween_property(zone, "modulate:a", 0.0, fade)
+		t.tween_callback(zone.queue_free)
+
+func _hide_tower_zone() -> void:
+	if is_instance_valid(_tower_zone):
+		_tower_zone.queue_free()
+	_tower_zone = null
 
 func _clamp_to_range(target_pos: Vector2, max_range: float) -> Vector2:
 	if max_range <= 0.0:
@@ -614,6 +708,7 @@ func _cast_fireball(spell: SpellData, slot_index: int) -> void:
 		"kind": "fireball", "pos": global_position,
 		"dir": Vector2.from_angle(visual.rotation),
 		"speed": SpellLibrary.get_value(spell, "speed"),
+		"max_range": SpellLibrary.get_value(spell, "max_range"),
 	})
 	if fireball:
 		fireball.damage = SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
@@ -657,19 +752,21 @@ func take_damage(amount: float) -> void:
 	if health <= 0.0:
 		_die()
 
+## Teinte de statut sur self_modulate : modulate reste libre pour les flashs (coup reçu,
+## soin…), qui sinon étaient effacés à l'image suivante. HeroVisual combine les deux.
 func _update_status_visuals() -> void:
 	if status_manager.has_status(&"invulnerable"):
-		visual.modulate = Color(1.5, 1.5, 1.8, 1.0)
+		visual.self_modulate = Color(1.5, 1.5, 1.8, 1.0)
 	elif status_manager.has_status(&"guardian_angel"):
-		visual.modulate = Color(1.4, 1.35, 1.0, 1.0)
+		visual.self_modulate = Color(1.4, 1.35, 1.0, 1.0)
 	elif status_manager.has_status(&"shield"):
-		visual.modulate = Color(1.0, 0.85, 0.2, 1.0)
+		visual.self_modulate = Color(1.0, 0.85, 0.2, 1.0)
 	elif status_manager.has_status(&"slow"):
-		visual.modulate = Color(0.7, 0.8, 1.0, 1.0)
+		visual.self_modulate = Color(0.7, 0.8, 1.0, 1.0)
 	elif status_manager.has_status(&"attack_speed_buff"):
-		visual.modulate = Color(1.4, 0.7, 0.5, 1.0)
+		visual.self_modulate = Color(1.4, 0.7, 0.5, 1.0)
 	else:
-		visual.modulate = Color.WHITE
+		visual.self_modulate = Color.WHITE
 	_stun_label.visible = status_manager.has_status(&"stun")
 
 func _flash() -> void:
@@ -689,10 +786,15 @@ func _on_attack_timer_timeout() -> void:
 	if target:
 		hero_attacked.emit()
 		net_attack_count += 1  # rejoue l'animation chez les autres PC (en ligne)
+		# Héros à distance : projectile visible jusqu'à la cible (arrive à l'impact)
+		if archetype and archetype.base_attack_range >= RANGED_ATTACK_RANGE:
+			NetFx.projectile(get_parent(), global_position, target.global_position,
+				Color(1.0, 0.9, 0.5), ATTACK_HIT_DELAY)
 		get_tree().create_timer(ATTACK_HIT_DELAY).timeout.connect(func() -> void:
 			if is_dead or not is_instance_valid(target):
 				return
 			var hit_pos := target.global_position
+			NetFx.nova(get_parent(), hit_pos, 14.0, Color(1.0, 1.0, 0.85), 0.12)  # impact
 			# Statut "damage_buff" (Cri de Guerre) : bonus sur les auto-attaques
 			var dmg := attack_damage * (1.0 + status_manager.get_status_value(&"damage_buff"))
 			target.take_damage(dmg, player_id)
@@ -912,9 +1014,12 @@ func _cast_flash_heal(spell: SpellData, slot_index: int) -> void:
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
+## Soigne tous les héros de l'équipe dans la zone (+5 % des PV max du héros soigné,
+## comme la Fontaine de Vie).
 func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
-	var heal := SpellLibrary.get_value(spell, "heal_per_tick", -1, self) + max_health * 0.05
+	var heal_per_tick := SpellLibrary.get_value(spell, "heal_per_tick", -1, self)
 	var pid := player_id
+	var ally_ids: Array[int] = GameManager.team_of(player_id).player_ids
 	ZoneFactory.spawn_persistent_zone(
 		get_parent(), cast_pos,
 		spell.base_values["radius"],
@@ -924,8 +1029,8 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 		player_id,
 		Color(0.2, 0.9, 0.3, 0.3),
 		func(body: Node) -> void:
-			if body.get("player_id") == pid:
-				body._heal(heal, pid)
+			if body.get("player_id") in ally_ids:
+				body._heal(heal_per_tick + body.max_health * 0.05, pid)
 	)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 

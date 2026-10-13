@@ -150,10 +150,11 @@ func _build_unit(data: Dictionary) -> Node:
 	unit.name = data["name"]
 	unit.position = data["pos"]
 	if Network.is_online():
-		# Position, vitesse (animations), PV, statuts visibles et attaques (animation)
-		# répliqués de l'hôte vers les autres
-		unit.add_child(Network.make_synchronizer([".:position", ".:velocity", ".:health",
-			".:net_status_flags", ".:net_attack_count"]))
+		# Position à 20 Hz (lissée chez les autres, qui en déduisent la vitesse pour les
+		# animations) ; PV, statuts visibles et attaques seulement quand ils changent.
+		# Allégé après le test n°1 (ralentissements chez les clients sur les grosses vagues).
+		unit.add_child(Network.make_synchronizer([".:net_position"], 1, 0.05, "Sync",
+			[".:health", ".:net_status_flags", ".:net_attack_count"]))
 	return unit
 
 ## Tour Fortify (visuel + PV). Son comportement (on_tick) est branché par le héros
@@ -179,11 +180,13 @@ func _build_tower(data: Dictionary) -> Node:
 	return tower
 
 ## Boule de feu : avance seule en ligne droite chez tous ; les dégâts (et sa
-## disparition à l'impact) sont gérés par l'hôte. data : "dir", "speed".
+## disparition à l'impact) sont gérés par l'hôte. data : "dir", "speed", "max_range".
 func _build_fireball(data: Dictionary) -> Node:
 	var fireball: Node2D = FIREBALL_SCENE.instantiate()
 	fireball.direction = data["dir"]
 	fireball.speed = data["speed"]
+	fireball.max_range = data.get("max_range", 600.0)
+	fireball.lane_rect = get_rect()
 	fireball.name = data["name"]
 	fireball.position = data["pos"]
 	if Network.is_online():

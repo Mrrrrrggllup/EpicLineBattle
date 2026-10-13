@@ -36,6 +36,12 @@ var pending_levels: Array[int] = []
 var is_choice_active: bool = false
 var _viewing_enemy: bool = false
 var _enemy_view_overlay: CanvasLayer  # cadre rouge quand on regarde la ligne adverse
+var _wave_upgrade_ui: CanvasLayer = null
+# Tableau des scores en cours de partie : Alt (clavier) / L3 (manette) maintenu
+var _live_scores: CanvasLayer = null
+var _live_scoreboard: Scoreboard = null
+var _live_scores_refresh: float = 0.0
+var _match_over: bool = false
 var _zoom_initialized: bool = false
 var _dpad_up_prev: bool = false
 var _dpad_down_prev: bool = false
@@ -62,9 +68,9 @@ func _ready() -> void:
 		radial_wheel.process_mode = Node.PROCESS_MODE_DISABLED
 		hud.set_gold_visible(false)
 	# UI des améliorations (vagues d'équipe + arbre de monstres), construite en code
-	var wave_upgrade_ui = WAVE_UPGRADE_UI_SCRIPT.new()
-	wave_upgrade_ui.player_id = player_id
-	add_child(wave_upgrade_ui)
+	_wave_upgrade_ui = WAVE_UPGRADE_UI_SCRIPT.new()
+	_wave_upgrade_ui.player_id = player_id
+	add_child(_wave_upgrade_ui)
 
 	var sb := GameManager.player(player_id).spell_book
 	level_up_screen.spell_book = sb
@@ -77,6 +83,7 @@ func _ready() -> void:
 	spell_bar.spell_ranked_up.connect(_on_spell_ranked_up)
 
 	_build_enemy_view_overlay()
+	_build_live_scores()
 
 	hero_select_screen = $HeroSelectScreen
 	hero_select_screen.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -146,7 +153,7 @@ func _on_spell_ranked_up() -> void:
 
 # --- Caméra ---
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _zoom_initialized:
 		var vp_size := camera.get_viewport_rect().size
 		if vp_size.x > 0.0:
@@ -158,6 +165,47 @@ func _process(_delta: float) -> void:
 	_update_camera(false)
 	if PlayerInput.uses_gamepad(player_id):
 		_poll_gamepad_camera()
+	_update_live_scores(delta)
+
+## Tableau des scores tant que la touche est maintenue (rafraîchi 2× par seconde).
+func _update_live_scores(delta: float) -> void:
+	var held := false
+	if not _match_over:
+		if PlayerInput.uses_keyboard_mouse(player_id):
+			held = Input.is_key_pressed(KEY_ALT)
+		elif PlayerInput.uses_gamepad(player_id):
+			held = Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
+	if held and not _live_scores.visible:
+		_live_scores_refresh = 0.0
+	_live_scores.visible = held
+	if not held:
+		return
+	_live_scores_refresh -= delta
+	if _live_scores_refresh <= 0.0:
+		_live_scores_refresh = 0.5
+		_live_scoreboard.refresh()
+
+func _build_live_scores() -> void:
+	_live_scores = CanvasLayer.new()
+	_live_scores.layer = 12
+	_live_scores.visible = false
+	add_child(_live_scores)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_live_scores.add_child(center)
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.04, 0.04, 0.07, 0.88)
+	style.border_color = Color(0.45, 0.45, 0.55, 0.9)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(16.0)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(panel)
+	_live_scoreboard = Scoreboard.new()
+	panel.add_child(_live_scoreboard)
 
 func _viewed_line() -> TeamLine:
 	return enemy_line if _viewing_enemy and enemy_line != null else own_line
@@ -185,6 +233,20 @@ func toggle_view() -> void:
 		return
 	_viewing_enemy = not _viewing_enemy
 	_enemy_view_overlay.visible = _viewing_enemy
+
+## Fin de partie : ferme tout ce qui pourrait masquer l'écran des scores ou garder la
+## main (roue, choix de sort, panneau d'améliorations, vote, placement en cours).
+func _close_all_panels() -> void:
+	if radial_wheel.visible:
+		radial_wheel.close()
+	level_up_screen.visible = false
+	spell_bar.hide_rank_up_buttons()
+	if _wave_upgrade_ui:
+		_wave_upgrade_ui.close_all()
+	if is_instance_valid(hero):
+		hero._destroy_zone_indicator()
+	if _viewing_enemy:
+		toggle_view()
 
 ## Repère visuel "tu regardes la ligne adverse" : cadre rouge autour de la vue.
 func _build_enemy_view_overlay() -> void:
@@ -221,6 +283,8 @@ func _poll_gamepad_camera() -> void:
 	_r3_prev = r3
 
 func _on_match_ended(_winning_team_id: int) -> void:
+	_match_over = true
+	_close_all_panels()
 	# Secousse d'écran (sur la caméra de CE joueur)
 	var tween := create_tween()
 	for offset in [Vector2(12.0, -7.0), Vector2(-12.0, 9.0), Vector2(9.0, -11.0),

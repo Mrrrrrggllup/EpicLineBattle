@@ -63,6 +63,32 @@ func _rpc_line(parent_path: NodePath, from: Vector2, to: Vector2, color: Color, 
 	if parent:
 		_spawn_line(parent, from, to, color, width, fade)
 
+# --- Projectile cosmétique (auto-attaque à distance) : de `from` à `to` en `duration` ---
+
+func projectile(parent: Node, from: Vector2, to: Vector2, color: Color, duration: float) -> void:
+	_spawn_projectile(parent, from, to, color, duration)
+	if _broadcast():
+		_rpc_projectile.rpc(parent.get_path(), from, to, color, duration)
+
+func _spawn_projectile(parent: Node, from: Vector2, to: Vector2, color: Color, duration: float) -> void:
+	var p := Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in 8:
+		points.append(Vector2.from_angle(TAU * i / 8.0) * 3.5)
+	p.polygon = points
+	p.color = color
+	p.position = from
+	parent.add_child(p)
+	var t := p.create_tween()
+	t.tween_property(p, "position", to, duration)
+	t.tween_callback(p.queue_free)
+
+@rpc("authority", "unreliable")
+func _rpc_projectile(parent_path: NodePath, from: Vector2, to: Vector2, color: Color, duration: float) -> void:
+	var parent := get_node_or_null(parent_path)
+	if parent:
+		_spawn_projectile(parent, from, to, color, duration)
+
 # --- Éclair en chaîne ---
 
 func chain(parent: Node, positions: PackedVector2Array) -> void:
