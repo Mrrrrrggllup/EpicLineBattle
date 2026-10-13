@@ -1988,21 +1988,49 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    tous les monstres, y compris chaque type de neutre.
 2. **Test réel en multi online** — 1re session faite le 2026-10-13 (retours très
    positifs) → corrections de bugs + **équilibrage** à partir des retours.
-3. **Ensuite : phase polish visuel** — liste complète, formats et packs disponibles dans
-   `docs/ASSETS.md` (§ « Packs disponibles et plan d'intégration ») :
-   - **Passer TOUT le casting en style HAS Creature Pack (décidé)** : héros compris
-     (remplacent knight / samurai / kobold), neutres et roster envoyable ; versions
-     `_0` / `_1` des créatures = paliers (T1 / T2+) et Élites ;
-   - chargeur « planche » 16 px dans `enemy_animated.gd` / `hero_visual.gd` ;
-   - icônes 32 px des créatures dans la roue d'envoi ;
-   - UI : icônes d'état, glyphes manette, panneaux (RPG Asset Pack 2) ;
-   - fichier / écran de crédits (attribution obligatoire Aleksandr Makarov) ;
-   - ✅ casting HAS (héros, neutres, roster), ✅ 34 icônes de sorts, ✅ Nexus = Stone
-     Castle (drapeau aux couleurs de l'équipe, états de dégâts, effondrement) ;
-   - ✅ tours = Pixel Defenders ; ✅ barre de sorts Foozle ; ✅ décor de ligne Kenney Tiny
-     Town ; ✅ portail d'apparition (shader pixellisé) + fondu des monstres ;
-   - plus tard : sons (19 de Pixel Defenders) ; panneaux / boutons Foozle pour les menus ;
-   - restent à trouver ailleurs : **22 icônes de sorts**, segment de muraille.
+3. **Phase polish visuel (en cours)** — formats et packs dans `docs/ASSETS.md`
+   (§ « Packs disponibles et plan d'intégration »), crédits dans `CREDITS.md`.
+
+   **Fait (2026-10-13 / 14)** : ✅ casting HAS (héros paladin / swordsman / hunter,
+   neutres skeleton / zombie, Nuée spider / imp, Brutes troll / cyclop, Élites = `_1`,
+   roster envoyable avec toutes ses animations) ; ✅ icônes des créatures dans la roue ;
+   ✅ 34 icônes de sorts (SpellBar + cartes de level up) ; ✅ Nexus Stone Castle (drapeau
+   aux couleurs de l'équipe, états de dégâts, effondrement) ; ✅ tours Pixel Defenders
+   (+ fantôme de placement) ; ✅ barre de sorts Foozle (cadre retouché, 5 cases) ;
+   ✅ décor de ligne Kenney Tiny Town ; ✅ portail d'apparition + fondu des monstres ;
+   ✅ `CREDITS.md`.
+
+   **Reste à faire — ordre proposé (2026-10-14)** :
+   1. **Menus aux couleurs Foozle** (pack `foozle_ui` : `Panels/SimplePanel*`,
+      `Generic/GenericPanel`, `GenericButton` / `Active` / `Pressed`, `Button Background`) :
+      level up, panneau d'améliorations + vote, menu Échap, tableau des scores (fin de
+      partie et Alt / L3), sélection du héros, draft, salon multijoueur. Menu principal
+      avec le fond animé Foozle (`Main Menu/Main Menu animated background 1..40`, 480×270).
+      Probablement via un **Theme** Godot commun (StyleBoxTexture en 9-slice) plutôt
+      qu'écran par écran.
+   2. **Petits éléments d'interface en jeu** :
+      - icônes de statut à la place de l'emoji 💫 (stun), + slow / bouclier :
+        RPG Asset Pack 2 (`rpg_asset_pack_2`, ~16 icônes d'état) ;
+      - cadre de minimap Foozle (`HUD/Minimap/MinimapFrame` + `MinimapBackground`) ;
+      - socles allié / ennemi sous les personnages (Foozle `Character underlay
+        Friendly / Enemy`, 18×7) ;
+      - glyphes manette A / B / X / Y (RPG Asset Pack 2) dans la SpellBar.
+   3. **Export + test réel n°2** : rien n'a été testé à plusieurs depuis le test n°1
+      (corrections, équilibrage, polish).
+   4. **Sons** (mis de côté) : les 19 sons de Pixel Defenders (`pixel_defenders/Audio` :
+      tir de tour, tour posée, monstre détruit, vagues 1-3, alerte, game over, clics,
+      pause) ; bus Musique / Effets séparés (le réglage de volume agit aujourd'hui sur
+      Master).
+   5. **Visuels manquants** :
+      - **Muraille** : aucun segment de mur dans les packs (dessinée en code) — piste :
+        murs de Kenney Tiny Dungeon (`kenney_tiny_dungeon`, lignes 0-4) ;
+      - accessoire du trait **Siège** (teinte ocre provisoire) ;
+      - **portraits de héros** (Foozle `Character Icons`, ou icônes HAS 32 px) et
+        **icônes de familles** (draft, pastilles du HUD) ;
+      - décor enrichi (Tiny Dungeon : torches, tonneaux, coffres, ruines près du portail).
+   6. **Nettoyage** une fois le style HAS confirmé : anciens sprites `assets/sprites/heroes/`
+      (knight, samurai, kobold), `assets/sprites/enemies/` (demon, blood_monster),
+      `creature-sheet*.png`, et les packs non utilisés (s4m_ur4i).
 
 ### Améliorations de spell par rang (SpellModifier)
 - Tous les X rangs d'un spell, choix d'une **amélioration passive** sur ce spell
