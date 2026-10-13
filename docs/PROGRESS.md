@@ -1925,16 +1925,20 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
 1. **Roster de monstres** (`docs/MONSTERS.md`) : stats + scaling par niveau, cagnotte +
    vote, types T2 / traits T3, puis roster envoyable par joueur. Sprites dédiés pour
    tous les monstres, y compris chaque type de neutre.
-2. **Juste après : test réel en multi online.** Prévoir le système pour lancer une vraie
-   partie en ligne (réseau, lobby / connexion, synchronisation) et faire un audit
-   "prêt pour le multi" : vérifier que tout ce qui a été conçu pour le multi est bien
-   acté et fonctionnel hors splitscreen (états par joueur / équipe, passifs et ultis
-   d'équipe, cagnotte + vote, lanes adverses, unités envoyées, console désactivée…).
-   Les valeurs d'équilibrage (monstres, sorts) seront réajustées après ces tests.
-3. **Ensuite : phase polish visuel** — liste complète et formats dans `docs/ASSETS.md`. Sprites dédiés pour tous les monstres (neutres
-   par type Nuée / Brutes / Siège / Élites, roster envoyable), tours, Muraille, et
-   **icônes de sorts manquantes** (`assets/sprites/icons/<spell_id>.svg` : Assist,
-   Fortify et les 15 ultis n'en ont pas — la SpellBar affiche le nom en attendant).
+2. **Test réel en multi online** — 1re session faite le 2026-10-13 (retours très
+   positifs) → corrections de bugs + **équilibrage** à partir des retours.
+3. **Ensuite : phase polish visuel** — liste complète, formats et packs disponibles dans
+   `docs/ASSETS.md` (§ « Packs disponibles et plan d'intégration ») :
+   - **Passer TOUT le casting en style HAS Creature Pack (décidé)** : héros compris
+     (remplacent knight / samurai / kobold), neutres et roster envoyable ; versions
+     `_0` / `_1` des créatures = paliers (T1 / T2+) et Élites ;
+   - chargeur « planche » 16 px dans `enemy_animated.gd` / `hero_visual.gd` ;
+   - icônes 32 px des créatures dans la roue d'envoi ;
+   - UI : icônes d'état, glyphes manette, panneaux (RPG Asset Pack 2) ;
+   - fichier / écran de crédits (attribution obligatoire Aleksandr Makarov) ;
+   - Nexus = Stone Castle (états de dégâts + effondrement) ; tours = Pixel Defenders
+     (ThePixelGame) ; ses 19 sons = première base audio ;
+   - restent à trouver ailleurs : **22 icônes de sorts**, segment de muraille.
 
 ### Améliorations de spell par rang (SpellModifier)
 - Tous les X rangs d'un spell, choix d'une **amélioration passive** sur ce spell

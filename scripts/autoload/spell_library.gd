@@ -17,19 +17,16 @@ var spells: Array[SpellData] = []
 func _ready() -> void:
 	_load_spells()
 
+## ResourceLoader.list_directory (et non DirAccess) : dans un jeu exporté, les .tres
+## deviennent des ".tres.remap" — DirAccess ne les trouverait plus.
 func _load_spells() -> void:
-	var dir := DirAccess.open(SPELLS_DIR)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+	var files := Array(ResourceLoader.list_directory(SPELLS_DIR))
+	files.sort()
+	for file_name: String in files:
+		if file_name.ends_with(".tres"):
 			var resource := load(SPELLS_DIR + file_name)
 			if resource is SpellData:
 				spells.append(resource)
-		file_name = dir.get_next()
-	dir.list_dir_end()
 
 func get_spells_by_family(family: StringName) -> Array[SpellData]:
 	var result: Array[SpellData] = []

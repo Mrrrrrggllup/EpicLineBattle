@@ -7,19 +7,16 @@ var heroes: Array[HeroArchetype] = []
 func _ready() -> void:
 	_load_heroes()
 
+## ResourceLoader.list_directory (et non DirAccess) : dans un jeu exporté, les .tres
+## deviennent des ".tres.remap" — DirAccess ne les trouverait plus.
 func _load_heroes() -> void:
-	var dir := DirAccess.open(HEROES_DIR)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+	var files := Array(ResourceLoader.list_directory(HEROES_DIR))
+	files.sort()
+	for file_name: String in files:
+		if file_name.ends_with(".tres"):
 			var resource := load(HEROES_DIR + file_name)
 			if resource is HeroArchetype:
 				heroes.append(resource)
-		file_name = dir.get_next()
-	dir.list_dir_end()
 
 func get_all() -> Array[HeroArchetype]:
 	return heroes

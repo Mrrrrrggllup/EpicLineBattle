@@ -21,6 +21,103 @@ l'écran, un héros ~50-60 px. Les monstres de vague existants sont en frames de
 
 ---
 
+## Packs disponibles et plan d'intégration (inventaire 2026-10-13)
+
+Dossier actuel : `assets/items/` (à renommer en `assets/third_party/` à l'intégration).
+
+### HAS Creature Pack v1.4 (Aleksandr Makarov) — à utiliser
+- 55 créatures pixel art **16×16**, 7 factions (castle, dark bastion, elementals, great
+  elf, necropolis, stronghold, wizards).
+- **Une planche par créature** : 4 colonnes (frames) × une ligne par animation, dans
+  l'ordre idle, walk, attack, hurt, death (+ spéciale). Planches 64×80 ou 64×96.
+- Deux versions : `_0` (base) et `_1` (améliorée, plus équipée) → **paliers T1 / T2+**,
+  et trait **Élites** = version `_1` du neutre. Icônes 16 et 32 px par créature (roue).
+- **Licence** : usage libre, même commercial, modifications OK ; revente / redistribution
+  du pack interdite ; **attribution obligatoire à Aleksandr Makarov** (crédits).
+- **Décidé : tout le casting passe en HAS, héros compris** (cohérence de style). Les
+  sprites actuels (knight / samurai / kobold, demon / blood monster) seront remplacés.
+- Intégration : agrandissement ×4 environ, filtre « nearest » ; un mode « planche »
+  (frames 16 px, une ligne par animation) dans le chargeur d'animations.
+
+Correspondance proposée (à confirmer à l'intégration) :
+
+| Besoin | Créature HAS |
+|---|---|
+| Héros Tank | paladin |
+| Héros Bruiser | swordsman (ou death knight) |
+| Héros Distance | archer (ou hunter) |
+| Neutres de base | skeleton, zombie |
+| Nuée | spider ou imp |
+| Brutes | troll ou cyclop |
+| Élites | version `_1` du neutre |
+| Grunt / Archer (T1) | swordsman / archer — ou goblin / centaur pour distinguer des héros |
+| Coureur | wolf rider ou hell hound |
+| Essaim | gremlin ou pixie |
+| Brute (envoi) | golem |
+| Sapeur | dwarf |
+| Chaman | shaman |
+| Kamikaze | magma elemental |
+| Assassin | ghost ou vampire |
+| Saboteur | lich ou mind elemental |
+
+### RPG Asset Pack 2 (CottonCandyNapalm) — UI
+- Kit d'interface pixel art : panneaux, boutons, barres de vie, bulles, glyphes manette
+  A/B/X/Y, bannières « LEVEL UP! » / « K.O. », ~16 icônes d'état (poison, brûlure,
+  étourdi…), cœurs.
+- Usages : icônes de statut (remplacer l'emoji 💫 du stun, + slow / bouclier),
+  habillage SpellBar / HUD / level up, vraies touches manette.
+- Pas d'icônes de sorts. Licence : libre (commercial OK), crédit apprécié, pas de revente.
+
+### s4m_ur4i huge assetpack — peu utile
+- Pack de plateforme vue de côté (tuiles, nuages, véhicules) : ne colle pas à la vue de
+  dessus. Récupérable : éclairs (Chain Lightning), nuages d'explosion / fumée
+  (Kamikaze, Météore).
+- **Pas de licence dans le dossier** : vérifier sur itch.io avant usage.
+- Nettoyé : dossier `__MACOSX` et fichiers sources (`.afdesign`, `.eps`, `.pyxel`) retirés.
+
+### Stone Castle Evolution (ThePixelGame) — **Nexus** ✅
+- Bâtiments pixel art vue de face, frames **48×80** : Castle, Mage Tower, Tower.
+- Pour chacun : bande « intacte » de 4 frames (drapeau animé) + bande « détruite »
+  (château : 8 frames d'effondrement, tours : 6).
+- Usage : **Nexus = Castle**. États de dégâts : frames 1-3 de l'effondrement selon les
+  PV restants ; destruction en fin de partie : la bande entière. Couleur d'équipe :
+  teinte du drapeau (rouge d'origine).
+- Les petites tours du pack pourraient servir de tours de garde décoratives.
+- Licence : commercial OK, modifications OK, crédit apprécié (non obligatoire), pas de
+  redistribution des fichiers d'origine.
+
+### Pixel Defenders project assets — **tours** ✅ (licence à vérifier)
+- `towers.png` : 20 tours pixel art en vue 3/4, cases de 96×96, ombre au sol.
+- Correspondance proposée :
+  - Tour d'Archer → tour en bois cerclée, ou tour de pierre à meurtrière ;
+  - Tour de Givre → tour-mage à toit conique teintée bleu, ou tour en treillis blanc ;
+  - Tour de Brèche → tour en métal rivetée teintée violet ;
+  - Mortier → **tour-canon** (ou le double canon) ;
+  - tour en treillis blanc translucide = **fantôme de placement** idéal ;
+  - les tours de pierre de tailles croissantes peuvent illustrer les rangs.
+- Aussi : 19 **sons** (tir de tour, tour posée, monstre détruit, vague, alerte, game
+  over, clics), alors que le jeu n'a encore aucun son ; un projectile ; une barre de vie.
+- Pas de fichier de licence dans l'archive. Selon l'utilisateur, il vient de
+  https://the-pixel-game.itch.io/ (« pay what you want », comme Stone Castle) : même
+  licence que les autres packs ThePixelGame (commercial OK, crédit apprécié).
+
+### Kenney Tower Defense Kit (CC0) — non retenu, retiré du projet
+- Modèles **3D** (GLB / FBX / OBJ), style low-poly cartoon : il faudrait les
+  pré-rendre en 2D, et le style jure avec le pixel art. Contient des murs, mais 3D.
+
+### Crédits à prévoir (écran / fichier de crédits)
+- **Obligatoire** : Aleksandr Makarov (HAS Creature Pack).
+- Appréciés : ThePixelGame (Stone Castle, Pixel Defenders), CottonCandyNapalm (RPG Asset
+  Pack 2), s4m_ur4i si utilisé ; plus les packs déjà en jeu (Tiny RPG, Knight, Samurai,
+  Kobold) tant qu'ils ne sont pas remplacés.
+
+### Toujours à trouver
+22 icônes de sorts (§1), **segment de muraille** (§5), portraits de héros et icônes de
+familles (§6). Le Nexus (§4) et les tours (§5) sont couverts par Stone Castle et
+Pixel Defenders.
+
+---
+
 ## 1. Icônes de sorts — 22 manquantes sur 34
 
 ### DPS — ✅ complet
