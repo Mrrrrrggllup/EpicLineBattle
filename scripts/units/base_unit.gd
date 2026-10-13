@@ -89,6 +89,9 @@ func _ready() -> void:
 		attack_timer.autostart = false
 	_net_last_health = health
 	net_position = position
+	# Sortie du portail : apparition en fondu
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.35)
 
 func _process(delta: float) -> void:
 	if Network.is_simulation_authority():

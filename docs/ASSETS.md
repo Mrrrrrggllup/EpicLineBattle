@@ -104,6 +104,32 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
   https://the-pixel-game.itch.io/ (« pay what you want », comme Stone Castle) : même
   licence que les autres packs ThePixelGame (commercial OK, crédit apprécié).
 
+### Foozle UI « Lucifer » (Baldur / Foozle, CC0) — interface ✅ barre de sorts
+- `assets/third_party/foozle_ui` : HUD façon Diablo (cadre Hotbar 198×40 à 2 sphères,
+  barre de niveau, 6 cases), sphères colorées, panneaux, boutons, cadre de minimap,
+  socles allié / ennemi sous les personnages, 112 icônes de compétences, fond de menu
+  animé (40 images 480×270), maquettes complètes.
+- **Intégré** : barre de sorts (`spell_bar.gd`, construite en code, ×3 / ×2 en écran
+  partagé) — sphère gauche = vie, sphère droite = bouclier, barre du haut = XP
+  (« Niv. N »), 4 sorts + case vide + ulti.
+- À utiliser ensuite : panneaux et boutons (level up, améliorations, menu Échap,
+  tableau des scores), cadre de minimap, fond du menu principal.
+
+### Kenney Tiny Town + Tiny Dungeon (CC0) — décor ✅
+- `assets/third_party/kenney_tiny_town` / `kenney_tiny_dungeon` : tuiles 16×16 (même grain
+  que les créatures HAS), planches `Tilemap/tilemap_packed.png` 12×11 tuiles.
+- **Intégré** (`scripts/game/lane_decor.gd`, ×3) : herbe (avec fleurs), chemin de terre du
+  portail au château, pavés autour du château, buissons / champignons / petits arbres,
+  rangée de grands arbres au-dessus et en dessous de chaque ligne. Tirage déterministe
+  par équipe.
+- Tiny Dungeon (murs, portes, coffres, tonneaux, torches…) : non utilisé pour l'instant.
+
+### Portail d'apparition — ✅ en code
+`scripts/game/spawn_portal.gd` + `shaders/spawn_portal.gdshader` : ovale de pierre et
+vortex violet, calculés en pixel art (grille 20×32 agrandie ×3) ; s'illumine à chaque
+monstre qui sort ; les monstres apparaissent en fondu. À remplacer par un sprite animé
+si on en trouve un.
+
 ### Kenney Tower Defense Kit (CC0) — non retenu, retiré du projet
 - Modèles **3D** (GLB / FBX / OBJ), style low-poly cartoon : il faudrait les
   pré-rendre en 2D, et le style jure avec le pixel art. Contient des murs, mais 3D.

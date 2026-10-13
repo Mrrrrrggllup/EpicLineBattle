@@ -1999,7 +1999,9 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    - fichier / écran de crédits (attribution obligatoire Aleksandr Makarov) ;
    - ✅ casting HAS (héros, neutres, roster), ✅ 34 icônes de sorts, ✅ Nexus = Stone
      Castle (drapeau aux couleurs de l'équipe, états de dégâts, effondrement) ;
-   - tours = Pixel Defenders (ThePixelGame) ; ses 19 sons = première base audio ;
+   - ✅ tours = Pixel Defenders ; ✅ barre de sorts Foozle ; ✅ décor de ligne Kenney Tiny
+     Town ; ✅ portail d'apparition (shader pixellisé) + fondu des monstres ;
+   - plus tard : sons (19 de Pixel Defenders) ; panneaux / boutons Foozle pour les menus ;
    - restent à trouver ailleurs : **22 icônes de sorts**, segment de muraille.
 
 ### Améliorations de spell par rang (SpellModifier)

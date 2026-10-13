@@ -13,6 +13,8 @@ const HERO_SCENE: PackedScene = preload("res://scenes/hero/hero.tscn")
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/fx/damage_number.tscn")
 const FIREBALL_SCENE: PackedScene = preload("res://scenes/spells/fireball.tscn")
 const ENEMY_HAS_SCENE: PackedScene = preload("res://scenes/enemy/enemy_has.tscn")
+const LANE_DECOR_SCRIPT: GDScript = preload("res://scripts/game/lane_decor.gd")
+const SPAWN_PORTAL_SCRIPT: GDScript = preload("res://scripts/game/spawn_portal.gd")
 
 const LANE_WIDTH: float = LaneConstants.LANE_WIDTH
 const LANE_HEIGHT: float = LaneConstants.LANE_HEIGHT
@@ -30,6 +32,7 @@ var heroes: Array[Node] = []
 # En ligne (Phase 23 B3) : l'hôte crée les monstres via ce spawner → copie chez tous
 var _spawner: MultiplayerSpawner = null
 var _spawn_counter: int = 0
+var _portal: Node2D = null  # portail d'apparition (visuel), s'illumine à chaque monstre
 
 func _ready() -> void:
 	add_to_group("line_%d" % team_id)
@@ -48,11 +51,31 @@ func _ready() -> void:
 	lane_bg.size = Vector2(LANE_WIDTH, LANE_HEIGHT)
 	spawn_point.position = Vector2(origin.x + LaneConstants.LANE_MARGIN_TOP, mid_y)
 	base.position = Vector2(origin.x + LANE_WIDTH - LaneConstants.LANE_MARGIN_BOTTOM, mid_y)
+	_build_scenery(lane_bg)
 	base.team_id = team_id
 	base.add_to_group("base_team_%d" % team_id)
 	wave_spawner.team_id = team_id  # son 1er _start_wave est différé : team_id est prêt
 	EventBus.damage_dealt.connect(_on_damage_dealt)
 	EventBus.match_ended.connect(_on_match_ended)
+
+## Habillage (polish) : décor en tuiles Kenney + portail d'apparition au spawn, juste
+## au-dessus du fond — donc sous la base, les héros et les monstres.
+func _build_scenery(lane_bg: ColorRect) -> void:
+	var decor: Node2D = LANE_DECOR_SCRIPT.new()
+	decor.name = "Decor"
+	decor.rect = get_rect()
+	decor.team_id = team_id
+	decor.spawn_x = spawn_point.position.x - origin.x
+	decor.base_x = base.position.x - origin.x
+	add_child(decor)
+	move_child(decor, lane_bg.get_index() + 1)
+	lane_bg.visible = false  # remplacé par le décor
+	($Background as ColorRect).color = Color(0.16, 0.26, 0.14)  # forêt sombre au-delà
+	_portal = SPAWN_PORTAL_SCRIPT.new()
+	_portal.name = "Portal"
+	_portal.position = spawn_point.position
+	add_child(_portal)
+	move_child(_portal, decor.get_index() + 1)
 
 ## Rectangle de la ligne dans le monde (caméra, minimap, bornes).
 func get_rect() -> Rect2:
@@ -155,6 +178,8 @@ func _build_unit(data: Dictionary) -> Node:
 		unit.sender_player_id = data.get("sender_player", -1)
 		MonsterRoster.configure(unit, monster_id, data["tier"])
 		MonsterRoster.apply_visual(unit, monster_id, data["tier"])
+	if _portal:
+		_portal.pulse()  # le monstre sort du portail (chez tous les PC)
 	unit.name = data["name"]
 	unit.position = data["pos"]
 	if Network.is_online():
