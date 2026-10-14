@@ -1,13 +1,5 @@
 extends CanvasLayer
 
-const FAMILY_COLORS: Dictionary = {
-	&"DPS": Color(0.85, 0.2, 0.2),
-	&"Tank": Color(0.2, 0.4, 0.85),
-	&"Heal": Color(0.2, 0.75, 0.35),
-	&"Assist": Color(0.85, 0.75, 0.2),
-	&"Fortify": Color(0.5, 0.5, 0.55),
-}
-
 var player_id: int = 0
 var _income_per_tick: int = 0
 var _own_base_text: String = ""
@@ -109,7 +101,7 @@ func _on_families_chosen(pid: int, families: Array[StringName]) -> void:
 		var chip := family_chips[i]
 		if i < families.size():
 			var family := families[i]
-			chip.color = FAMILY_COLORS.get(family, Color.WHITE)
+			chip.color = SpellLibrary.FAMILY_COLORS.get(family, Color.WHITE)
 			chip.get_node("Label").text = str(family)
 			chip.visible = true
 		else:

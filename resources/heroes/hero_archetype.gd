@@ -3,7 +3,11 @@ extends Resource
 
 @export var id: StringName
 @export var name: String
+## Accroche de la carte de sélection (docs/STATS.md § Présentation)
 @export var description: String
+## Forces / faiblesses affichées sur la carte (le bonus de famille est ajouté en code)
+@export var strengths: PackedStringArray = []
+@export var weaknesses: PackedStringArray = []
 @export var icon: Texture2D
 
 @export_group("Stats de base (niveau 1)")

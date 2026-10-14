@@ -77,15 +77,9 @@ func _build() -> void:
 	add_child(dim)  # bloque aussi les clics vers le jeu
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	MenuTheme.apply(center)  # parchemin + bannières (Kenney)
 	add_child(center)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.06, 0.1, 0.96)
-	style.border_color = Color(0.45, 0.45, 0.55, 0.9)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(20.0)
-	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 	var holder := VBoxContainer.new()
 	panel.add_child(holder)
@@ -134,14 +128,15 @@ func _box(parent: Control, title: String) -> VBoxContainer:
 	var l := Label.new()
 	l.text = title
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 24)
+	l.theme_type_variation = &"TitleBanner"
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(l)
 	return box
 
 func _button(parent: Control, text: String, callback: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(280.0, 40.0)
+	b.custom_minimum_size = Vector2(280.0, 48.0)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b

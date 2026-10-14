@@ -129,6 +129,22 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
 - Usage prévu : **thème Godot commun** (StyleBoxTexture) pour level up, améliorations +
   vote, menu Échap, tableaux des scores, sélection du héros, draft, salon, menu
   principal. Panneaux **bois** pour s'accorder avec la barre de sorts Foozle.
+- **Intégré (2026-10-14)** : pièces extraites et agrandies ×3 dans
+  `assets/sprites/ui/kenney/`, Theme construit en code par `MenuTheme`
+  (`scripts/ui/menu_theme.gd`). **Titres** : plaque parchemin à coins en métal
+  (`plate_parchment.png`, grande tuile 5,1 « Thick outline », coins 30 px) — la bannière
+  rouge pliée a été écartée (pliure peu lisible) ; options comparées dans
+  `docs/previews/cadres_titre_options.png`. Parchemin : bordure 15 px, marge intérieure 26 (cartes : 20-24).
+
+### Polices des menus — Pixelify Sans + Jersey 10 (OFL 1.1, Google Fonts) ✅
+- La police Foozle (`PixelRpgFont`) n'a **aucun accent** (é, è, à, ç…) : écartée.
+- **Textes** : `assets/fonts/PixelifySans.ttf` (graisse variable, utilisée en 400) +
+  `OFL_PixelifySans.txt`. Thème par défaut des menus.
+- **Titres et noms** (bannières, héros, familles, sorts) : `assets/fonts/Jersey10.ttf` +
+  `OFL_Jersey10.txt`, sans lissage (`MenuTheme.title_font()`). Pixelify en gras rendait
+  B / G et e / o ambigus (comparatif fait avec Press Start 2P, Silkscreen, VT323,
+  Jacquard 12). Jersey est petite : ~1,3× la taille d'un texte Pixelify.
+- Le HUD en jeu garde la police par défaut. Glyphes absents : ← → (repli système).
 
 ### Kenney Input Prompts 1.5 (CC0) — touches à l'écran (à intégrer)
 - `assets/third_party/kenney_input_prompts` : gardés **Keyboard & Mouse** et **Xbox

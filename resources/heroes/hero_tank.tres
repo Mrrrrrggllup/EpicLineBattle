@@ -7,7 +7,9 @@
 script = ExtResource("1")
 id = &"hero_tank"
 name = "Tank"
-description = "Résistant et durable. Encaisse les vagues pour protéger la base."
+description = "Tient la ligne face aux vagues."
+strengths = PackedStringArray("Très résistant", "Balayage : frappe aussi les monstres autour de sa cible")
+weaknesses = PackedStringArray("Peu de dégâts", "Lent")
 base_health = 80.0
 base_armor = 0.2
 base_attack_damage = 5.0

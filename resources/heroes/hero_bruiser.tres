@@ -7,7 +7,9 @@
 script = ExtResource("1")
 id = &"hero_bruiser"
 name = "Bruiser"
-description = "Équilibré entre attaque et résistance. S'adapte à toutes les situations."
+description = "Combattant polyvalent, taillé pour le duel."
+strengths = PackedStringArray("Bon équilibre attaque / résistance", "Ses dégâts progressent vite")
+weaknesses = PackedStringArray("Corps à corps", "Ni très solide, ni très puissant")
 base_health = 50.0
 base_armor = 0.1
 base_attack_damage = 6.0

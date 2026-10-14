@@ -22,6 +22,21 @@ pour une valeur listée ici.
 
 ---
 
+## Présentation (écran de sélection du héros)
+
+Textes de la carte de chaque héros : `description` (accroche), `strengths` (forces, en vert)
+et `weaknesses` (faiblesses, en rouge). La ligne « Sorts <famille> renforcés (+X %) » est
+ajoutée automatiquement aux forces depuis le bonus de famille (§ Bonus d'archétype). Les
+stats chiffrées ne sont visibles que dans l'infobulle « ? » de la carte.
+
+| Archétype | Accroche | Forces | Faiblesses |
+|-----------|----------|--------|------------|
+| Tank | Tient la ligne face aux vagues. | Très résistant · Balayage : frappe aussi les monstres autour de sa cible | Peu de dégâts · Lent |
+| Bruiser | Combattant polyvalent, taillé pour le duel. | Bon équilibre attaque / résistance · Ses dégâts progressent vite | Corps à corps · Ni très solide, ni très puissant |
+| Distance | Gros dégâts depuis l'arrière. | Meilleurs dégâts et grande portée · Le plus rapide | Très fragile · Doit garder ses distances |
+
+---
+
 ## Passifs d'archétype
 
 Chaque archétype peut avoir un passif propre, inné (pas un spell, pas de slot).

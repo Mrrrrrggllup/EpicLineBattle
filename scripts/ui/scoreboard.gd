@@ -7,11 +7,13 @@ extends GridContainer
 
 const COLUMNS: Array[String] = ["Joueur", "Héros", "Niv", "Kills", "Morts", "Dégâts",
 	"Subis", "Soins", "Or", "Envois", "Base"]
-const HEADER_COLOR := Color(0.6, 0.6, 0.65)
-const WIN_COLOR := Color(0.2, 0.95, 0.3)
-const LOSS_COLOR := Color(0.95, 0.3, 0.25)
-const TEAM_COLOR := Color(0.75, 0.8, 1.0)
-const ME_COLOR := Color(1.0, 0.85, 0.3)
+## Couleurs lisibles sur le parchemin (MenuTheme) : écran de fin et tableau Alt / L3
+const HEADER_COLOR := MenuTheme.TEXT_MUTED
+const WIN_COLOR := MenuTheme.ACCENT_GOOD
+const LOSS_COLOR := MenuTheme.ACCENT_BAD
+const TEAM_COLOR := Color(0.2, 0.3, 0.55)
+const ME_COLOR := MenuTheme.ACCENT_GOLD
+const PLAYER_COLOR := MenuTheme.TEXT_COLOR
 const FONT_SIZE: int = 14
 
 func _ready() -> void:
@@ -63,7 +65,7 @@ func _player_row(pid: int) -> void:
 		player_name += " (parti)"
 	var hero := get_tree().get_first_node_in_group("hero_%d" % pid)
 	var hero_name: String = hero.archetype.name if hero and hero.archetype else "—"
-	var color := ME_COLOR if GameManager.is_local_player(pid) else Color.WHITE
+	var color := ME_COLOR if GameManager.is_local_player(pid) else PLAYER_COLOR
 	var values: Array = [player_name, hero_name, ps.hero_level, s.kills, s.deaths,
 		roundi(s.damage_dealt), roundi(s.damage_taken), roundi(s.healing_done),
 		s.gold_earned, s.units_sent, s.base_damage]

@@ -11,6 +11,7 @@ extends CanvasLayer
 
 const PANEL_SIZE := Vector2(540.0, 380.0)
 const VOTE_BOX_WIDTH: float = 440.0
+const VOTE_BAR_WIDTH: float = VOTE_BOX_WIDTH - 32.0  # moins les marges du panneau bois
 
 var player_id: int = 0
 
@@ -62,18 +63,9 @@ func _process(delta: float) -> void:
 		_refresh_panel_gold()
 	if _vote_box.visible and _vote_time_left > 0.0:
 		_vote_time_left = maxf(_vote_time_left - delta, 0.0)
-		_vote_bar.size.x = (VOTE_BOX_WIDTH - 24.0) * (_vote_time_left / _vote_duration)
+		_vote_bar.size.x = VOTE_BAR_WIDTH * (_vote_time_left / _vote_duration)
 
-# --- Construction de l'UI (en code) ---
-
-func _style(bg: Color, border: Color = Color(0.4, 0.4, 0.5, 0.9)) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.set_content_margin_all(12.0)
-	return s
+# --- Construction de l'UI (en code ; habillage Kenney via MenuTheme) ---
 
 func _build_status_label() -> void:
 	_status_label = Label.new()
@@ -91,7 +83,9 @@ func _build_panel() -> void:
 	_panel.offset_top = -PANEL_SIZE.y * 0.5
 	_panel.offset_right = PANEL_SIZE.x * 0.5
 	_panel.offset_bottom = PANEL_SIZE.y * 0.5
-	_panel.add_theme_stylebox_override("panel", _style(Color(0.07, 0.07, 0.11, 0.96)))
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH  # reste centré s'il s'agrandit
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	MenuTheme.apply(_panel)  # parchemin
 	_panel.visible = false
 	add_child(_panel)
 	var vbox := VBoxContainer.new()
@@ -99,7 +93,9 @@ func _build_panel() -> void:
 	_panel.add_child(vbox)
 	var title := Label.new()
 	title.text = "Améliorer les vagues ennemies (équipe)"
-	title.add_theme_font_size_override("font_size", 18)
+	title.theme_type_variation = &"TitleBanner"
+	title.add_theme_font_size_override("font_size", 24)
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
 	_panel_info = Label.new()
@@ -129,7 +125,7 @@ func _build_panel() -> void:
 	var hint := Label.new()
 	hint.text = "Coût réparti équitablement entre les joueurs de l'équipe · vote à la majorité"
 	hint.add_theme_font_size_override("font_size", 11)
-	hint.modulate = Color(1.0, 1.0, 1.0, 0.6)
+	hint.add_theme_color_override("font_color", MenuTheme.TEXT_MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(hint)
 	# Section 2 : arbre de monstres envoyables (personnel, or du joueur)
@@ -157,7 +153,8 @@ func _build_vote_box() -> void:
 	_vote_box.offset_left = -VOTE_BOX_WIDTH * 0.5
 	_vote_box.offset_right = VOTE_BOX_WIDTH * 0.5
 	_vote_box.offset_top = 90.0
-	_vote_box.add_theme_stylebox_override("panel", _style(Color(0.1, 0.08, 0.04, 0.95), Color(1.0, 0.8, 0.3, 0.9)))
+	MenuTheme.apply(_vote_box)
+	_vote_box.theme_type_variation = &"WoodPanel"  # bois, texte clair
 	_vote_box.visible = false
 	add_child(_vote_box)
 	var vbox := VBoxContainer.new()
@@ -167,6 +164,7 @@ func _build_vote_box() -> void:
 	_vote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vote_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vote_label.add_theme_font_size_override("font_size", 14)
+	_vote_label.theme_type_variation = &"LightLabel"
 	vbox.add_child(_vote_label)
 	_vote_buttons = HBoxContainer.new()
 	_vote_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -174,21 +172,25 @@ func _build_vote_box() -> void:
 	vbox.add_child(_vote_buttons)
 	var accept := Button.new()
 	accept.custom_minimum_size = Vector2(150.0, 32.0)
+	accept.add_theme_color_override("font_color", MenuTheme.ACCENT_GOOD)
+	accept.add_theme_color_override("font_hover_color", MenuTheme.ACCENT_GOOD)
 	accept.pressed.connect(_answer_vote.bind(true))
 	_vote_buttons.add_child(accept)
 	var refuse := Button.new()
 	refuse.custom_minimum_size = Vector2(150.0, 32.0)
+	refuse.add_theme_color_override("font_color", MenuTheme.ACCENT_BAD)
+	refuse.add_theme_color_override("font_hover_color", MenuTheme.ACCENT_BAD)
 	refuse.pressed.connect(_answer_vote.bind(false))
 	_vote_buttons.add_child(refuse)
 	_update_vote_button_labels()
 	# Barre de délai qui se vide
 	var bar_bg := ColorRect.new()
 	bar_bg.color = Color(0.0, 0.0, 0.0, 0.5)
-	bar_bg.custom_minimum_size = Vector2(VOTE_BOX_WIDTH - 24.0, 5.0)
+	bar_bg.custom_minimum_size = Vector2(VOTE_BAR_WIDTH, 5.0)
 	vbox.add_child(bar_bg)
 	_vote_bar = ColorRect.new()
 	_vote_bar.color = Color(1.0, 0.8, 0.3)
-	_vote_bar.size = Vector2(VOTE_BOX_WIDTH - 24.0, 5.0)
+	_vote_bar.size = Vector2(VOTE_BAR_WIDTH, 5.0)
 	bar_bg.add_child(_vote_bar)
 
 func _build_toast() -> void:

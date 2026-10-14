@@ -14,5 +14,14 @@
 - **Tiny Town / Tiny Dungeon, UI Pack Pixel Adventure, Input Prompts** — Kenney (CC0) —
   décor des lignes, menus, touches à l'écran. https://kenney.nl/
 
+## Polices
+
+- **Pixelify Sans** — The Pixelify Sans Project Authors (Stefie Justprince) — textes des
+  menus. SIL Open Font License 1.1 (`assets/fonts/OFL_PixelifySans.txt`).
+  https://fonts.google.com/specimen/Pixelify+Sans
+- **Jersey 10** — The Soft Type Project Authors (Sarah Cadigan-Fried) — titres des
+  menus. SIL Open Font License 1.1 (`assets/fonts/OFL_Jersey10.txt`).
+  https://fonts.google.com/specimen/Jersey+10
+
 Les fichiers d'origine sont dans `assets/third_party/` ; leur redistribution hors du
 jeu n'est pas autorisée par leurs licences.

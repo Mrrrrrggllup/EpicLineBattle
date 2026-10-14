@@ -4,22 +4,24 @@ extends CanvasLayer
 ## Hors ligne : Rejouer / Menu principal. En ligne : l'hôte ramène tout le monde au
 ## salon (connexion conservée) ; chacun peut quitter.
 
-const WIN_COLOR := Color(0.2, 0.95, 0.3)
-const LOSS_COLOR := Color(0.95, 0.3, 0.25)
+
 
 var player_id: int = 0
 
-@onready var title_label: Label = $VBox/TitleLabel
-@onready var duration_label: Label = $VBox/DurationLabel
-@onready var score_grid: Scoreboard = $VBox/ScoreGrid
-@onready var hint_label: Label = $VBox/HintLabel
-@onready var restart_button: Button = $VBox/HButtons/RestartButton
-@onready var lobby_button: Button = $VBox/HButtons/LobbyButton
-@onready var menu_button: Button = $VBox/HButtons/MenuButton
+@onready var title_label: Label = $Center/Panel/VBox/TitleLabel
+@onready var duration_label: Label = $Center/Panel/VBox/DurationLabel
+@onready var score_grid: Scoreboard = $Center/Panel/VBox/ScoreGrid
+@onready var hint_label: Label = $Center/Panel/VBox/HintLabel
+@onready var restart_button: Button = $Center/Panel/VBox/HButtons/RestartButton
+@onready var lobby_button: Button = $Center/Panel/VBox/HButtons/LobbyButton
+@onready var menu_button: Button = $Center/Panel/VBox/HButtons/MenuButton
 
 func _ready() -> void:
 	visible = false
 	layer = 50  # au-dessus de tout le reste de l'interface (roue : 10, améliorations : 8)
+	MenuTheme.apply($Center as Control)  # parchemin + bannière (Kenney)
+	title_label.theme_type_variation = &"TitleBanner"
+	title_label.add_theme_font_size_override("font_size", 44)
 	EventBus.match_ended.connect(_on_match_ended)
 	restart_button.pressed.connect(_on_restart)
 	lobby_button.pressed.connect(_on_lobby)
@@ -32,7 +34,8 @@ func _on_match_ended(winning_team_id: int) -> void:
 func _show_result(winning_team_id: int) -> void:
 	var won := winning_team_id == _team_index_of(player_id)
 	title_label.text = "VICTOIRE" if won else "DÉFAITE"
-	title_label.add_theme_color_override("font_color", WIN_COLOR if won else LOSS_COLOR)
+	# Titre vert (victoire) ou rouge (défaite) sur la plaque parchemin
+	title_label.add_theme_color_override("font_color", MenuTheme.ACCENT_GOOD if won else MenuTheme.ACCENT_BAD)
 	duration_label.text = "Durée : %s" % GameManager.player(player_id).stats.format_duration()
 	score_grid.refresh(winning_team_id)
 	var online := GameManager.config.mode == "online"

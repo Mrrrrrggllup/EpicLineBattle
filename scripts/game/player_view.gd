@@ -197,15 +197,9 @@ func _build_live_scores() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MenuTheme.apply(center)  # parchemin Kenney, comme l'écran de fin
 	_live_scores.add_child(center)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.04, 0.07, 0.88)
-	style.border_color = Color(0.45, 0.45, 0.55, 0.9)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(16.0)
-	panel.add_theme_stylebox_override("panel", style)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(panel)
 	_live_scoreboard = Scoreboard.new()

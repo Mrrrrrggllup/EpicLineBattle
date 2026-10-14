@@ -12,6 +12,16 @@ const FIXED_KEYS: Array[String] = [
 	"shot_interval", "base_health_bonus", "max_range", "gold_bonus_cap",
 ]
 
+## Familles draftables, dans l'ordre d'affichage, et leur couleur (HUD, draft)
+const FAMILIES: Array[StringName] = [&"DPS", &"Tank", &"Heal", &"Assist", &"Fortify"]
+const FAMILY_COLORS: Dictionary = {
+	&"DPS": Color(0.85, 0.2, 0.2),
+	&"Tank": Color(0.2, 0.4, 0.85),
+	&"Heal": Color(0.2, 0.75, 0.35),
+	&"Assist": Color(0.85, 0.75, 0.2),
+	&"Fortify": Color(0.5, 0.5, 0.55),
+}
+
 var spells: Array[SpellData] = []
 
 func _ready() -> void:

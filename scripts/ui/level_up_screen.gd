@@ -1,87 +1,193 @@
 extends CanvasLayer
 
+## Choix d'un sort au level up (habillage Kenney, cartes construites en code) : icône,
+## nom à la couleur de sa famille + liseré, rang, description dans un encart.
+## Souris : clic sur une carte. Manette : croix ← / →, A pour choisir.
+
 signal spell_chosen(level: int, spell: SpellData)
+
+const CARD_COUNT: int = 4
+const HOVER_TINT := Color(0.96, 0.93, 0.86)
+const HIGHLIGHT_TINT := Color(1.0, 0.86, 0.55)
 
 var spell_book: SpellBook
 var player_id: int = 0
 
-@onready var title_label: Label = $VBoxContainer/TitleLabel
-@onready var vbox: VBoxContainer = $VBoxContainer
+@onready var title_label: Label = $Center/VBoxContainer/TitleLabel
+@onready var vbox: VBoxContainer = $Center/VBoxContainer
+@onready var cards_container: HBoxContainer = $Center/VBoxContainer/CardsContainer
 @onready var overlay: ColorRect = $Overlay
 @onready var hide_button: Button = $HideButton
-@onready var cards: Array[Button] = [
-	$VBoxContainer/CardsContainer/Card1,
-	$VBoxContainer/CardsContainer/Card2,
-	$VBoxContainer/CardsContainer/Card3,
-	$VBoxContainer/CardsContainer/Card4,
-]
 
 var current_level: int = 0
 var current_choices: Array[SpellData] = []
+var _compact: bool = false
+var _cards: Array[PanelContainer] = []
+var _card_parts: Array[Dictionary] = []  # icon, name, bar, rank, desc
+var _hovered: int = -1
 var _gamepad_idx: int = 0
 var _gamepad_cards: Array = []
+var _style_normal: StyleBoxTexture
+var _style_hover: StyleBoxTexture
+var _style_highlight: StyleBoxTexture
 
 func _ready() -> void:
 	visible = false
+	_compact = get_viewport().get_visible_rect().size.y < 600.0
+	var pad := 16.0 if _compact else 20.0
+	_style_normal = MenuTheme.box("panel_parchment.png", 18.0, 18.0, pad)
+	_style_hover = MenuTheme.box("panel_parchment.png", 18.0, 18.0, pad, HOVER_TINT)
+	_style_highlight = MenuTheme.box("panel_parchment.png", 18.0, 18.0, pad, HIGHLIGHT_TINT)
+	# Habillage Kenney : cartes sur parchemin, titre sur la plaque parchemin
+	MenuTheme.apply(vbox)
+	MenuTheme.apply(hide_button)
+	title_label.theme_type_variation = &"TitleBanner"
+	title_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if _compact:
+		title_label.add_theme_font_size_override("font_size", 24)
+	for i in CARD_COUNT:
+		cards_container.add_child(_make_card(i))
 	hide_button.pressed.connect(_on_hide_button_pressed)
-	for i in cards.size():
-		cards[i].pressed.connect(_on_card_pressed.bind(i))
+
+func _make_card(idx: int) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _style_normal)
+	card.gui_input.connect(func(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_on_card_pressed(idx)
+	)
+	card.mouse_entered.connect(func() -> void:
+		_hovered = idx
+		_refresh_styles()
+	)
+	card.mouse_exited.connect(func() -> void:
+		if _hovered == idx:
+			_hovered = -1
+			_refresh_styles()
+	)
+	_cards.append(card)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(160.0 if _compact else 190.0, 0.0)
+	box.add_theme_constant_override("separation", 4 if _compact else 6)
+	card.add_child(box)
+
+	var icon := TextureRect.new()
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # icônes SVG
+	icon.custom_minimum_size = Vector2.ONE * (28.0 if _compact else 40.0)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(icon)
+
+	var name_lbl := Label.new()
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.add_theme_font_override("font", MenuTheme.title_font())
+	name_lbl.add_theme_font_size_override("font_size", 20 if _compact else 24)
+	name_lbl.add_theme_constant_override("outline_size", 3)
+	box.add_child(name_lbl)
+	var bar := ColorRect.new()  # liseré à la couleur de la famille sous le nom
+	bar.custom_minimum_size = Vector2(0.0, 3.0)
+	box.add_child(bar)
+	var rank := Label.new()
+	rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rank.add_theme_font_size_override("font_size", 11 if _compact else 12)
+	rank.add_theme_color_override("font_color", MenuTheme.TEXT_MUTED)
+	box.add_child(rank)
+
+	# Description dans un encart
+	var inset := PanelContainer.new()
+	var inset_style := StyleBoxFlat.new()
+	inset_style.bg_color = Color(0.45, 0.28, 0.12, 0.13)
+	inset_style.border_color = Color(0.5, 0.36, 0.22, 0.45)
+	inset_style.set_border_width_all(2)
+	inset_style.content_margin_left = 8.0
+	inset_style.content_margin_right = 8.0
+	inset_style.content_margin_top = 6.0
+	inset_style.content_margin_bottom = 6.0
+	inset.add_theme_stylebox_override("panel", inset_style)
+	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL  # encarts de même hauteur
+	box.add_child(inset)
+	var desc := Label.new()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 12 if _compact else 14)
+	desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inset.add_child(desc)
+
+	_ignore_mouse(box)
+	_card_parts.append({"icon": icon, "name": name_lbl, "bar": bar, "rank": rank, "desc": desc})
+	return card
+
+func _ignore_mouse(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_ignore_mouse(child)
 
 func show_choices(level: int, choices: Array[SpellData]) -> void:
 	current_level = level
 	current_choices = choices
-	title_label.text = "Ultime débloqué ! (Niveau %d)" % level if spell_book.is_ulti_level(level) else "Niveau %d !" % level
-	var visible_cards: Array[Button] = []
-	for i in cards.size():
+	title_label.text = "Ultime débloqué  ·  Niveau %d" % level if spell_book.is_ulti_level(level) \
+		else "Niveau %d" % level
+	var visible_cards: Array = []
+	for i in _cards.size():
 		if i < choices.size():
-			cards[i].visible = true
-			cards[i].text = _format_card_text(choices[i])
-			# Icône du sort au-dessus du texte (rien si elle n'existe pas encore)
-			cards[i].icon = SpellLibrary.get_icon(choices[i])
-			cards[i].icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			cards[i].vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			cards[i].expand_icon = false
-			visible_cards.append(cards[i])
+			_cards[i].visible = true
+			_fill_card(i, choices[i])
+			visible_cards.append(_cards[i])
 		else:
-			cards[i].visible = false
+			_cards[i].visible = false
 	vbox.visible = true
 	hide_button.text = "[ Masquer ]"
 	visible = true
+	_hovered = -1
 	_gamepad_cards.clear()
 	if PlayerInput.uses_gamepad(player_id) and not visible_cards.is_empty():
-		for card in visible_cards:
-			_gamepad_cards.append(card)
+		_gamepad_cards = visible_cards
 		_gamepad_idx = 0
-		_update_highlight()
+	_refresh_styles()
 
-func _update_highlight() -> void:
-	for i in _gamepad_cards.size():
-		var btn: Button = _gamepad_cards[i]
-		if i == _gamepad_idx:
-			btn.add_theme_color_override("font_color", Color(1.0, 0.9, 0.2))
-		else:
-			btn.remove_theme_color_override("font_color")
+func _fill_card(i: int, spell: SpellData) -> void:
+	var parts := _card_parts[i]
+	var color: Color = SpellLibrary.FAMILY_COLORS.get(spell.family, MenuTheme.TEXT_COLOR)
+	var equipped := _find_equipped(spell.id)
+	(parts["icon"] as TextureRect).texture = SpellLibrary.get_icon(spell)
+	var name_lbl := parts["name"] as Label
+	name_lbl.text = spell.name
+	name_lbl.add_theme_color_override("font_color", color.lightened(0.15))
+	name_lbl.add_theme_color_override("font_outline_color", color.darkened(0.7))
+	(parts["bar"] as ColorRect).color = color
+	var rank := parts["rank"] as Label
+	var desc := parts["desc"] as Label
+	if equipped != null:
+		rank.text = "Amélioration : rang %d" % (equipped.level + 1)
+		desc.text = SpellLibrary.format_description(equipped, equipped.level + 1)
+	else:
+		rank.text = "Ultime" if spell.is_ulti else "Nouveau sort"
+		desc.text = SpellLibrary.format_description(spell)
+
+func _refresh_styles() -> void:
+	for i in _cards.size():
+		var highlighted: bool = not _gamepad_cards.is_empty() and _gamepad_cards[_gamepad_idx] == _cards[i]
+		var style := _style_highlight if highlighted else (_style_hover if i == _hovered else _style_normal)
+		_cards[i].add_theme_stylebox_override("panel", style)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not PlayerInput.uses_gamepad(player_id) or not visible or _gamepad_cards.is_empty():
 		return
 	if event.is_action_pressed("ui_left"):
 		_gamepad_idx = (_gamepad_idx - 1 + _gamepad_cards.size()) % _gamepad_cards.size()
-		_update_highlight()
+		_refresh_styles()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_right"):
 		_gamepad_idx = (_gamepad_idx + 1) % _gamepad_cards.size()
-		_update_highlight()
+		_refresh_styles()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("p2_spell_1"):
-		_on_card_pressed(_gamepad_idx)
+		_on_card_pressed(_cards.find(_gamepad_cards[_gamepad_idx]))
 		get_viewport().set_input_as_handled()
-
-func _format_card_text(spell: SpellData) -> String:
-	var equipped := _find_equipped(spell.id)
-	if equipped != null:
-		return "%s (Rang %d -> %d)\n%s" % [equipped.name, equipped.level, equipped.level + 1, SpellLibrary.format_description(equipped, equipped.level + 1)]
-	return "%s\n%s" % [spell.name, SpellLibrary.format_description(spell)]
 
 func _find_equipped(id: StringName) -> SpellData:
 	for spell in spell_book.active_spells:
@@ -97,6 +203,8 @@ func _on_hide_button_pressed() -> void:
 	hide_button.text = "[ Choix ]" if not vbox.visible else "[ Masquer ]"
 
 func _on_card_pressed(index: int) -> void:
+	if index < 0 or index >= current_choices.size():
+		return
 	var spell := current_choices[index]
 	_gamepad_cards.clear()
 	visible = false

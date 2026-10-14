@@ -7,7 +7,9 @@
 script = ExtResource("1")
 id = &"hero_ranged"
 name = "Distance"
-description = "Fragile mais puissant à distance. Kite les ennemis depuis l'arrière."
+description = "Gros dégâts depuis l'arrière."
+strengths = PackedStringArray("Meilleurs dégâts et grande portée", "Le plus rapide")
+weaknesses = PackedStringArray("Très fragile", "Doit garder ses distances")
 base_health = 35.0
 base_armor = 0.0
 base_attack_damage = 8.0

@@ -2004,7 +2004,7 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    1. **Menus en pixel art** — pack **Kenney UI Pack Pixel Adventure**
       (`kenney_ui_pixel_adventure`, choisi le 2026-10-14 : plus complet que les panneaux
       Foozle, même style que le décor) : **Theme** Godot commun (StyleBoxTexture 9-slice)
-      — panneaux **bois** (accord avec la barre Foozle), bannières rouges pour les titres
+      — panneaux **bois** (accord avec la barre Foozle), plaques parchemin à coins en métal pour les titres (bannière rouge pliée écartée)
       (VICTOIRE / DÉFAITE, « Niveau N ! »), cadres à bordure verte / rouge pour le vote,
       cadres ronds pour les portraits. Écrans : level up, améliorations + vote, menu
       Échap, tableaux des scores (fin de partie et Alt / L3), sélection du héros, draft,
@@ -2012,6 +2012,20 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
       background 1..40`, 480×270).
       Touches à l'écran : **Kenney Input Prompts** (`kenney_input_prompts`, clavier /
       souris + Xbox) — barre de sorts et rappels de commandes.
+      - ✅ (2026-10-14, à valider) Theme `MenuTheme` (`scripts/ui/menu_theme.gd`) ; level
+        up, menu Échap, écran de fin, tableau Alt / L3, panneau d'améliorations + vote.
+      - ✅ (à valider) **Sélection du héros simplifiée** : portrait animé sur cadre,
+        accroche, forces / faiblesses (`strengths` / `weaknesses` des archétypes,
+        `docs/STATS.md` § Présentation) ; stats chiffrées dans l'infobulle « ? ».
+      - ✅ (à valider) **Draft** : cartes de famille (couleur, rôle, icônes des sorts, coche).
+      - Reste : salon multijoueur, menu principal.
+   1b. **Écran titre** (avec le menu principal) :
+      - case **Crédits** : tous les créateurs des packs (`CREDITS.md`), même quand la
+        licence ne l'impose pas ;
+      - case **Glossaire** : spellbook consultable (familles, sorts, ultis, valeurs par
+        rang), description des monstres (neutres, roster envoyable, types / traits,
+        améliorations de vagues), archétypes de héros — généré depuis les données du jeu
+        (SpellLibrary, MonsterRoster, HeroLibrary) pour rester à jour.
    2. **Petits éléments d'interface en jeu** :
       - icônes de statut à la place de l'emoji 💫 (stun), + slow / bouclier :
         RPG Asset Pack 2 (`rpg_asset_pack_2`, ~16 icônes d'état) ;
