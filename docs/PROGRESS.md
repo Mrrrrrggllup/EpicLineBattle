@@ -2033,9 +2033,16 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
         MonsterRoster / WaveUpgrades), Héros (HeroLibrary) ;
       - habillage visuel (fond animé Foozle, logo) ;
       - **Didacticiel** (règles du jeu) ; **remappage des touches**.
-   1c. **Effets de sorts et de combat** (demandé 2026-10-14) : feu au sol (Puits de
-      Feu), givre (Slow Field, Frappes Givrantes, Tour de Givre), attaques plus
-      propres ; icônes d'effets (statuts) — cf. point 2.
+   1c. **Effets de sorts et de combat** — ✅ 1re passe (2026-10-14, à valider) :
+      `SpriteFx` + `NetFx.sprite` (Super Pixel Effects Gigapack + VFX Free Pack de
+      CodeManu ; tableau des usages dans `docs/ASSETS.md`). Feu au sol, givre en zone,
+      impacts d'auto-attaque, boule de feu animée, explosions, buffs, étoiles
+      d'étourdissement (remplacent 💫). **Reste** : Rayon Ardent (code), givre au sol
+      plus marqué, statut « ralenti », Muraille, petites icônes de statut du HUD
+      (RPG Asset Pack 2). Originaux `assets/sprites/effects/` supprimés.
+      Aussi : HUD en blocs (vague + améliorations / bases / or + familles), feu au sol
+      en petites flammèches, soin visible sur la base, stats du héros retirées de la
+      barre de sorts, pause pendant le choix de sort en solo.
    2. **Petits éléments d'interface en jeu** :
       - icônes de statut à la place de l'emoji 💫 (stun), + slow / bouclier :
         RPG Asset Pack 2 (`rpg_asset_pack_2`, ~16 icônes d'état) ;

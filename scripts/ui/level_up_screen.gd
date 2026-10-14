@@ -12,6 +12,9 @@ const HIGHLIGHT_TINT := Color(1.0, 0.86, 0.55)
 
 var spell_book: SpellBook
 var player_id: int = 0
+## Solo hors ligne (un seul joueur local : bac à sable, survie) : le choix met le jeu en
+## pause, comme le menu Échap. « Masquer » relance le jeu le temps de regarder.
+var pause_game: bool = false
 
 @onready var title_label: Label = $Center/VBoxContainer/TitleLabel
 @onready var vbox: VBoxContainer = $Center/VBoxContainer
@@ -142,6 +145,9 @@ func show_choices(level: int, choices: Array[SpellData]) -> void:
 	vbox.visible = true
 	hide_button.text = "[ Masquer ]"
 	visible = true
+	if pause_game:
+		process_mode = Node.PROCESS_MODE_ALWAYS  # clics et manette pendant la pause
+		get_tree().paused = true
 	_hovered = -1
 	_gamepad_cards.clear()
 	if PlayerInput.uses_gamepad(player_id) and not visible_cards.is_empty():
@@ -197,9 +203,18 @@ func _find_equipped(id: StringName) -> SpellData:
 		return spell_book.ulti_spell
 	return null
 
+## Fin de partie : fermeture sans choix (et sans laisser le jeu en pause).
+func close() -> void:
+	_gamepad_cards.clear()
+	if visible and pause_game:
+		get_tree().paused = false
+	visible = false
+
 func _on_hide_button_pressed() -> void:
 	vbox.visible = not vbox.visible
 	overlay.visible = vbox.visible
+	if pause_game:
+		get_tree().paused = vbox.visible
 	hide_button.text = "[ Choix ]" if not vbox.visible else "[ Masquer ]"
 
 func _on_card_pressed(index: int) -> void:
@@ -208,4 +223,6 @@ func _on_card_pressed(index: int) -> void:
 	var spell := current_choices[index]
 	_gamepad_cards.clear()
 	visible = false
+	if pause_game:
+		get_tree().paused = false
 	spell_chosen.emit(current_level, spell)

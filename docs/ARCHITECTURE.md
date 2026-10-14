@@ -56,7 +56,16 @@ librement sur le terrain pour les intercepter.
   `nova`, `line`, `chain`, `flash`, `zone` (copie visuelle d'une `Zone`, appelée par
   `ZoneFactory`), `wall`. Local + RPC chez l'hôte en ligne ; `spawn_nova` = local seul.
   Tout nouvel effet d'un sort/monstre doit passer par NetFx (sinon invisible chez les
-  autres PC).
+  autres PC). `sprite(parent, id, pos, scale, rotation)` / `sprite_on(node, id, offset,
+  scale)` : effet animé `SpriteFx` (joué une fois) ; dans hero.gd, raccourcis `_fx()` /
+  `_fx_on()`.
+- **SpriteFx** (`scripts/fx/sprite_fx.gd`, statique) : effets animés depuis des planches
+  (`LIBRARY` : id → planche, taille d'image, nombre d'images, cadence ; grille lue de
+  gauche à droite). `play()` (position monde, une fois), `play_on()` (attaché à un nœud),
+  `make_loop()` (boucle, à gérer par l'appelant : étoiles d'étourdissement, flammes,
+  boule de feu). Rendu local — passer par NetFx pour le réseau. `Zone.fx_kind`
+  (&"fire" / &"frost" / &"stun" / &"heal", transmis par `_rpc_zone`) habille les zones
+  au sol localement sur chaque PC.
 - **SceneManager** : `goto("lobby")` → `scenes/network/lobby.tscn` ;
   `start_match(config)` lance `Match` avec une config arbitraire (utilisé par Network).
 - **DebugConsole** (`scripts/debug/debug_console.gd`, CanvasLayer layer 100,
@@ -516,18 +525,20 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
   enemy_animated), `apply_variant_visual(tint, scale)` (sprite seulement, pas le corps).
 - `StatusEffectManager.cc_resistance` (21.3) : réduit la valeur des `slow` et la durée
   des `stun` appliqués.
-- `scripts/ui/hud.gd` : écoute EventBus, affiche le numéro de vague, la vie
-  de la base, l'or (+X/20s), le niveau du héros et une barre d'XP (`XPBarBackground`
-  / `XPBarFill`, ColorRects en Control, remplissage proportionnel via
-  `hero_xp_changed`).
-  - `set_gold_visible(v: bool)` : cache/affiche le `gold_label` — utilisé par
-    `PlayerView` quand `spawn_enabled = false` (mode Survie côté joueur).
-  - Filtre `base_health_changed` sur `team_id` (via `GameManager.team_of(player_id).team_id`)
-    plutôt que `player_id` directement (Phase 8.0).
-  - `FamiliesContainer` (3 "chips" `ColorRect` + `Label`, en haut à droite) :
-    rappelle les 3 familles choisies au draft. Mis à jour via
-    `EventBus.families_chosen`, couleur par famille définie dans
-    `FAMILY_COLORS` (placeholder en attendant des icônes/`SpellData.icon`).
+- `scripts/ui/hud.gd` (scène racine seule, construit en code dans `_init`) : trois blocs
+  `MenuTheme.hud_panel()` (fond sombre translucide, liseré bois) en haut de l'écran.
+  - Gauche : « Vague N », compte à rebours, `upgrades_label` (état des vagues reçues /
+    envoyées / palier de monstres, écrit par `WaveUpgradeUI` via `status_target`).
+  - Centre : notre base et la base adverse (si adversaire) — château aux couleurs de
+    l'équipe (shader du drapeau), barre de PV, valeur (rouge sous 33 %). Filtre
+    `base_health_changed` sur `team_id`.
+  - Droite : or, revenu (+X / 20 s), or d'équipe (si plusieurs joueurs) et familles
+    draftées en pastilles (`SpellLibrary.FAMILY_COLORS`). Le niveau du héros n'y est
+    plus (barre de sorts).
+  - `set_gold_visible(v)` : masque l'or (Survie côté joueur, `spawn_enabled = false`).
+  - Premier rafraîchissement différé : `player_id` est posé par PlayerView après le
+    `_ready` du HUD.
+  - Survie : le panneau « Ordinateur » (`scripts/survival/survival.gd`) reprend le style.
 - `scripts/ui/draft_screen.gd` (`scenes/ui/draft_screen.tscn`) : 5 boutons
   "carte" (toggle) pour DPS/Tank/Heal/Assist/Fortify. Le joueur en sélectionne
   exactement 3, le bouton "Confirmer" s'active et émet `families_confirmed(families)`.
@@ -535,20 +546,20 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
   `_setup_gamepad_focus()` configure `focus_neighbor_left/right` sur les 5 cartes
   (navigation circulaire) + `focus_neighbor_bottom` vers Confirmer, et `grab_focus()`
   sur la première carte. D-pad/stick + A (`ui_accept`) pour naviguer et sélectionner.
-- `scripts/ui/level_up_screen.gd` (`scenes/ui/level_up_screen.tscn`) : affiche
-  jusqu'à 4 boutons "carte" (`Card1`-`Card4`) pour les choix retournés par
-  `SpellBook.get_level_up_choices(level)`. `var player_id: int` injecté par `PlayerView`.
-  `show_choices()` configure `focus_neighbor` sur les cartes visibles et `grab_focus()`
-  si `player_id == 1`.
-  - `show_choices(level, choices)` : titre adapté ("Ultime débloqué !" pour
-    un niveau ulti, sinon "Niveau N !"), remplit/cache les cartes.
-  - `_format_card_text(spell)` : si le spell est déjà équipé (recherche dans
-    `SpellBook.active_spells` / `ulti_spell` via `_find_equipped()`), affiche
-    "Nom (Rang N -> N+1)" avec la description prévisualisée au rang suivant
-    (`SpellLibrary.format_description(spell, spell.level + 1)`) ; sinon
-    affiche le nom et la description du nouveau spell au rang 1.
-  - Au clic sur une carte, cache l'écran et émet
-    `spell_chosen(level, spell)`.
+- `scripts/ui/level_up_screen.gd` (`scenes/ui/level_up_screen.tscn`) : 4 cartes
+  construites en code (PanelContainer parchemin : icône, nom à la couleur de la famille
+  + liseré, rang, description en encart) pour les choix de
+  `SpellBook.get_level_up_choices(level)`. `player_id` injecté par `PlayerView`.
+  - `show_choices(level, choices)` : titre « Niveau N » (ou « Ultime débloqué · Niveau
+    N »), remplit / cache les cartes ; manette : croix ← / →, A.
+  - Sort déjà équipé (`_find_equipped()`) : « Amélioration : rang N+1 » + description
+    au rang suivant ; sinon « Nouveau sort » / « Ultime » au rang 1.
+  - Clic sur une carte : cache l'écran et émet `spell_chosen(level, spell)`.
+  - `pause_game` (2026-10-14) : vrai si un seul joueur local hors ligne (bac à sable,
+    survie) — le choix met le jeu en pause (`PROCESS_MODE_ALWAYS` le temps du choix),
+    « Masquer » relance le jeu, « Choix » le remet en pause ; `close()` (fin de partie)
+    ne laisse pas le jeu en pause. Le rank up par la barre de sorts (Ctrl+1-4) ne met
+    pas en pause.
 
 ## Héros et archétypes
 - `resources/heroes/hero_archetype.gd` (`class_name HeroArchetype`, `Resource`) :

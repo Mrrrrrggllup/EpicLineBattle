@@ -13,6 +13,10 @@
   https://foozlecc.itch.io/
 - **Tiny Town / Tiny Dungeon, UI Pack Pixel Adventure, Input Prompts** — Kenney (CC0) —
   décor des lignes, menus, touches à l'écran. https://kenney.nl/
+- **Super Pixel Effects Gigapack** — Will Tice / unTied Games — effets de sorts et de
+  combat. https://untiedgames.itch.io/
+- **VFX Free Pack** — CodeManu (domaine public) — boule de feu, bouclier électrique.
+  https://codemanu.itch.io/
 
 ## Contenu généré par IA
 

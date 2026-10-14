@@ -72,11 +72,14 @@ func _ready() -> void:
 	# UI des améliorations (vagues d'équipe + arbre de monstres), construite en code
 	_wave_upgrade_ui = WAVE_UPGRADE_UI_SCRIPT.new()
 	_wave_upgrade_ui.player_id = player_id
+	_wave_upgrade_ui.status_target = hud.upgrades_label  # état des vagues dans le bloc gauche
 	add_child(_wave_upgrade_ui)
 
 	var sb := GameManager.player(player_id).spell_book
 	level_up_screen.spell_book = sb
 	level_up_screen.player_id = player_id
+	# Seul joueur local hors ligne : le choix de sort met le jeu en pause
+	level_up_screen.pause_game = not Network.is_online() and GameManager.config.local_players.size() == 1
 	spell_bar.spell_book = sb
 
 	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
@@ -237,7 +240,7 @@ func toggle_view() -> void:
 func _close_all_panels() -> void:
 	if radial_wheel.visible:
 		radial_wheel.close()
-	level_up_screen.visible = false
+	level_up_screen.close()
 	spell_bar.hide_rank_up_buttons()
 	if _wave_upgrade_ui:
 		_wave_upgrade_ui.close_all()

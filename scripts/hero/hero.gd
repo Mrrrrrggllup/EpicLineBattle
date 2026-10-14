@@ -72,6 +72,9 @@ var _target_marker: Polygon2D = null
 ## Héros "Distance" (portée ≥) : projectile visible à chaque auto-attaque
 const RANGED_ATTACK_RANGE: float = 150.0
 var _on_base: bool = false
+## Sur sa base, chez tous les PC (posé par Base) : effet de soin tant que PV < max
+var near_base: bool = false
+var _base_heal_fx: AnimatedSprite2D = null
 var _shield_accumulated: float = 0.0
 var _shield_timer: Timer = null
 var _retribution_radius: float = 0.0
@@ -108,8 +111,17 @@ func _ready() -> void:
 	status_manager = StatusEffectManager.new()
 	add_child(status_manager)
 	_stun_label = Label.new()
-	_stun_label.text = "💫"
-	_stun_label.position = Vector2(-8.0, -66.0)  # au-dessus du pseudo
+	# Étourdi : étoiles animées (SpriteFx) au-dessus du pseudo (le Label sert d'ancre)
+	_stun_label.position = Vector2(-8.0, -66.0)
+	var stars := SpriteFx.make_loop(&"stun_stars", 1.2)
+	stars.position = Vector2(8.0, 8.0)
+	_stun_label.add_child(stars)
+	# Soin sur la base : petits cœurs en boucle, discrets
+	_base_heal_fx = SpriteFx.make_loop(&"heal", 1.2)
+	_base_heal_fx.position = Vector2(0.0, -10.0)
+	_base_heal_fx.modulate.a = 0.9
+	_base_heal_fx.visible = false
+	add_child(_base_heal_fx)
 	_stun_label.visible = false
 	add_child(_stun_label)
 	_colossus_timer = Timer.new()
@@ -341,6 +353,8 @@ func _process(delta: float) -> void:
 	# Sort bloqué (Saboteur, appliqué chez l'hôte) pendant le placement : on annule
 	if _pending_zone_slot >= 0 and _pending_zone_slot == get_silenced_slot():
 		_destroy_zone_indicator()
+	if _base_heal_fx:
+		_base_heal_fx.visible = near_base and not is_dead and health < max_health - 0.01
 	if _on_base and not is_dead and health < max_health:
 		health = minf(health + max_health * 0.05 * delta, max_health)
 		health_bar.set_ratio(health / max_health)
@@ -670,6 +684,7 @@ func _cast_slow_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> v
 		[&"enemies", &"player_units"],
 		player_id,
 		Color(0.3, 0.6, 1.0, 0.3),
+		&"frost",
 		func(body: Node) -> void:
 			body.status_manager.apply_status(&"slow", 0.6, slow_pct, pid)
 	)
@@ -686,6 +701,7 @@ func _cast_execute(spell: SpellData, slot_index: int) -> void:
 	if unit and unit.health / unit.max_health < threshold:
 		dmg *= multiplier
 	NetFx.flash(target, Color(2.0, 0.1, 0.1, 1.0), 0.2)
+	_fx(&"skull_smoke", target.global_position + Vector2(0.0, -12.0), 2.0)
 	target.take_damage(dmg, player_id)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -700,6 +716,7 @@ func _cast_fire_pit(spell: SpellData, slot_index: int, cast_pos: Vector2) -> voi
 		[&"enemies", &"player_units"],
 		player_id,
 		Color(1.0, 0.4, 0.1, 0.35),
+		&"fire",
 		func(body: Node) -> void:
 			body.take_damage(dmg, pid)
 	)
@@ -801,7 +818,11 @@ func _on_attack_timer_timeout() -> void:
 			if is_dead or not is_instance_valid(target):
 				return
 			var hit_pos := target.global_position
-			NetFx.nova(get_parent(), hit_pos, 14.0, Color(1.0, 1.0, 0.85), 0.12)  # impact
+			# Impact : éclat (distance) ou coup tranchant orienté (corps à corps)
+			if archetype and archetype.base_attack_range >= RANGED_ATTACK_RANGE:
+				_fx(&"impact_hit", hit_pos, 1.0)
+			else:
+				_fx(&"impact_slash", hit_pos, 1.4, global_position.direction_to(hit_pos).angle())
 			# Statut "damage_buff" (Cri de Guerre) : bonus sur les auto-attaques
 			var dmg := attack_damage * (1.0 + status_manager.get_status_value(&"damage_buff"))
 			target.take_damage(dmg, player_id)
@@ -865,6 +886,7 @@ func _on_auto_attack_landed(hit_pos: Vector2) -> void:
 		if hit_pos.distance_to(body.global_position) <= radius:
 			body.status_manager.apply_status(&"slow", duration, slow_pct, player_id)
 	_spawn_nova_fx(hit_pos, radius, Color(0.5, 0.8, 1.0))
+	_fx(&"impact_frost", hit_pos, radius / 22.0)
 
 ## Focus de l'auto-attaque : monstre à portée avec le MOINS de PV. Égalité → on garde
 ## la cible actuelle, puis le plus proche. Évite de répartir les coups sur des monstres
@@ -938,9 +960,11 @@ func _cast_stun_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> v
 		[&"enemies", &"player_units"],
 		player_id,
 		Color(0.6, 0.2, 1.0, 0.4),
+		&"",  # zone instantanée : éclair joué au lancement
 		func(body: Node) -> void:
 			body.status_manager.apply_status(&"stun", stun_dur, 1.0, pid)
 	)
+	_fx(&"lightning_strike", cast_pos, float(spell.base_values["radius"]) / 22.0)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_charge(spell: SpellData, slot_index: int) -> void:
@@ -976,6 +1000,7 @@ func _cast_charge(spell: SpellData, slot_index: int) -> void:
 	tween.tween_interval(travel_time)
 	tween.tween_callback(func() -> void:
 		armor = prev_armor
+		_fx(&"smoke", target_pos, 2.5)
 		for body in get_lane_hostiles():
 			if target_pos.distance_to(body.global_position) <= radius:
 				body.take_damage(dmg, player_id)
@@ -1014,11 +1039,13 @@ func _cast_taunt(spell: SpellData, slot_index: int) -> void:
 			body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
 			body.status_manager.apply_status(&"attack_debuff", duration, debuff, player_id)
 	NetFx.flash(visual, Color(1.5, 1.2, 0.3, 1.0), 0.4)
+	NetFx.sprite_on(self, &"alert", Vector2(0.0, -86.0), 1.5)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_flash_heal(spell: SpellData, slot_index: int) -> void:
 	_heal(SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05)
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
+	_fx_on(&"heal", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 ## Soigne tous les héros de l'équipe dans la zone (+5 % des PV max du héros soigné,
@@ -1035,6 +1062,7 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 		[&"hero"],
 		player_id,
 		Color(0.2, 0.9, 0.3, 0.3),
+		&"heal",
 		func(body: Node) -> void:
 			if body.get("player_id") in ally_ids:
 				body._heal(heal_per_tick + body.max_health * 0.05, pid)
@@ -1062,6 +1090,7 @@ func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
 		body.take_damage(dmg_per, player_id)
 	_heal(SpellLibrary.get_value(spell, "heal_per_target", -1, self) * targets.size() + max_health * 0.05)
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
+	_fx_on(&"absorb", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _spawn_drain_lines(targets: Array) -> void:
@@ -1076,6 +1105,7 @@ func _cast_retribution_shield(spell: SpellData, slot_index: int) -> void:
 	_retribution_radius = spell.base_values["explosion_radius"]
 	_shield_accumulated = 0.0
 	status_manager.apply_status(&"shield", 4.0, shield_val, player_id)
+	_fx_on(&"shield_electric", 0.4)
 	if _shield_timer != null:
 		_shield_timer.queue_free()
 	_shield_timer = Timer.new()
@@ -1104,11 +1134,20 @@ func _trigger_retribution_explosion() -> void:
 		for body in targets:
 			body.take_damage(dmg_per, player_id)
 	_spawn_nova_fx(global_position, _retribution_radius, Color(1.0, 0.9, 0.2))
+	_fx(&"explosion", global_position, _retribution_radius / 20.0)
 	_shield_accumulated = 0.0
 
 ## Onde visible par tous les PC (NetFx).
 func _spawn_nova_fx(pos: Vector2, radius: float, color: Color) -> void:
 	NetFx.nova(get_parent(), pos, radius, color)
+
+## Effet animé (SpriteFx) à une position, visible par tous les PC.
+func _fx(id: StringName, pos: Vector2, scale: float = SpriteFx.DEFAULT_SCALE, rotation: float = 0.0) -> void:
+	NetFx.sprite(get_parent(), id, pos, scale, rotation)
+
+## Effet animé sur le héros (le suit s'il bouge), visible par tous les PC.
+func _fx_on(id: StringName, scale: float = SpriteFx.DEFAULT_SCALE) -> void:
+	NetFx.sprite_on(self, id, Vector2(0.0, -16.0), scale)
 
 func _passive_iron_skin(spell: SpellData) -> void:
 	armor += SpellLibrary.get_value(spell, "damage_reduction")
@@ -1128,6 +1167,7 @@ func _cast_meteor_strike(spell: SpellData, slot_index: int, cast_pos: Vector2) -
 	)
 	get_tree().create_timer(delay).timeout.connect(func() -> void:
 		_spawn_nova_fx(cast_pos, radius, Color(1.0, 0.45, 0.1))
+		_fx(&"explosion_big", cast_pos, radius / 40.0)
 	)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -1136,6 +1176,7 @@ func _cast_frenzy(spell: SpellData, slot_index: int) -> void:
 	status_manager.apply_status(&"attack_speed_buff", duration, SpellLibrary.get_value(spell, "attack_speed_bonus", -1, self), player_id)
 	status_manager.apply_status(&"lifesteal", duration, SpellLibrary.get_value(spell, "lifesteal", -1, self), player_id)
 	attack_timer.start(_current_attack_interval())  # effet immédiat, sans attendre le cycle en cours
+	_fx_on(&"haste", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_burning_ray(spell: SpellData, slot_index: int) -> void:
@@ -1210,6 +1251,7 @@ func _cast_earthquake(spell: SpellData, slot_index: int) -> void:
 			if is_instance_valid(body):
 				body.status_manager.apply_status(&"stun", stun_dur, 1.0, player_id)
 	_spawn_nova_fx(global_position, radius, Color(0.75, 0.5, 0.25))
+	_fx(&"smoke", global_position, radius / 14.0)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_fortress(spell: SpellData, slot_index: int) -> void:
@@ -1219,6 +1261,7 @@ func _cast_fortress(spell: SpellData, slot_index: int) -> void:
 	for body in get_lane_hostiles():
 		body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
 	_spawn_nova_fx(global_position, 140.0, Color(1.0, 0.95, 0.7))
+	_fx_on(&"defense_up", 1.6)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 ## Colosse : +X% PV max (les PV gagnés s'ajoutent aux PV courants), sprite agrandi,
@@ -1236,6 +1279,7 @@ func _cast_colossus(spell: SpellData, slot_index: int) -> void:
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
 	_tween_hero_visual_scale(SpellLibrary.get_value(spell, "size_scale"))
+	_fx_on(&"attack_up", 1.6)
 	_colossus_timer.start(SpellLibrary.get_value(spell, "duration", -1, self))
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -1279,12 +1323,14 @@ func _cast_mass_heal(spell: SpellData, slot_index: int) -> void:
 			continue
 		ally._heal(ally.max_health * pct, player_id)
 		ally._spawn_nova_fx(ally.global_position, 70.0, Color(0.3, 1.0, 0.4))
+		ally._fx_on(&"heal", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_guardian_angel(spell: SpellData, slot_index: int) -> void:
 	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
 	status_manager.apply_status(&"guardian_angel", duration, 1.0, player_id)
 	_spawn_nova_fx(global_position, 60.0, Color(1.0, 0.95, 0.6))
+	_fx_on(&"light_burst", 1.2)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 ## Zone posée : soigne les héros alliés (règle soin actif) et blesse les ennemis
@@ -1302,6 +1348,7 @@ func _cast_fountain_of_life(spell: SpellData, slot_index: int, cast_pos: Vector2
 		[&"hero", &"enemies", &"player_units"],
 		player_id,
 		Color(0.3, 1.0, 0.6, 0.3),
+		&"heal",
 		func(body: Node) -> void:
 			if body.is_in_group(&"hero"):
 				if body.get("player_id") in ally_ids:
@@ -1327,6 +1374,7 @@ func _cast_war_cry(spell: SpellData, slot_index: int) -> void:
 		ally.status_manager.apply_status(&"attack_speed_buff", duration, as_bonus, player_id)
 		ally.attack_timer.start(ally._current_attack_interval())  # effet immédiat
 		ally._spawn_nova_fx(ally.global_position, 80.0, Color(1.0, 0.4, 0.2))
+		ally._fx_on(&"attack_up", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 ## Buff tous les monstres ENVOYÉS par l'équipe du lanceur (sender_team_id),
@@ -1345,6 +1393,7 @@ func _cast_horde_call(spell: SpellData, slot_index: int) -> void:
 		unit.status_manager.apply_status(&"damage_buff", duration, dmg_bonus, player_id)
 		unit.status_manager.apply_status(&"shield", duration, unit.max_health * shield_pct, player_id)
 	_spawn_nova_fx(global_position, 90.0, Color(1.0, 0.25, 0.25))
+	_fx(&"warp", global_position, 2.5)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_gold_fever(spell: SpellData, slot_index: int) -> void:
@@ -1353,6 +1402,7 @@ func _cast_gold_fever(spell: SpellData, slot_index: int) -> void:
 		SpellLibrary.get_value(spell, "duration")
 	)
 	_spawn_nova_fx(global_position, 90.0, Color(1.0, 0.85, 0.2))
+	_fx_on(&"coins", 1.6)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 # --- Fortify : tours (rang + bonus famille, pas d'ATK du héros — cf. SPELLBOOK) ---
@@ -1388,6 +1438,7 @@ func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> 
 			for t in targets:
 				t.status_manager.apply_status(&"slow", slow_dur, slow_pct, pid)
 			_spawn_nova_fx(tower.global_position, tower.attack_range, Color(0.5, 0.8, 1.0))
+			_fx(&"impact_frost", tower.global_position, 2.0)
 	)
 
 func _cast_breach_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
@@ -1447,6 +1498,7 @@ func _cast_bastion(spell: SpellData, slot_index: int) -> void:
 	for tower in towers:
 		tower.overcharge(duration, speed_mult, range_bonus)
 		_spawn_nova_fx(tower.global_position, 50.0, Color(1.0, 0.85, 0.2))
+		_fx(&"defense_up", tower.global_position + Vector2(0.0, -30.0), 1.2)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 ## Tour géante temporaire : obus télégraphiés (comme le Météore) sur un ennemi au
@@ -1469,6 +1521,7 @@ func _cast_mortar(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 		)
 		get_tree().create_timer(delay).timeout.connect(func() -> void:
 			_spawn_nova_fx(impact, shell_radius, Color(1.0, 0.5, 0.2))
+			_fx(&"explosion_shell", impact, shell_radius / 12.0)
 		)
 	_place_tower(spell, slot_index, cast_pos, Color(0.85, 0.35, 0.2),
 		SpellLibrary.get_value(spell, "shot_interval"), fire_shell, MORTAR_VISUAL_SCALE)

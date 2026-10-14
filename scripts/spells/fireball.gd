@@ -16,7 +16,16 @@ var caster_player_id: int = -1
 
 var _travelled: float = 0.0
 
+const CORE_SCALE: float = 0.2  # boule CodeManu (173×193) → ~35 px
+
 func _ready() -> void:
+	# Visuel : boule de feu animée (SpriteFx) à la place du carré orange
+	var square := get_node_or_null("Visual") as CanvasItem
+	if square:
+		square.visible = false
+	var core := SpriteFx.make_loop(&"fireball_core", CORE_SCALE)
+	core.rotation = direction.angle() + PI * 0.5  # traînée derrière la boule
+	add_child(core)
 	if Network.is_simulation_authority():
 		body_entered.connect(_on_body_entered)
 
@@ -28,6 +37,7 @@ func _process(delta: float) -> void:
 		return
 	var out_of_lane := lane_rect.has_area() and not lane_rect.grow(LANE_MARGIN).has_point(global_position)
 	if _travelled > max_range or out_of_lane:
+		NetFx.sprite(get_parent(), &"smoke", global_position, 1.2)  # s'éteint
 		queue_free()
 
 func _on_body_entered(body: Node2D) -> void:
@@ -35,4 +45,5 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body.is_in_group("enemies") or body.is_in_group("player_units"):
 		body.take_damage(damage, caster_player_id)
+		NetFx.sprite(get_parent(), &"explosion", global_position, 1.6)
 		queue_free()

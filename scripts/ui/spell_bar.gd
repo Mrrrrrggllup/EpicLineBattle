@@ -50,7 +50,6 @@ var _shield_fill: TextureRect
 var _shield_label: Label
 var _xp_fill: TextureRect
 var _level_text: Label
-var _stats_label: Label
 var _slot_panels: Array[Control] = []
 var _cooldown_overlays: Array[ColorRect] = []
 var _spell_labels: Array[Label] = []
@@ -89,8 +88,6 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _hero == null:
 		_hero = get_tree().get_first_node_in_group("hero_" + str(player_id))
-		if _hero != null:
-			_update_stats_label()
 	_update_cooldown_overlay()
 	_update_shield_globe()
 	_update_tooltip()
@@ -139,10 +136,6 @@ func _build_bar() -> void:
 	_level_text = _label(12, Color(1.0, 0.8, 0.3))
 	_place(_level_text, Vector2(XP_BAR_POS.x, 3.0), Vector2(XP_BAR_SIZE.x, 11.0))
 	_level_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_stats_label = _label(10, Color(0.75, 0.75, 0.75))
-	_stats_label.position = Vector2(0.0, -16.0)
-	_stats_label.size = Vector2(_px(FRAME_SIZE).x, 14.0)
-	_bar.add_child(_stats_label)
 
 func _tex_rect(tex: Texture2D, pos: Vector2, size: Vector2) -> TextureRect:
 	var r := TextureRect.new()
@@ -380,16 +373,6 @@ func _on_hero_health_changed(pid: int, current: float, max_hp: float) -> void:
 	var ratio: float = clamp(current / max_hp, 0.0, 1.0) if max_hp > 0.0 else 0.0
 	(_hp_fill.material as ShaderMaterial).set_shader_parameter("fill_ratio", ratio)
 	_hp_label.text = "%d/%d" % [ceili(current), int(max_hp)]
-	_update_stats_label()
-
-func _update_stats_label() -> void:
-	if _hero == null:
-		return
-	_stats_label.text = "ATK %.1f  |  DEF %d%%  |  SPD %d" % [
-		_hero.attack_damage,
-		int(_hero.armor * 100),
-		int(_hero.speed)
-	]
 
 func _on_hero_xp_changed(pid: int, current_xp: float, xp_required: float, level: int) -> void:
 	if pid != player_id:

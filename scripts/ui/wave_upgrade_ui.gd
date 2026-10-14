@@ -14,6 +14,9 @@ const VOTE_BOX_WIDTH: float = 440.0
 const VOTE_BAR_WIDTH: float = VOTE_BOX_WIDTH - 32.0  # moins les marges du panneau bois
 
 var player_id: int = 0
+## Label du bloc gauche du HUD où écrire l'état des vagues (posé par PlayerView avant
+## add_child) ; à défaut, un label libre en haut à gauche.
+var status_target: Label = null
 
 var _status_label: Label
 var _panel: PanelContainer
@@ -68,6 +71,9 @@ func _process(delta: float) -> void:
 # --- Construction de l'UI (en code ; habillage Kenney via MenuTheme) ---
 
 func _build_status_label() -> void:
+	if status_target != null:
+		_status_label = status_target
+		return
 	_status_label = Label.new()
 	_status_label.position = Vector2(16.0, 70.0)
 	_status_label.add_theme_font_size_override("font_size", 12)
@@ -224,10 +230,10 @@ func _refresh_status() -> void:
 	var source := GameManager.wave_upgrade_source(mine.team_id)  # soi-même sans adversaire
 	var incoming := WaveUpgrades.describe(source.wave_tier, source.wave_choices)
 	if GameManager.config.ai_opponent:
-		_status_label.text = "Vagues reçues : %s (choisies par l'ordinateur)" % incoming
+		_status_label.text = "Vagues reçues : %s\n(choisies par l'ordinateur)" % incoming
 		return
 	var key := "Select" if PlayerInput.uses_gamepad(player_id) else "U"
-	_status_label.text = "Vagues reçues : %s\nVos vagues : %s  ·  Vos monstres : T%d  [%s]" % [
+	_status_label.text = "Vagues reçues : %s\nVos vagues : %s\nVos monstres : T%d\n[%s] Améliorer" % [
 		incoming, WaveUpgrades.describe(mine.wave_tier, mine.wave_choices),
 		GameManager.player(player_id).monster_tier, key]
 

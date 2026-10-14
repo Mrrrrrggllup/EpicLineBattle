@@ -13,26 +13,26 @@ func setup(ai: Node) -> void:
 	panel.offset_top = -86.0
 	panel.offset_right = 320.0
 	panel.offset_bottom = -8.0
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# Même style que les blocs du HUD (MenuTheme.hud_panel)
+	MenuTheme.apply(panel)
+	panel.add_theme_stylebox_override("panel", MenuTheme.hud_panel())
 	add_child(panel)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 4)
-	margin.add_theme_constant_override("margin_bottom", 4)
-	panel.add_child(margin)
-
 	var vbox := VBoxContainer.new()
-	margin.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 0)
+	panel.add_child(vbox)
 
 	var title := Label.new()
 	title.text = "Ordinateur"
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+	title.add_theme_font_override("font", MenuTheme.title_font())
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	vbox.add_child(title)
 
 	_ai_gold_label = Label.new()
-	_ai_gold_label.add_theme_font_size_override("font_size", 14)
+	_ai_gold_label.add_theme_font_size_override("font_size", 12)
+	_ai_gold_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85))
 	vbox.add_child(_ai_gold_label)
 
 	_update_ai_label(ai)

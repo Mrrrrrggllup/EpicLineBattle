@@ -136,6 +136,57 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
   rouge pliée a été écartée (pliure peu lisible) ; options comparées dans
   `docs/previews/cadres_titre_options.png`. Parchemin : bordure 15 px, marge intérieure 26 (cartes : 20-24).
 
+### Effets visuels — ✅ intégrés (2026-10-14) via `SpriteFx`
+26 planches retenues, copiées sous des noms courts : `assets/third_party/super_pixel_effects/`
+(24, + `license.txt`) et `assets/third_party/codemanu_vfx/` (2). Table complète (taille
+d'image, nombre d'images, cadence) dans `SpriteFx.LIBRARY` (`scripts/fx/sprite_fx.gd`).
+Les packs d'origine (`assets/sprites/effects/`, ~16 000 fichiers / 115 Mo, chemins trop
+longs pour git) ont été supprimés le 2026-10-14 après la copie. CodeManu : **domaine public** (itch.io,
+« no credit required »), crédité quand même.
+
+| Usage | Effet |
+|---|---|
+| Auto-attaque corps à corps / distance | `impact_slash` (orienté) / `impact_hit` |
+| Fireball | `fireball_core` (CodeManu) en vol, `explosion` à l'impact, `smoke` en fin de course |
+| Chain Lightning | `lightning_burst` sur chaque cible |
+| Puits de Feu | flammes `fire_a` / `fire_b` en boucle dans la zone |
+| Slow Field | éclats `frost_sparkle` dans la zone |
+| Sanctuaire, Fontaine de Vie | cœurs `hearts` dans la zone |
+| Champ de Stun | `lightning_strike` au lancement ; statut étourdi = `stun_stars` (remplace 💫) |
+| Execute | `skull_smoke` |
+| Charge / Séisme | `smoke` |
+| Taunt | `alert` au-dessus du héros |
+| Flash Heal, Soin de Masse | `heal` |
+| Vol de Vie | `absorb` |
+| Bouclier de Rétribution | `shield_electric` (CodeManu), `explosion` à la fin |
+| Frappes Givrantes, Tour de Givre | `impact_frost` |
+| Météore / Mortier | `explosion_big` / `explosion_shell` |
+| Frénésie | `haste` ; Cri de Guerre, Colosse : `attack_up` ; Forteresse, Bastion : `defense_up` |
+| Ange Gardien | `light_burst` ; Appel de la Horde : `warp` ; Ruée vers l'Or : `coins` |
+
+Non couverts : givre AU SOL plus marqué, Rayon Ardent (toujours dessiné en code), statut
+« ralenti » (teinte bleue seulement), Muraille, petites icônes de statut du HUD
+(RPG Asset Pack 2 prévu).
+
+#### Inventaire initial des deux packs
+Planches de comparaison : `docs/previews/effets_gigapack.png`,
+`docs/previews/effets_vfx_free_pack.png`.
+- **Super Pixel Effects Gigapack (Free Version) v3.0.0** — Will Tice / unTied Games
+  (`assets/sprites/effects/Super Pixel Effects Gigapack…`). Licence : usage commercial
+  OK dans un jeu, **attribution demandée**, pas de redistribution hors du jeu, interdit
+  comme données d'entraînement d'IA. 102 animations gratuites, chacune en `large` et
+  `small` (32 à 192 px), **15 images/s**, en images séparées ET en planche. 11 857
+  fichiers / 16 Mo ; certains chemins dépassent 260 caractères (git refuse de les
+  ajouter) → ne garder que les planches retenues, copiées sous des noms courts.
+  Pixels « fins » (1 px réel) face à nos sprites ×3 : afficher les variantes `small`
+  agrandies ×2 pour rapprocher la densité.
+- **VFX Free Pack** (`assets/sprites/effects/VFX Free Pack`) — **aucun fichier de
+  licence, auteur inconnu : source à retrouver avant usage**. 22 effets à 30 / 60
+  images/s, images de 70 à 557 px, 4 234 fichiers / 99 Mo (dont GIF, doublons 60 fps).
+  Style plus « haute résolution ». Intéressants : DitheredFire (feu au sol en bande),
+  FastPixelFire (boule de feu), ElectricShield (bouclier), EldenRing (anneau de feu),
+  Anima (flammes bleues).
+
 ### Polices des menus — Pixelify Sans + Jersey 10 (OFL 1.1, Google Fonts) ✅
 - La police Foozle (`PixelRpgFont`) n'a **aucun accent** (é, è, à, ç…) : écartée.
 - **Textes** : `assets/fonts/PixelifySans.ttf` (graisse variable, utilisée en 400) +

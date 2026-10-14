@@ -77,8 +77,12 @@ func _ready() -> void:
 	status_manager = StatusEffectManager.new()
 	add_child(status_manager)
 	_stun_label = Label.new()
-	_stun_label.text = "💫"
+	# Étourdi : étoiles animées (SpriteFx) ; le Label sert d'ancre (placée par les
+	# sous-classes au-dessus de la barre de PV)
 	_stun_label.position = Vector2(-8.0, -44.0)
+	var stars := SpriteFx.make_loop(&"stun_stars", 1.0)
+	stars.position = Vector2(8.0, 8.0)
+	_stun_label.add_child(stars)
 	_stun_label.visible = false
 	add_child(_stun_label)
 	# En ligne, hors hôte : aucune IA ni attaque — position, vitesse et PV arrivent

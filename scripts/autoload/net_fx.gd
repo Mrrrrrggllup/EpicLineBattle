@@ -39,6 +39,34 @@ func _rpc_nova(parent_path: NodePath, pos: Vector2, radius: float, color: Color,
 	if parent:
 		spawn_nova(parent, pos, radius, color, duration)
 
+# --- Effet animé (planche de sprites, SpriteFx) ---
+
+## Joué une fois à une position monde (impacts, explosions, sorts).
+func sprite(parent: Node, id: StringName, pos: Vector2, scale: float = SpriteFx.DEFAULT_SCALE,
+		rotation: float = 0.0) -> void:
+	SpriteFx.play(parent, id, pos, scale, rotation)
+	if _broadcast():
+		_rpc_sprite.rpc(parent.get_path(), id, pos, scale, rotation)
+
+@rpc("authority", "unreliable")
+func _rpc_sprite(parent_path: NodePath, id: StringName, pos: Vector2, scale: float, rotation: float) -> void:
+	var parent := get_node_or_null(parent_path)
+	if parent:
+		SpriteFx.play(parent, id, pos, scale, rotation)
+
+## Joué une fois, attaché à un nœud (buff sur un héros qui se déplace).
+func sprite_on(node: Node, id: StringName, offset: Vector2 = Vector2.ZERO,
+		scale: float = SpriteFx.DEFAULT_SCALE) -> void:
+	SpriteFx.play_on(node, id, offset, scale)
+	if _broadcast():
+		_rpc_sprite_on.rpc(node.get_path(), id, offset, scale)
+
+@rpc("authority", "unreliable")
+func _rpc_sprite_on(node_path: NodePath, id: StringName, offset: Vector2, scale: float) -> void:
+	var node := get_node_or_null(node_path)
+	if node:
+		SpriteFx.play_on(node, id, offset, scale)
+
 # --- Trait qui s'estompe (Drain de Vie, tirs de tour) ---
 
 func line(parent: Node, from: Vector2, to: Vector2, color: Color, width: float, fade: float) -> void:
@@ -127,11 +155,11 @@ func _rpc_flash(node_path: NodePath, color: Color, duration: float) -> void:
 func zone(z: Zone) -> void:
 	if _broadcast():
 		_rpc_zone.rpc(z.get_parent().get_path(), z.mode, z.global_position, z.radius,
-			z.duration, z.cast_time, z.tick_interval, z.zone_color)
+			z.duration, z.cast_time, z.tick_interval, z.zone_color, z.fx_kind)
 
 @rpc("authority", "reliable")
 func _rpc_zone(parent_path: NodePath, mode: int, pos: Vector2, radius: float, duration: float,
-		cast_time: float, tick_interval: float, color: Color) -> void:
+		cast_time: float, tick_interval: float, color: Color, fx_kind: StringName) -> void:
 	var parent := get_node_or_null(parent_path)
 	if parent == null:
 		return
@@ -142,6 +170,7 @@ func _rpc_zone(parent_path: NodePath, mode: int, pos: Vector2, radius: float, du
 	z.cast_time = cast_time
 	z.tick_interval = tick_interval
 	z.zone_color = color
+	z.fx_kind = fx_kind
 	z.global_position = pos
 	parent.add_child(z)  # pas de on_tick : purement visuel
 

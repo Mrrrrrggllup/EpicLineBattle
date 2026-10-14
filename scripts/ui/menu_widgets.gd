@@ -11,7 +11,8 @@ const CREDITS_PATH: String = "res://CREDITS.md"  # inclus à l'export (include_f
 
 # --- Banderole « Coming soon » ---
 
-## Barre un bouton pas encore disponible : désactivé, sans focus, banderole en travers.
+## Marque un bouton pas encore disponible : désactivé, sans focus, petite écharpe
+## semi-transparente en biais dans le coin droit (le nom du bouton reste lisible).
 static func coming_soon(button: Button) -> void:
 	button.disabled = true
 	button.focus_mode = Control.FOCUS_NONE
@@ -21,20 +22,21 @@ static func coming_soon(button: Button) -> void:
 	ribbon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ribbon.add_theme_font_override("font", MenuTheme.title_font())
-	ribbon.add_theme_font_size_override("font_size", 20)
+	ribbon.add_theme_font_size_override("font_size", 17)
 	ribbon.add_theme_color_override("font_color", MenuTheme.TEXT_LIGHT)
 	var style := StyleBoxFlat.new()
-	style.bg_color = MenuTheme.ACCENT_BAD
-	style.border_color = Color(0.4, 0.08, 0.05)
-	style.border_width_top = 3
-	style.border_width_bottom = 3
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
+	style.bg_color = Color(MenuTheme.ACCENT_BAD, 0.8)
+	style.border_color = Color(0.4, 0.08, 0.05, 0.8)
+	style.border_width_top = 2
+	style.border_width_bottom = 2
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
 	ribbon.add_theme_stylebox_override("normal", style)
-	ribbon.set_anchors_preset(Control.PRESET_CENTER)
-	ribbon.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	ribbon.grow_vertical = Control.GROW_DIRECTION_BOTH
-	ribbon.rotation = deg_to_rad(-7.0)
+	ribbon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	ribbon.grow_horizontal = Control.GROW_DIRECTION_BEGIN  # s'étend vers la gauche
+	ribbon.offset_right = 10.0
+	ribbon.offset_top = -4.0
+	ribbon.rotation = deg_to_rad(12.0)
 	ribbon.resized.connect(func() -> void: ribbon.pivot_offset = ribbon.size * 0.5)
 	button.add_child(ribbon)
 

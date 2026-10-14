@@ -52,6 +52,18 @@ static func _font_weight(weight: int) -> Font:
 	v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return v
 
+## Bloc du HUD en jeu : fond sombre translucide, liseré bois (moins lourd que les
+## panneaux de menu par-dessus l'action), angles nets.
+static func hud_panel(padding: float = 8.0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.08, 0.06, 0.04, 0.78)
+	s.border_color = Color(0.55, 0.38, 0.2, 0.95)
+	s.set_border_width_all(2)
+	s.set_content_margin_all(padding)
+	s.content_margin_left = padding + 2.0
+	s.content_margin_right = padding + 2.0
+	return s
+
 ## Applique le thème à un menu (et à tout son contenu), pixels nets.
 static func apply(root: Control) -> void:
 	root.theme = get_theme()

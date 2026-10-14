@@ -40,6 +40,9 @@ static func spawn_visual(parent: Node, positions: PackedVector2Array) -> void:
 	var node := ChainLightning.new()
 	node._positions = positions
 	parent.add_child(node)
+	# Éclat électrique sur chaque cible (le premier point est le lanceur)
+	for i in range(1, positions.size()):
+		SpriteFx.play(parent, &"lightning_burst", positions[i], 1.6)
 	node.queue_redraw()
 	var tween := node.create_tween()
 	tween.tween_property(node, "_alpha", 0.0, 0.3)

@@ -116,6 +116,9 @@ func _on_base_destroyed(tid: int) -> void:
 # --- Arrivées sur la base ---
 
 func _on_body_entered(body: Node2D) -> void:
+	# Effet de soin sur la base : visuel, chez TOUS les PC (la regen elle-même est hôte)
+	if body.is_in_group("heroes_team_" + str(team_id)):
+		body.set("near_base", true)
 	# En ligne : seul l'hôte gère les arrivées sur la base (dégâts, regen) ; chez les
 	# autres, les monstres répliqués disparaissent quand l'hôte les détruit.
 	if not Network.is_simulation_authority():
@@ -132,6 +135,8 @@ func _on_body_entered(body: Node2D) -> void:
 		GameManager.team(team_id).damage_base(1)
 
 func _on_body_exited(body: Node2D) -> void:
+	if body.is_in_group("heroes_team_" + str(team_id)):
+		body.set("near_base", false)
 	if not Network.is_simulation_authority():
 		return
 	if body.is_in_group("heroes_team_" + str(team_id)):
