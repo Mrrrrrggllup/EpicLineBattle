@@ -122,6 +122,8 @@ func _ready() -> void:
 	status_manager = StatusEffectManager.new()
 	add_child(status_manager)
 	_stun_label = Label.new()
+	# Toujours dessiné au-dessus des monstres et des tours de sa ligne (lisibilité)
+	z_index = 1
 	# Étourdi : étoiles animées (SpriteFx) au-dessus du pseudo (le Label sert d'ancre)
 	_stun_label.position = Vector2(-8.0, -66.0)
 	var stars := SpriteFx.make_loop(&"stun_stars", 1.2)
@@ -979,7 +981,8 @@ func _on_respawn_timer_timeout() -> void:
 	EventBus.hero_health_changed.emit(player_id, max_health, max_health)
 	collision_shape.set_deferred("disabled", false)
 	attack_timer.start()
-	_fx(&"light_column", spawn_position + Vector2(0.0, -34.0), 1.3)  # retour en jeu
+	# Retour en jeu : colonne de lumière brève et translucide, attachée au héros
+	NetFx.sprite_on(self, &"light_column", Vector2(0.0, -30.0), 1.1)
 
 func _cast_stun_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var stun_dur := SpellLibrary.get_value(spell, "stun_duration", -1, self)
@@ -1173,12 +1176,17 @@ func _trigger_retribution_explosion() -> void:
 func _spawn_nova_fx(pos: Vector2, radius: float, color: Color) -> void:
 	NetFx.nova(get_parent(), pos, radius, color)
 
-## Socle aux couleurs de l'équipe sous le héros.
+
+## Socle aux couleurs de l'équipe sous le héros, et contour du sprite à la même couleur
+## (repérable au milieu d'une vague de monstres).
 func _add_underlay() -> void:
 	var underlay := SpriteFx.make_underlay(team_id == 0, 3.5)
 	underlay.position = Vector2(0.0, 28.0)
 	add_child(underlay)
 	move_child(underlay, 0)
+	var hero_visual := get_node_or_null("HeroVisual")
+	if hero_visual and hero_visual.has_method("set_outline"):
+		hero_visual.set_outline(TeamState.color_of(team_id).lightened(0.15))
 
 ## Effet animé (SpriteFx) à une position, visible par tous les PC.
 func _fx(id: StringName, pos: Vector2, scale: float = SpriteFx.DEFAULT_SCALE, rotation: float = 0.0) -> void:
@@ -1520,16 +1528,16 @@ func _place_tower(spell: SpellData, slot_index: int, cast_pos: Vector2, color: C
 
 # --- Ultis Fortify ---
 
-## Muraille en arc devant la base de SA lane : bloque les monstres, pas le héros.
+## Muraille devant la base de SA lane : bloque les monstres, pas le héros.
 func _cast_wall(spell: SpellData, slot_index: int) -> void:
 	var base_node := get_parent().get_node_or_null("Base") as Node2D
 	if base_node == null:
 		return
-	# Un peu plus qu'un demi-cercle : les extrémités se referment derrière la base,
-	# les monstres ne peuvent pas glisser autour. Posée chez tous les PC (NetFx).
+	# Mur droit devant la base, sur toute la hauteur de la ligne : aucun monstre ne peut
+	# le contourner. Posé chez tous les PC (NetFx).
 	NetFx.wall(get_parent(), base_node.global_position,
 		SpellLibrary.get_value(spell, "wall_radius"),
-		SpellLibrary.get_value(spell, "duration", -1, self), PI * 1.3)
+		SpellLibrary.get_value(spell, "duration", -1, self))
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 ## Surcharge toutes les tours du joueur. Sans tour posée : pas de cast, pas de cooldown.

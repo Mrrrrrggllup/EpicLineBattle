@@ -176,21 +176,21 @@ func _rpc_zone(parent_path: NodePath, mode: int, pos: Vector2, radius: float, du
 
 # --- Muraille (ulti Fortify) : posée à l'identique chez tous ---
 
-func wall(parent: Node, pos: Vector2, radius: float, duration: float, arc_span: float) -> void:
-	_spawn_wall(parent, pos, radius, duration, arc_span)
+## radius = distance devant la base (mur droit sur toute la hauteur de la ligne).
+func wall(parent: Node, pos: Vector2, radius: float, duration: float) -> void:
+	_spawn_wall(parent, pos, radius, duration)
 	if _broadcast():
-		_rpc_wall.rpc(parent.get_path(), pos, radius, duration, arc_span)
+		_rpc_wall.rpc(parent.get_path(), pos, radius, duration)
 
-func _spawn_wall(parent: Node, pos: Vector2, radius: float, duration: float, arc_span: float) -> void:
+func _spawn_wall(parent: Node, pos: Vector2, radius: float, duration: float) -> void:
 	var w := Wall.new()
 	w.radius = radius
 	w.duration = duration
-	w.arc_span = arc_span
 	w.global_position = pos
 	parent.add_child(w)
 
 @rpc("authority", "reliable")
-func _rpc_wall(parent_path: NodePath, pos: Vector2, radius: float, duration: float, arc_span: float) -> void:
+func _rpc_wall(parent_path: NodePath, pos: Vector2, radius: float, duration: float) -> void:
 	var parent := get_node_or_null(parent_path)
 	if parent:
-		_spawn_wall(parent, pos, radius, duration, arc_span)
+		_spawn_wall(parent, pos, radius, duration)

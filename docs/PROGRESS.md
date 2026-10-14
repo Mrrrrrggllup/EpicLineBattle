@@ -2042,7 +2042,11 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
       d'étourdissement (remplacent 💫). ✅ 2e passe (à valider) : gerbes de glace (Slow
       Field, givre), Rayon Ardent (cristal recoloré en feu), sphère de protection,
       colonne de lumière à la réapparition, Muraille en pierre, icônes de statut
-      au-dessus des unités, socles, icônes de touches dans la barre de sorts. Originaux `assets/sprites/effects/` supprimés.
+      au-dessus des unités, socles, icônes de touches dans la barre de sorts.
+      Retours du mini-test (2026-10-14, à valider) : héros dessiné au-dessus des tours et
+      des monstres + contour à la couleur de l'équipe ; réapparition = colonne de
+      lumière courte, translucide, attachée au héros ; Muraille = mur droit devant le
+      château ; curseur personnalisé (main pointeur). Originaux `assets/sprites/effects/` supprimés.
       Aussi : HUD en blocs (vague + améliorations / bases / or + familles), feu au sol
       en petites flammèches, soin visible sur la base, stats du héros retirées de la
       barre de sorts, pause pendant le choix de sort en solo.

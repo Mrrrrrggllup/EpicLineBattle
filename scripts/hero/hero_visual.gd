@@ -9,6 +9,9 @@ var _hurt_timer := 0.0
 var _last_flip := false
 
 const HURT_LOCK := 0.3
+const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
+## Contour à la couleur de l'équipe : 4 silhouettes décalées d'1 texel derrière le sprite
+var _outlines: Array[AnimatedSprite2D] = []
 const ANIM_FPS: Dictionary = {
 	&"idle": 8.0, &"run": 10.0, &"attack": 12.0, &"hurt": 14.0, &"death": 8.0
 }
@@ -70,9 +73,41 @@ func _load_sheet(arch: HeroArchetype) -> void:
 	_anim.scale = Vector2(s, s)
 	_anim.play(&"idle")
 
+## Contour du héros (couleur de l'équipe), posé par Hero une fois son équipe connue.
+func set_outline(color: Color) -> void:
+	for o in _outlines:
+		o.queue_free()
+	_outlines.clear()
+	var mat := ShaderMaterial.new()
+	mat.shader = OUTLINE_SHADER
+	mat.set_shader_parameter("outline_color", color)
+	for offset in [Vector2(-1.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0), Vector2(0.0, 1.0)]:
+		var o := AnimatedSprite2D.new()
+		o.material = mat
+		o.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		o.set_meta(&"offset", offset)
+		add_child(o)
+		move_child(o, 0)  # derrière le sprite du héros
+		_outlines.append(o)
+	_sync_outline()
+
+## Les silhouettes suivent l'animation, l'image, le sens et la taille du sprite.
+func _sync_outline() -> void:
+	for o in _outlines:
+		if o.sprite_frames != _anim.sprite_frames:
+			o.sprite_frames = _anim.sprite_frames
+		o.scale = _anim.scale
+		o.position = _anim.position + (o.get_meta(&"offset") as Vector2) * absf(_anim.scale.x)
+		o.flip_h = _anim.flip_h
+		o.visible = _anim.visible
+		if _anim.sprite_frames and o.animation != _anim.animation:
+			o.animation = _anim.animation
+		o.frame = _anim.frame
+
 func _process(delta: float) -> void:
 	if _hero == null:
 		return
+	_sync_outline()  # état de l'image précédente : décalage invisible
 	if _hero_visual:
 		# flash (modulate) × teinte de statut (self_modulate), cf. hero._update_status_visuals
 		_anim.modulate = _hero_visual.modulate * _hero_visual.self_modulate

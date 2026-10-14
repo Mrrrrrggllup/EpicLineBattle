@@ -565,12 +565,14 @@ Règles générales :
 - **cast_range :** `0.0` (toujours devant la base de sa lane)
 - **base_values :**
   - `duration` : 10.0
-  - `wall_radius` : 200.0 — **fixe** (rayon de l'arc autour de la base)
+  - `wall_radius` : 200.0 — **fixe** (distance du mur devant la base)
   - `cooldown` : 70.0 — **fixe**
-- **Notes :** `Wall` (StaticBody2D, layer 5 `wall`) : arc de ~234° centré sur la base,
-  ouvert côté base. Bloque physiquement tous les monstres (ajouté au `collision_mask` des
-  `BaseUnit`) ; le héros passe à travers. Pas de PV pour l'instant (évolution : murs
-  attaquables). Les monstres déjà à l'intérieur de l'arc ne sont pas repoussés.
+- **Notes :** `Wall` (StaticBody2D, layer 5 `wall`) : mur **droit** à `wall_radius` px
+  devant la base (côté portail), sur toute la hauteur de la ligne (2026-10-14 : avant, un
+  arc autour de la base, peu lisible). Briques de pierre Kenney Tiny Town. Bloque
+  physiquement tous les monstres (ajouté au `collision_mask` des `BaseUnit`) ; le
+  héros passe à travers. Pas de PV pour l'instant (évolution : murs attaquables). Les
+  monstres déjà passés entre le mur et la base ne sont pas repoussés.
 
 ---
 

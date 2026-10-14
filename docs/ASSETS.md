@@ -178,7 +178,10 @@ longs pour git) ont été supprimés le 2026-10-14 après la copie. CodeManu : *
   `scripts/fx/status_icons.gd`) — ralenti, bouclier, silence, provoqué, attaque
   affaiblie, vulnérable, buffs de dégâts / vitesse, vol de vie. Au-dessus des héros et
   des monstres (statuts des monstres transmis par `net_status_flags`).
-- **Muraille** : blocs de pierre Kenney Tiny Dungeon (tuiles 4,3 et 4,2) le long de l'arc.
+- **Muraille** : mur droit devant le château, briques Kenney Tiny Town (tuile 6,10,
+  créneaux 6,8 aux bouts) — remplace l'arc de blocs Tiny Dungeon (peu lisible).
+- **Curseur** : main pointeur brune du RPG Asset Pack 2 (planche x1, région 157,19 15×14),
+  agrandie ×2 (GameSettings._apply_cursor).
 - **Socles** : Foozle `Character underlay` (bleu = équipe 1, rouge = équipe 2 et monstres).
 - **Barre de sorts** : icônes de touches Kenney Input Prompts dans le coin des cases.
 

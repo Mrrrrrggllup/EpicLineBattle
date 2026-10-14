@@ -27,6 +27,26 @@ func _ready() -> void:
 	apply_volume()
 	if fullscreen:
 		apply_fullscreen()
+	_apply_cursor()
+
+## Curseur du jeu : main pointeur brune (RPG Asset Pack 2, planche x1, 15×14 px)
+## agrandie ×2 sans lissage ; point actif au bout de l'index.
+const CURSOR_SHEET: Texture2D = preload("res://assets/third_party/rpg_asset_pack_2/Assets 2(Scale x1)-No-BG.png")
+const CURSOR_REGION := Rect2i(157, 19, 15, 14)
+const CURSOR_SCALE: int = 2
+const CURSOR_HOTSPOT := Vector2(5.0, 1.0)
+
+func _apply_cursor() -> void:
+	var sheet := CURSOR_SHEET.get_image()
+	if sheet == null:
+		return
+	if sheet.is_compressed():
+		sheet.decompress()
+	var img := sheet.get_region(CURSOR_REGION)
+	img.resize(img.get_width() * CURSOR_SCALE, img.get_height() * CURSOR_SCALE, Image.INTERPOLATE_NEAREST)
+	var tex := ImageTexture.create_from_image(img)
+	for shape in [Input.CURSOR_ARROW, Input.CURSOR_POINTING_HAND]:
+		Input.set_custom_mouse_cursor(tex, shape, CURSOR_HOTSPOT)
 
 func save_smartcast(value: bool) -> void:
 	smartcast = value

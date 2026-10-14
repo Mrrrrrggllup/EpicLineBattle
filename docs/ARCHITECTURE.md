@@ -67,6 +67,11 @@ librement sur le terrain pour les intercepter.
   d'une entrée de `LIBRARY` = palette imposée par `shaders/color_ramp` (`RAMPS` : fire,
   ice, holy). `make_underlay(blue, scale)` : socle Foozle sous héros / monstres (placé en
   premier enfant, pas de z_index négatif).
+- **Lisibilité du héros** : `z_index = 1` (au-dessus des monstres et des tours de sa
+  ligne) ; contour à la couleur de l'équipe = 4 silhouettes (`shaders/outline`)
+  décalées d'1 texel derrière le sprite, synchronisées par `HeroVisual.set_outline` /
+  `_sync_outline` (un contour calculé par lecture des texels voisins ne marche pas sur
+  les images découpées avec le rendu Compatibilité).
 - **StatusIcons** (`scripts/fx/status_icons.gd`) : rangée d'icônes 16 px (RPG Asset
   Pack 2) au-dessus d'un héros (statuts via `status_manager`, synchronisés) ou d'un
   monstre (`net_status_flags` : slow, shield, damage_buff, vulnerable, taunt,

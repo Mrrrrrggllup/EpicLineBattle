@@ -47,7 +47,7 @@ const LIBRARY: Dictionary = {
 	# Shader Cylinder 64x96 (1re ligne, numéros d'image effacés, 20 images/s) ; 5e valeur
 	# = palette imposée par le shader color_ramp (le pack fait tourner ses couleurs)
 	&"ray_crystal": ["shader_cylinder/ray_crystal.png", Vector2i(64, 96), 40, 20.0, &"fire"],
-	&"light_column": ["shader_cylinder/light_column.png", Vector2i(64, 96), 40, 20.0, &"holy"],
+	&"light_column": ["shader_cylinder/light_column.png", Vector2i(64, 96), 40, 45.0, &"holy"],
 	&"ice_burst_a": ["shader_cylinder/ice_burst_a.png", Vector2i(64, 96), 40, 20.0, &"ice"],
 	&"ice_burst_b": ["shader_cylinder/ice_burst_b.png", Vector2i(64, 96), 40, 20.0, &"ice"],
 	&"ice_burst_c": ["shader_cylinder/ice_burst_c.png", Vector2i(64, 96), 40, 20.0, &"ice"],
@@ -55,6 +55,8 @@ const LIBRARY: Dictionary = {
 }
 
 static var _frames_cache: Dictionary = {}
+## Opacité par défaut de certains effets (trop couvrants à 100 %)
+const ALPHA: Dictionary = {&"light_column": 0.35}
 
 const COLOR_RAMP_SHADER: Shader = preload("res://shaders/color_ramp.gdshader")
 ## Palettes du shader color_ramp : [sombre, moyen, clair, cœur]
@@ -127,6 +129,7 @@ static func _make(id: StringName, looping: bool, scale: float, crop_top: float =
 	var data: Array = LIBRARY[id]
 	if data.size() > 4:
 		s.material = ramp_material(data[4])
+	s.modulate.a = ALPHA.get(id, 1.0)
 	return s
 
 ## Effet joué une fois à une position monde, puis supprimé.
