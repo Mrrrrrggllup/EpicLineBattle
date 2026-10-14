@@ -14,6 +14,11 @@
 - **Tiny Town / Tiny Dungeon, UI Pack Pixel Adventure, Input Prompts** — Kenney (CC0) —
   décor des lignes, menus, touches à l'écran. https://kenney.nl/
 
+## Contenu généré par IA
+
+- **Icônes des sorts** — générées avec **Claude** (Anthropic), assistant IA. Une partie
+  du code et des textes du jeu a également été réalisée avec l'aide de Claude.
+
 ## Polices
 
 - **Pixelify Sans** — The Pixelify Sans Project Authors (Stefie Justprince) — textes des

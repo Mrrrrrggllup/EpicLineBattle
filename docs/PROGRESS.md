@@ -2018,14 +2018,24 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
         accroche, forces / faiblesses (`strengths` / `weaknesses` des archétypes,
         `docs/STATS.md` § Présentation) ; stats chiffrées dans l'infobulle « ? ».
       - ✅ (à valider) **Draft** : cartes de famille (couleur, rôle, icônes des sorts, coche).
-      - Reste : salon multijoueur, menu principal.
-   1b. **Écran titre** (avec le menu principal) :
-      - case **Crédits** : tous les créateurs des packs (`CREDITS.md`), même quand la
-        licence ne l'impose pas ;
-      - case **Glossaire** : spellbook consultable (familles, sorts, ultis, valeurs par
-        rang), description des monstres (neutres, roster envoyable, types / traits,
-        améliorations de vagues), archétypes de héros — généré depuis les données du jeu
-        (SpellLibrary, MonsterRoster, HeroLibrary) pour rester à jour.
+      - Reste : salon multijoueur, habillage visuel du menu principal.
+   1b. **Menu principal — structure (✅ 2026-10-14, à valider)** : Solo (Didacticiel
+      barré « Coming soon », Bac à sable, Survie) · Multijoueur local (Coop, Versus) ·
+      Multijoueur · Grimoire (Bestiaire, Sorts, Héros) · Options · Crédits · Quitter ;
+      navigation manette, Échap / B = retour. Options : + cercle de portée, flèche de
+      cible (actifs par défaut, aussi dans le menu Échap), plein écran, aide des
+      contrôles (icônes Input Prompts), remappage barré « Coming soon ». Crédits :
+      CREDITS.md + licence Godot (obligatoire). Captures : `docs/previews/menu_*.png`.
+      **Reste** :
+      - **Grimoire** à remplir, généré depuis les données du jeu pour rester à jour :
+        Sorts (familles, sorts, ultis, valeurs par rang — SpellLibrary), Bestiaire
+        (neutres, roster envoyable, types T2 / traits T3, améliorations de vagues —
+        MonsterRoster / WaveUpgrades), Héros (HeroLibrary) ;
+      - habillage visuel (fond animé Foozle, logo) ;
+      - **Didacticiel** (règles du jeu) ; **remappage des touches**.
+   1c. **Effets de sorts et de combat** (demandé 2026-10-14) : feu au sol (Puits de
+      Feu), givre (Slow Field, Frappes Givrantes, Tour de Givre), attaques plus
+      propres ; icônes d'effets (statuts) — cf. point 2.
    2. **Petits éléments d'interface en jeu** :
       - icônes de statut à la place de l'emoji 💫 (stun), + slow / bouclier :
         RPG Asset Pack 2 (`rpg_asset_pack_2`, ~16 icônes d'état) ;

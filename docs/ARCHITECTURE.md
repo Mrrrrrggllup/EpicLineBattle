@@ -241,15 +241,35 @@ librement sur le terrain pour les intercepter.
       les effets passifs du héros après chaque changement.
 
 ## Scènes
-- `scenes/main_menu/main_menu.tscn` : écran de démarrage (scène par défaut).
-  Fond sombre (#0D0D0D), titre 64px, sous-titre, 6 boutons (280×52, styles
-  `StyleBoxFlat` appliqués en GDScript). "Solo", "Survie" et "Split Screen" actifs ;
-  "Multijoueur" désactivé. `ContentBox` 640px de large (élargi pour contenir le titre
-  64px sans débordement). `OptionsOverlay` (Control, caché par défaut) : popup Options
-  avec 2 sliders + section contrôles statique.
-  `scripts/main_menu/main_menu.gd` gère la navigation (`SceneManager.goto()`),
-  le volume (`AudioServer` + `ConfigFile user://settings.cfg`) et les styles.
-  Bouton "Survie" → `SceneManager.goto("survival")`.
+- `scenes/main_menu/main_menu.tscn` : écran de démarrage (scène par défaut), racine
+  seule ; tout est construit en code par `scripts/main_menu/main_menu.gd` (thème
+  `MenuTheme`). Pages dans un panneau parchemin, une seule visible :
+  - accueil : Solo · Multijoueur local · Multijoueur (`lobby`) · Grimoire · Options ·
+    Crédits · Quitter ;
+  - Solo : Didacticiel (barré « Coming soon »), Bac à sable (`solo`), Survie (`survival`) ;
+  - Multijoueur local : Coop (`coop`, même ligne), Versus (`splitscreen`) ;
+  - Grimoire : Bestiaire, Sorts, Héros (pages encore vides) ;
+  - Options (`MenuWidgets.build_options`) → Contrôles (`MenuWidgets.build_controls`) ;
+  - Crédits (`MenuWidgets.build_credits` : CREDITS.md + licence Godot).
+  Fond animé : `scripts/main_menu/menu_backdrop.gd` (calque -1), une ligne « vivante »
+  purement visuelle — `LaneDecor`, `SpawnPortal`, château Stone Castle (drapeau d'équipe),
+  monstres HAS qui marchent du portail au Nexus, Tank + Distance qui les arrêtent (faux
+  combat local, aucune logique de partie) ; `CanvasModulate` + `shaders/menu_vignette`.
+  Titre fixe en haut, panneau centré dans l'espace restant.
+  Navigation souris / clavier / manette par le focus ; `ui_cancel` (Échap / B) = page
+  précédente (`_parent_page`), focus rendu au bouton d'origine (`_return_focus`) ;
+  pages longues défilées par `ui_up` / `ui_down` (`_scrolls`).
+- `scripts/ui/menu_widgets.gd` (`MenuWidgets`, statique) : briques partagées par le
+  menu principal et le menu Échap — `coming_soon(button)` (bouton désactivé + banderole
+  rouge en biais), `build_options()` (volumes, smartcast, cercle de portée, flèche de
+  cible, plein écran, Contrôles, remappage barré), `build_controls()` (2 colonnes sur
+  bois, icônes Kenney Input Prompts ; lettres de déplacement selon la disposition du
+  clavier via `keyboard_get_keycode_from_physical`), `build_credits()` (lit
+  `res://CREDITS.md` — inclus à l'export par `include_filter` — puis
+  `Engine.get_license_text()` / `get_copyright_info()`).
+- `GameSettings` : `show_range_ring`, `show_target_marker` (actifs par défaut, lus à
+  chaque image par `hero._update_attack_feedback`), `fullscreen` ; section `display`
+  de `user://settings.cfg`.
 ### Modèle "une ligne par équipe" (Phase 22)
 Chaque **équipe** défend **une ligne** avec **tous ses héros** (2v2 : 2 lignes de 2
 héros ; 4v4 prévu avec 2 sous-lanes par ligne). Les monstres envoyés vont dans la
@@ -847,6 +867,12 @@ regardée, zoom molette / croix, bascule Espace / R3 vers la ligne adverse.
 Zoom initial = largeur de la vue / `VIEW_WORLD_WIDTH` (1280) : zoom 1 en solo (1280×720)
 comme en splitscreen (1280×360). La ligne (1600×450 depuis le test n°1) est plus
 grande que la vue : la caméra suit le héros, bornée à la ligne.
+
+**Étirement de la fenêtre (2026-10-14)** : `display/window/stretch/mode = canvas_items`,
+`aspect = expand`. Tout le jeu raisonne en 1280×720 logiques (720 de haut minimum) et
+l'affichage est agrandi pour remplir la fenêtre (plein écran, fenêtre redimensionnée) :
+interface, ligne et écran partagé grandissent ensemble. En format plus large que 16:9, la
+largeur logique s'étend (ex. 1299×720 en 1920×1064) — le zoom (largeur / 1280) suit.
 
 ### Minimap
 `scenes/ui/minimap.tscn` + `scripts/ui/minimap.gd` (CanvasLayer, layer=5) +

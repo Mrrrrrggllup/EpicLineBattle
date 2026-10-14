@@ -228,10 +228,11 @@ func _update_range_ring() -> void:
 
 func _update_attack_feedback() -> void:
 	var target: Node2D = null if is_dead else _pick_attack_target()
-	_range_ring.visible = not is_dead
+	# Options (menu principal / Échap) : chaque aide peut être masquée, effet immédiat
+	_range_ring.visible = not is_dead and GameSettings.show_range_ring
 	_range_ring.default_color.a = RING_ALPHA_ACTIVE if target else RING_ALPHA_IDLE
 	if is_instance_valid(_target_marker):
-		_target_marker.visible = target != null
+		_target_marker.visible = target != null and GameSettings.show_target_marker
 		if target:
 			_target_marker.global_position = target.global_position + Vector2(0.0, -30.0)
 

@@ -1,142 +1,214 @@
 extends Control
 
-@onready var button_solo: Button = $ContentBox/ButtonSolo
-@onready var button_survie: Button = $ContentBox/ButtonSurvie
-@onready var button_split: Button = $ContentBox/ButtonSplit
-@onready var button_multi: Button = $ContentBox/ButtonMulti
-@onready var button_options: Button = $ContentBox/ButtonOptions
-@onready var button_quit: Button = $ContentBox/ButtonQuit
-@onready var options_overlay: Control = $OptionsOverlay
-@onready var music_slider: HSlider = $OptionsOverlay/OptionsPanel/Margin/PanelVBox/MusicSlider
-@onready var sfx_slider: HSlider = $OptionsOverlay/OptionsPanel/Margin/PanelVBox/SFXSlider
-@onready var close_button: Button = $OptionsOverlay/OptionsPanel/Margin/PanelVBox/CloseButton
-@onready var _options_vbox: VBoxContainer = $OptionsOverlay/OptionsPanel/Margin/PanelVBox
+## Menu principal : pages et sous-menus construits en code (thème MenuTheme).
+##   Solo (Didacticiel, Bac à sable, Survie) · Multijoueur local (Coop, Versus) ·
+##   Multijoueur · Grimoire (Bestiaire, Sorts, Héros) · Options (+ Contrôles) ·
+##   Crédits · Quitter
+## Navigation souris, clavier et manette (focus) ; Échap / B = page précédente, avec le
+## focus rendu au bouton qui avait ouvert la page.
 
-var _smartcast_checkbox: CheckBox
+const MENU_BACKDROP_SCRIPT: GDScript = preload("res://scripts/main_menu/menu_backdrop.gd")
+const BUTTON_SIZE := Vector2(320.0, 50.0)
+const SCROLL_SPEED: float = 700.0
+
+var _frame: PanelContainer
+var _pages: Dictionary = {}        # nom -> VBoxContainer
+var _parent_page: Dictionary = {}  # nom -> page précédente ("" pour l'accueil)
+var _return_focus: Dictionary = {} # nom -> bouton à re-sélectionner en revenant
+var _scrolls: Dictionary = {}      # nom -> ScrollContainer (défilement manette / clavier)
+var _current: String = ""
 
 func _ready() -> void:
-	_style_active_button(button_solo)
-	_style_active_button(button_survie)
-	_style_active_button(button_split)
-	button_split.disabled = false
-	_style_active_button(button_options)
-	_style_active_button(button_quit)
-	_style_active_button(button_multi)
-	button_multi.disabled = false
-	button_multi.pressed.connect(func() -> void: SceneManager.goto("lobby"))
-	_style_active_button(close_button)
 	# Retour au menu = fin de toute session réseau ; message éventuel (ex. hôte parti)
 	if Network.is_online():
 		Network.leave()
+	_build()
+	_show("main")
+
+func _process(delta: float) -> void:
+	# Pages longues (crédits, grimoire) : défilement à la croix / au stick / aux flèches
+	var scroll: ScrollContainer = _scrolls.get(_current)
+	if scroll:
+		var axis := Input.get_axis("ui_up", "ui_down")
+		if absf(axis) > 0.2:
+			scroll.scroll_vertical += int(axis * SCROLL_SPEED * delta)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and _current != "main":
+		_go_back()
+		get_viewport().set_input_as_handled()
+
+# --- Construction ---
+
+func _build() -> void:
+	# Fond animé : une ligne de jeu vivante, sous le menu (calque -1)
+	var backdrop_layer := CanvasLayer.new()
+	backdrop_layer.layer = -1
+	add_child(backdrop_layer)
+	backdrop_layer.add_child(MENU_BACKDROP_SCRIPT.new())
+	# Titre fixe en haut ; panneau centré entre le titre et la rangée d'arbres du bas du
+	# décor (96 px en 720 de haut). Une page trop haute déborde vers le bas, jamais sur
+	# le titre (espaceurs extensibles plutôt qu'un CenterContainer).
+	var column := VBoxContainer.new()
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.offset_top = 12.0
+	column.offset_bottom = -96.0
+	column.add_theme_constant_override("separation", 0)
+	MenuTheme.apply(column)
+	add_child(column)
+
+	var title := Label.new()
+	title.text = "EPIC LINE BATTLE"
+	title.theme_type_variation = &"LightLabel"
+	title.add_theme_font_override("font", MenuTheme.title_font())
+	title.add_theme_font_size_override("font_size", 80)
+	title.add_theme_constant_override("outline_size", 12)
+	title.add_theme_color_override("font_outline_color", Color(0.18, 0.09, 0.04))
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.6))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 6)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "alpha v0.1"
+	subtitle.theme_type_variation = &"LightLabel"
+	subtitle.add_theme_color_override("font_color", Color(0.85, 0.78, 0.65))
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(subtitle)
 	if Network.pending_message != "":
 		var msg := Label.new()
 		msg.text = Network.pending_message
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		msg.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
-		button_solo.get_parent().add_child(msg)
-		button_solo.get_parent().move_child(msg, button_solo.get_index())
+		column.add_child(msg)
 		Network.pending_message = ""
 
-	button_solo.pressed.connect(_on_solo_pressed)
-	button_survie.pressed.connect(_on_survie_pressed)
-	button_split.pressed.connect(_on_split_pressed)
-	# Coop local (Phase 22) : 2 joueurs (clavier + manette) sur la MÊME ligne —
-	# permet de tester le 2v2 (ligne partagée) sur un seul PC.
-	var button_coop := Button.new()
-	button_coop.text = "Coop local (2 joueurs)"
-	button_coop.custom_minimum_size = button_split.custom_minimum_size
-	_style_active_button(button_coop)
-	button_split.get_parent().add_child(button_coop)
-	button_split.get_parent().move_child(button_coop, button_split.get_index() + 1)
-	button_coop.pressed.connect(func() -> void: SceneManager.goto("coop"))
-	button_options.pressed.connect(_on_options_pressed)
-	button_quit.pressed.connect(_on_quit_pressed)
-	music_slider.value_changed.connect(_on_music_changed)
-	sfx_slider.value_changed.connect(_on_sfx_changed)
-	close_button.pressed.connect(_on_close_pressed)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0.0, 14.0)
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(gap)
+	_frame = PanelContainer.new()
+	_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(_frame)
+	var gap_bottom := Control.new()
+	gap_bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(gap_bottom)
 
-	_smartcast_checkbox = CheckBox.new()
-	_smartcast_checkbox.text = "Smartcast (sorts de zone posés directement)"
-	_smartcast_checkbox.button_pressed = GameSettings.smartcast
-	_smartcast_checkbox.toggled.connect(_on_smartcast_toggled)
-	_options_vbox.add_child(_smartcast_checkbox)
-	_options_vbox.move_child(_smartcast_checkbox, close_button.get_index())
+	var main := _page("main", "", "")
+	_button(main, "Solo", _open.bind("solo"))
+	_button(main, "Multijoueur local", _open.bind("local"))
+	_button(main, "Multijoueur", func() -> void: SceneManager.goto("lobby"))
+	_button(main, "Grimoire", _open.bind("grimoire"))
+	_button(main, "Options", _open.bind("options"))
+	_button(main, "Crédits", _open.bind("credits"))
+	_button(main, "Quitter", func() -> void: get_tree().quit())
 
-	_load_settings()
+	var solo := _page("solo", "Solo", "main")
+	MenuWidgets.coming_soon(_button(solo, "Didacticiel", func() -> void: pass))
+	_button(solo, "Bac à sable", func() -> void: SceneManager.goto("solo"))
+	_button(solo, "Survie", func() -> void: SceneManager.goto("survival"))
+	_back_button(solo)
 
-func _on_solo_pressed() -> void:
-	SceneManager.goto("solo")
+	var local := _page("local", "Multijoueur local", "main")
+	_button(local, "Coop  (même ligne)", func() -> void: SceneManager.goto("coop"))
+	_button(local, "Versus  (écran partagé)", func() -> void: SceneManager.goto("splitscreen"))
+	_hint(local, "Clavier / souris + manette, sur le même écran.")
+	_back_button(local)
 
-func _on_survie_pressed() -> void:
-	SceneManager.goto("survival")
+	var grimoire := _page("grimoire", "Grimoire", "main")
+	_button(grimoire, "Bestiaire", _open.bind("bestiary"))
+	_button(grimoire, "Sorts", _open.bind("spells"))
+	_button(grimoire, "Héros", _open.bind("heroes"))
+	_back_button(grimoire)
+	for entry in [["bestiary", "Bestiaire"], ["spells", "Sorts"], ["heroes", "Héros"]]:
+		var page := _page(entry[0], entry[1], "grimoire")
+		_hint(page, "Contenu en préparation.")
+		_back_button(page)
 
-func _on_split_pressed() -> void:
-	SceneManager.goto("splitscreen")
+	var options := _page("options", "Options", "main")
+	MenuWidgets.build_options(options, _open.bind("controls"))
+	_back_button(options)
 
-func _on_options_pressed() -> void:
-	options_overlay.visible = true
+	var controls := _page("controls", "Contrôles", "options")
+	controls.add_child(MenuWidgets.build_controls())
+	_back_button(controls)
 
-func _on_close_pressed() -> void:
-	options_overlay.visible = false
+	var credits := _page("credits", "Crédits", "main")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(800.0, 380.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(MenuWidgets.build_credits())
+	credits.add_child(scroll)
+	_scrolls["credits"] = scroll
+	_back_button(credits)
 
-func _on_quit_pressed() -> void:
-	get_tree().quit()
+func _page(page_name: String, title: String, parent: String) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	page.visible = false
+	if title != "":
+		var label := Label.new()
+		label.text = title
+		label.theme_type_variation = &"TitleBanner"
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		page.add_child(label)
+	_frame.add_child(page)
+	_pages[page_name] = page
+	_parent_page[page_name] = parent
+	return page
 
-# Réglages : GameSettings (partagés avec le menu Échap, enregistrés à chaque changement
-# sans effacer les autres sections du fichier — avant, le pseudo / l'IP du salon et le
-# smartcast étaient perdus en fermant les options)
-func _on_music_changed(value: float) -> void:
-	GameSettings.set_music_volume(value)
+func _button(page: Control, text: String, callback: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = BUTTON_SIZE
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(callback)
+	page.add_child(b)
+	return b
 
-func _on_sfx_changed(value: float) -> void:
-	GameSettings.set_sfx_volume(value)
+func _back_button(page: Control) -> void:
+	var b := _button(page, "Retour", _go_back)
+	b.add_theme_color_override("font_color", MenuTheme.TEXT_MUTED)
 
-func _on_smartcast_toggled(toggled_on: bool) -> void:
-	GameSettings.save_smartcast(toggled_on)
+func _hint(page: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color", MenuTheme.TEXT_MUTED)
+	page.add_child(l)
 
-func _load_settings() -> void:
-	music_slider.set_value_no_signal(GameSettings.music_volume)
-	sfx_slider.set_value_no_signal(GameSettings.sfx_volume)
+# --- Navigation ---
 
-func _style_active_button(btn: Button) -> void:
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.102, 0.102, 0.18, 1)
-	normal.border_color = Color(0.227, 0.227, 0.361, 1)
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(6)
-	normal.content_margin_left = 12.0
-	normal.content_margin_right = 12.0
+func _open(page_name: String) -> void:
+	_return_focus[page_name] = get_viewport().gui_get_focus_owner()
+	_show(page_name)
 
-	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(0.145, 0.145, 0.271, 1)
-	hover.border_color = Color(0.416, 0.416, 0.675, 1)
-	hover.set_border_width_all(1)
-	hover.set_corner_radius_all(6)
-	hover.content_margin_left = 12.0
-	hover.content_margin_right = 12.0
+func _go_back() -> void:
+	var from := _current
+	var parent: String = _parent_page.get(from, "main")
+	_show(parent if parent != "" else "main")
+	var back_to: Control = _return_focus.get(from)
+	if is_instance_valid(back_to) and back_to.is_visible_in_tree():
+		back_to.grab_focus()
 
-	var pressed_sb := StyleBoxFlat.new()
-	pressed_sb.bg_color = Color(0.08, 0.08, 0.14, 1)
-	pressed_sb.border_color = Color(0.416, 0.416, 0.675, 1)
-	pressed_sb.set_border_width_all(1)
-	pressed_sb.set_corner_radius_all(6)
-	pressed_sb.content_margin_left = 12.0
-	pressed_sb.content_margin_right = 12.0
+func _show(page_name: String) -> void:
+	_current = page_name
+	for p in _pages:
+		_pages[p].visible = p == page_name
+	var scroll: ScrollContainer = _scrolls.get(page_name)
+	if scroll:
+		scroll.scroll_vertical = 0
+	var first := _first_focusable(_pages[page_name])
+	if first:
+		first.grab_focus()
 
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", pressed_sb)
-	btn.add_theme_stylebox_override("focus", normal)
-	btn.add_theme_color_override("font_color", Color.WHITE)
-
-func _style_disabled_button(btn: Button) -> void:
-	var dis := StyleBoxFlat.new()
-	dis.bg_color = Color(0.067, 0.067, 0.067, 1)
-	dis.border_color = Color(0.15, 0.15, 0.15, 1)
-	dis.set_border_width_all(1)
-	dis.set_corner_radius_all(6)
-	dis.content_margin_left = 12.0
-	dis.content_margin_right = 12.0
-
-	btn.add_theme_stylebox_override("disabled", dis)
-	btn.add_theme_color_override("font_disabled_color", Color(0.267, 0.267, 0.267, 1))
+func _first_focusable(node: Node) -> Control:
+	for child in node.get_children():
+		if child is Control and (child as Control).focus_mode == Control.FOCUS_ALL \
+				and (child as Control).visible and not (child is BaseButton and child.disabled):
+			return child
+		var inner := _first_focusable(child)
+		if inner:
+			return inner
+	return null

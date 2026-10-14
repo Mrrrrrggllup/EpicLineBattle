@@ -118,11 +118,18 @@ static func _build() -> Theme:
 		t.set_color(state, "Button", TEXT_COLOR)
 	t.set_color("font_disabled_color", "Button", Color(0.45, 0.4, 0.35, 0.8))
 	# Cases à cocher (cases rondes Kenney)
-	t.set_icon("checked", "CheckBox", load(DIR + "check_on.png"))
-	t.set_icon("unchecked", "CheckBox", load(DIR + "check_off.png"))
+	# Tous les états d'icône (le défaut de Godot gardait des icônes plus hautes et
+	# donnait des lignes de 56 px)
+	var on: Texture2D = load(DIR + "check_on.png")
+	var off: Texture2D = load(DIR + "check_off.png")
+	for icon in ["checked", "checked_disabled", "radio_checked", "radio_checked_disabled"]:
+		t.set_icon(icon, "CheckBox", on)
+	for icon in ["unchecked", "unchecked_disabled", "radio_unchecked", "radio_unchecked_disabled"]:
+		t.set_icon(icon, "CheckBox", off)
 	var empty := StyleBoxEmpty.new()
-	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+	for state in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
 		t.set_stylebox(state, "CheckBox", empty)
+	t.set_stylebox("focus", "CheckBox", focus)  # liseré doré visible à la manette
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(state, "CheckBox", TEXT_COLOR)
 	# Champs de texte (salon)

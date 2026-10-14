@@ -11,6 +11,7 @@ var heroes: Array = []
 
 var _main_box: VBoxContainer
 var _options_box: VBoxContainer
+var _controls_box: VBoxContainer
 var _confirm_box: VBoxContainer
 var _confirm_label: Label
 var _resume_button: Button
@@ -41,6 +42,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible:
 		if _main_box.visible:
 			close()
+		elif _controls_box.visible:
+			_show_box(_options_box)  # Échap dans les contrôles : retour aux options
 		else:
 			_show_box(_main_box)  # Échap dans un sous-menu : retour au menu
 	elif not _match_over and not _placement_pending():
@@ -90,27 +93,13 @@ func _build() -> void:
 	_button(_main_box, "Quitter la partie", _ask_quit)
 
 	_options_box = _box(holder, "Options")
-	var smartcast := CheckBox.new()
-	smartcast.text = "Smartcast (sorts de zone posés directement)"
-	smartcast.button_pressed = GameSettings.smartcast
-	smartcast.toggled.connect(GameSettings.save_smartcast)
-	_options_box.add_child(smartcast)
-	var volume_label := Label.new()
-	volume_label.text = "Volume"
-	_options_box.add_child(volume_label)
-	var volume := HSlider.new()
-	volume.min_value = 0.0
-	volume.max_value = 100.0
-	volume.step = 1.0
-	volume.custom_minimum_size = Vector2(320.0, 24.0)
-	volume.set_value_no_signal(GameSettings.music_volume)
-	volume.value_changed.connect(GameSettings.set_music_volume)
-	_options_box.add_child(volume)
-	var remap_hint := Label.new()
-	remap_hint.text = "(Remappage des touches : prévu plus tard)"
-	remap_hint.modulate = Color(1.0, 1.0, 1.0, 0.5)
-	_options_box.add_child(remap_hint)
+	# Mêmes réglages que le menu principal (GameSettings), effet immédiat en partie
+	MenuWidgets.build_options(_options_box, func() -> void: _show_box(_controls_box))
 	_button(_options_box, "Retour", func() -> void: _show_box(_main_box))
+
+	_controls_box = _box(holder, "Contrôles")
+	_controls_box.add_child(MenuWidgets.build_controls())
+	_button(_controls_box, "Retour", func() -> void: _show_box(_options_box))
 
 	_confirm_box = _box(holder, "Quitter la partie ?")
 	_confirm_label = Label.new()
@@ -142,7 +131,7 @@ func _button(parent: Control, text: String, callback: Callable) -> Button:
 	return b
 
 func _show_box(box: VBoxContainer) -> void:
-	for b in [_main_box, _options_box, _confirm_box]:
+	for b in [_main_box, _options_box, _controls_box, _confirm_box]:
 		b.visible = b == box
 	# Focus sur le premier bouton : navigation à la manette (croix / A)
 	for child in box.get_children():
