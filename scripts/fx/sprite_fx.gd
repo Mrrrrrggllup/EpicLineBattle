@@ -57,6 +57,9 @@ const LIBRARY: Dictionary = {
 static var _frames_cache: Dictionary = {}
 ## Opacité par défaut de certains effets (trop couvrants à 100 %)
 const ALPHA: Dictionary = {&"light_column": 0.35}
+## Effets « au sol » (givre) : dessinés sous les unités — calque « GroundFx » de la ligne
+## quand il existe — comme les flammes du Puits de feu.
+const GROUND: Array[StringName] = [&"frost_sparkle", &"impact_frost"]
 
 const COLOR_RAMP_SHADER: Shader = preload("res://shaders/color_ramp.gdshader")
 ## Palettes du shader color_ramp : [sombre, moyen, clair, cœur]
@@ -116,16 +119,13 @@ static func frames(id: StringName, looping: bool, crop_top: float = 1.0) -> Spri
 	_frames_cache[key] = sf
 	return sf
 
-## Givre : une des trois gerbes de cristaux au hasard.
-static func ice_burst_id() -> StringName:
-	return [&"ice_burst_a", &"ice_burst_b", &"ice_burst_c"].pick_random()
-
 static func _make(id: StringName, looping: bool, scale: float, crop_top: float = 1.0) -> AnimatedSprite2D:
+	var ground := GROUND.has(id)
 	var s := AnimatedSprite2D.new()
 	s.sprite_frames = frames(id, looping, crop_top)
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = Vector2.ONE * scale
-	s.z_index = Z_INDEX
+	s.z_index = 0 if ground else Z_INDEX
 	var data: Array = LIBRARY[id]
 	if data.size() > 4:
 		s.material = ramp_material(data[4])
@@ -139,6 +139,8 @@ static func play(parent: Node, id: StringName, pos: Vector2, scale: float = DEFA
 		return null
 	var s := _make(id, false, scale)
 	s.rotation = rotation
+	if GROUND.has(id) and parent.has_node(^"GroundFx"):
+		parent = parent.get_node(^"GroundFx")
 	parent.add_child(s)
 	s.global_position = pos
 	s.animation_finished.connect(s.queue_free)

@@ -159,7 +159,7 @@ longs pour git) ont été supprimés le 2026-10-14 après la copie. CodeManu : *
 | Flash Heal, Soin de Masse | `heal` |
 | Vol de Vie | `absorb` |
 | Bouclier de Rétribution | `shield_electric` (CodeManu), `explosion` à la fin |
-| Frappes Givrantes, Tour de Givre | `impact_frost` |
+| Frappes Givrantes, Tour de Givre, Slow Field | `impact_frost`, `frost_sparkle` — au sol, sous les unités (`SpriteFx.GROUND`, calque `GroundFx` de la ligne) |
 | Météore / Mortier | `explosion_big` / `explosion_shell` |
 | Frénésie | `haste` ; Cri de Guerre, Colosse : `attack_up` ; Forteresse, Bastion : `defense_up` |
 | Ange Gardien | `light_burst` ; Appel de la Horde : `warp` ; Ruée vers l'Or : `coins` |
@@ -171,10 +171,10 @@ longs pour git) ont été supprimés le 2026-10-14 après la copie. CodeManu : *
   pas de revente ni de redistribution du pack. Crédit apprécié (fait dans CREDITS.md) : 6 animations de 40-48 images 64×96, 1re ligne seule, numéros
   d'image (imprimés en haut à gauche de chaque image) effacés à la copie. Le pack fait
   tourner sa palette au fil de l'animation : couleurs imposées par `shaders/color_ramp`
-  (palettes `SpriteFx.RAMPS` feu / glace / lumière). Usages : `ice_burst_a/b/c` (Slow
-  Field, Frappes Givrantes, Tour de Givre), `ward_sphere` (Forteresse, Ange Gardien),
+  (palettes `SpriteFx.RAMPS` feu / glace / lumière). Usages : `ward_sphere` (Forteresse, Ange Gardien),
   `light_column` (réapparition du héros), `ray_crystal` (Rayon Ardent : couché, étiré
-  sur la longueur, palette feu). Pack d'origine supprimé après copie (2026-10-14).
+  sur la longueur, palette feu). `ice_burst_a/b/c` restent dans la bibliothèque mais
+  ne sont plus utilisés (2026-10-14 : le givre doit rester au sol). Pack d'origine supprimé après copie (2026-10-14).
 - **Icônes de statut** : RPG Asset Pack 2, planche x1, icônes 16 px (`StatusIcons`,
   `scripts/fx/status_icons.gd`) — ralenti, bouclier, silence, provoqué, attaque
   affaiblie, vulnérable, buffs de dégâts / vitesse, vol de vie. Au-dessus des héros et

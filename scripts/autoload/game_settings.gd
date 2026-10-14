@@ -14,6 +14,10 @@ var sfx_volume: float = 100.0    # 0..100 (pas encore de sons d'effets)
 var show_range_ring: bool = true
 var show_target_marker: bool = true
 var fullscreen: bool = false
+## Didacticiel : cercle de portée et flèche de cible affichés quoi qu'il arrive (non enregistré)
+var force_attack_feedback: bool = false
+## Didacticiel terminé ou passé : plus proposé au premier lancement
+var tutorial_done: bool = false
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
@@ -24,6 +28,7 @@ func _ready() -> void:
 		show_range_ring = cfg.get_value("display", "show_range_ring", true)
 		show_target_marker = cfg.get_value("display", "show_target_marker", true)
 		fullscreen = cfg.get_value("display", "fullscreen", false)
+		tutorial_done = cfg.get_value("tutorial", "done", false)
 	apply_volume()
 	if fullscreen:
 		apply_fullscreen()
@@ -59,6 +64,10 @@ func set_show_range_ring(value: bool) -> void:
 func set_show_target_marker(value: bool) -> void:
 	show_target_marker = value
 	_save("display", "show_target_marker", value)
+
+func set_tutorial_done(value: bool) -> void:
+	tutorial_done = value
+	_save("tutorial", "done", value)
 
 func set_fullscreen(value: bool) -> void:
 	fullscreen = value

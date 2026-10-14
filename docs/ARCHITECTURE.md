@@ -272,7 +272,10 @@ librement sur le terrain pour les intercepter.
   `MenuTheme`). Pages dans un panneau parchemin, une seule visible :
   - accueil : Solo · Multijoueur local · Multijoueur (`lobby`) · Grimoire · Options ·
     Crédits · Quitter ;
-  - Solo : Didacticiel (barré « Coming soon »), Bac à sable (`solo`), Survie (`survival`) ;
+  - Solo : Didacticiel (`tutorial`), Bac à sable (`solo`), Survie (`survival`) ;
+  - « Bienvenue ! » (`welcome`) : montrée au démarrage tant que `GameSettings.tutorial_done`
+    est faux (une fois par session, `static var _welcome_asked`) — Faire le didacticiel /
+    Plus tard / Ne plus demander ;
   - Multijoueur local : Coop (`coop`, même ligne), Versus (`splitscreen`) ;
   - Grimoire : Bestiaire, Sorts, Héros — scripts/ui/grimoire.gd (Grimoire, statique),
     généré depuis les données (SpellLibrary, MonsterRoster, WaveUpgrades, constantes de
@@ -292,6 +295,25 @@ librement sur le terrain pour les intercepter.
   Navigation souris / clavier / manette par le focus ; `ui_cancel` (Échap / B) = page
   précédente (`_parent_page`), focus rendu au bouton d'origine (`_return_focus`) ;
   pages longues défilées par `ui_up` / `ui_down` (`_scrolls`).
+- **Didacticiel** (scénario : docs/TUTORIAL.md) — mode `tutorial` de `MatchConfig`
+  (`teams [[0],[1]]`, `local_players [0]`, `tutorial = true`) :
+  - `Match` coupe les vagues automatiques de la ligne (`WaveSpawner.auto_waves = false`)
+    et crée `scripts/tutorial/tutorial_director.gd` (`setup(view, lines)`).
+  - `TutorialDirector` (PROCESS_MODE_ALWAYS, pause le jeu lui-même) : coroutine `_run`
+    avec `_say` (bulles à faire défiler : clic / E / Entrée / A, jamais Espace),
+    `_objective` (bulle « À toi de jouer », laisse passer les clics) et `_wait`.
+    Placement des bulles : `bottom`, `top`, `low` (tout en bas, pour les écrans de choix).
+    Mise en valeur : `tutorial_highlight.gd` (cadre doré + flèche sur un Rect2 écran,
+    blocs du HUD via `HUD.get_block_rect("left"/"center"/"right")`) ; repère au sol :
+    `tutorial_marker.gd`. Icônes de touches `{move}`, `{wheel}`… selon le périphérique.
+  - Héros adverse = joueur 1 (Tank) retiré de l'arbre jusqu'à l'étape 12 ;
+    `hero.tutorial_passive` coupe ses auto-attaques à l'étape 14.
+  - Vagues scriptées : `WaveSpawner.start_scripted_wave(n)` ; fin → `_finish()` :
+    `GameSettings.set_tutorial_done(true)`, `enable_auto_waves()` sur la ligne du joueur,
+    garde adverse (auto-attaques seulement, niveau calé sur le joueur, n'envoie rien).
+  - Supports : `EventBus.monster_sent`, `hero.spell_cast(slot)`,
+    `GameSettings.force_attack_feedback` (cercle de portée + flèche forcés, non
+    sauvegardé), `SpellBook.get_level_up_choices` sans passifs en mode tutorial.
 - `scripts/ui/menu_widgets.gd` (`MenuWidgets`, statique) : briques partagées par le
   menu principal et le menu Échap — `coming_soon(button)` (bouton désactivé + banderole
   rouge en biais), `build_options()` (volumes, smartcast, cercle de portée, flèche de

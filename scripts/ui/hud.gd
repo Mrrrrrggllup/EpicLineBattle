@@ -27,6 +27,8 @@ var _own_base: Dictionary = {}
 var _enemy_base: Dictionary = {}
 var _versus_label: Label
 var _right_panel: PanelContainer
+var _left_panel: PanelContainer
+var _center_panel: PanelContainer
 var _gold_box: VBoxContainer
 var _gold_label: Label
 var _income_label: Label
@@ -77,6 +79,7 @@ func _build() -> void:
 	# Gauche : vague + état des améliorations
 	var left := _panel(root)
 	left.position = Vector2(MARGIN, MARGIN)
+	_left_panel = left
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 2)
 	left.add_child(lv)
@@ -90,6 +93,7 @@ func _build() -> void:
 
 	# Centre : bases
 	var center := _panel(root)
+	_center_panel = center
 	center.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	center.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	center.offset_top = MARGIN
@@ -187,6 +191,18 @@ func _set_team_color(widget: Dictionary, team_id: int) -> void:
 	var color := TeamState.color_of(team_id)
 	(widget["icon"].material as ShaderMaterial).set_shader_parameter("team_color", color)
 	(widget["fill"] as ColorRect).color = color
+
+## Rectangle (écran) d'un bloc : "left", "center", "right" — mis en valeur par le
+## didacticiel.
+func get_block_rect(block: String) -> Rect2:
+	match block:
+		"left":
+			return _left_panel.get_global_rect()
+		"center":
+			return _center_panel.get_global_rect()
+		"right":
+			return _right_panel.get_global_rect()
+	return Rect2()
 
 # --- Vagues ---
 

@@ -37,6 +37,9 @@ var draft_screen: Node = null
 var pending_levels: Array[int] = []
 var is_choice_active: bool = false
 var _viewing_enemy: bool = false
+## Vue de la ligne adverse : unité suivie par la caméra (didacticiel : le monstre envoyé)
+## au lieu du centre de la ligne.
+var camera_focus: Node2D = null
 var _enemy_view_overlay: CanvasLayer  # cadre rouge quand on regarde la ligne adverse
 var _wave_upgrade_ui: CanvasLayer = null
 # Tableau des scores en cours de partie : Alt (clavier) / L3 (manette) maintenu
@@ -219,6 +222,8 @@ func _update_camera(snap: bool) -> void:
 	var target := rect.get_center()
 	if line == own_line and is_instance_valid(hero) and not hero.is_dead:
 		target = hero.global_position
+	elif line != own_line and is_instance_valid(camera_focus) and line.is_ancestor_of(camera_focus):
+		target = camera_focus.global_position
 	# Bornée à la ligne : on ne voit pas au-delà quand la ligne est plus grande que la vue
 	var half := camera.get_viewport_rect().size / camera.zoom / 2.0
 	target.x = clampf(target.x, rect.position.x + half.x, rect.end.x - half.x) \

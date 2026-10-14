@@ -5,7 +5,7 @@ const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
 const LOBBY_SCENE: String = "res://scenes/network/lobby.tscn"
 
 ## Modes de jeu locaux → tous la même scène Match, configurée par une MatchConfig.
-const MATCH_MODES: Array[String] = ["solo", "survival", "splitscreen", "coop"]
+const MATCH_MODES: Array[String] = ["solo", "survival", "splitscreen", "coop", "tutorial"]
 
 func goto(scene_name: String) -> void:
 	if scene_name == "main_menu":

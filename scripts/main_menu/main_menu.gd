@@ -22,13 +22,19 @@ var _return_focus: Dictionary = {} # nom -> bouton à re-sélectionner en revena
 var _scrolls: Dictionary = {}      # nom -> ScrollContainer (défilement manette / clavier)
 var _current: String = ""
 var _header: Array[Control] = []  # titre + sous-titre
+static var _welcome_asked: bool = false  # proposition du didacticiel déjà faite cette session
 
 func _ready() -> void:
 	# Retour au menu = fin de toute session réseau ; message éventuel (ex. hôte parti)
 	if Network.is_online():
 		Network.leave()
 	_build()
-	_show("main")
+	# Premier lancement : proposer le didacticiel (une fois par session au plus)
+	if not GameSettings.tutorial_done and not _welcome_asked:
+		_welcome_asked = true
+		_show("welcome")
+	else:
+		_show("main")
 
 func _process(delta: float) -> void:
 	# Pages longues (crédits, grimoire) : défilement à la croix / au stick / aux flèches
@@ -110,8 +116,16 @@ func _build() -> void:
 	_button(main, "Crédits", _open.bind("credits"))
 	_button(main, "Quitter", func() -> void: get_tree().quit())
 
+	var welcome := _page("welcome", "Bienvenue !", "main")
+	_hint(welcome, "Première partie ? Le didacticiel t'apprend l'essentiel en quelques minutes.")
+	_button(welcome, "Faire le didacticiel", func() -> void: SceneManager.goto("tutorial"))
+	_button(welcome, "Plus tard", func() -> void: _show("main"))
+	_button(welcome, "Ne plus demander", func() -> void:
+		GameSettings.set_tutorial_done(true)
+		_show("main"))
+
 	var solo := _page("solo", "Solo", "main")
-	MenuWidgets.coming_soon(_button(solo, "Didacticiel", func() -> void: pass))
+	_button(solo, "Didacticiel", func() -> void: SceneManager.goto("tutorial"))
 	_button(solo, "Bac à sable", func() -> void: SceneManager.goto("solo"))
 	_button(solo, "Survie", func() -> void: SceneManager.goto("survival"))
 	_back_button(solo)

@@ -11,12 +11,12 @@ var tick_interval: float = 1.0
 var caster_player_id: int = -1
 var target_groups: Array[StringName] = []
 var zone_color: Color = Color(0.3, 0.6, 1.0, 0.3)
-## Habillage animé (SpriteFx) : &"fire" (flammes), &"frost" (éclats de givre),
+## Habillage animé (SpriteFx) : &"fire" (tapis de flammes), &"frost" (éclats de givre au sol),
 ## &"stun" (petits éclairs), &"heal" (cœurs) ; vide = disque coloré seul. Purement
 ## visuel, joué localement sur chaque PC (la copie réseau reçoit le même fx_kind).
 var fx_kind: StringName = &""
 
-const FX_INTERVAL: Dictionary = {&"frost": 0.4, &"stun": 0.35, &"heal": 0.45}
+const FX_INTERVAL: Dictionary = {&"frost": 0.15, &"stun": 0.35, &"heal": 0.45}
 var _fx_timer: float = 0.0
 
 var on_tick: Callable
@@ -50,6 +50,8 @@ func _on_cast_complete() -> void:
 	get_tree().create_timer(0.15).timeout.connect(queue_free)
 
 func _start_persistent() -> void:
+	if fx_kind == &"fire" or fx_kind == &"frost":
+		_move_to_ground.call_deferred()
 	if fx_kind == &"fire":
 		_spawn_flames()
 	var tick_timer := Timer.new()
@@ -83,6 +85,14 @@ const FLAME_SPACING: float = 21.0
 const FLAME_SCALE: float = 0.55
 const FLAME_CROP: float = 0.5
 
+## Tapis au sol : la zone passe juste avant le calque GroundFx de la ligne, donc sous
+## la base, les héros et les monstres (sinon elle recouvre ceux déjà présents).
+func _move_to_ground() -> void:
+	var parent := get_parent()
+	var ground := parent.get_node_or_null(^"GroundFx") if parent else null
+	if ground:
+		parent.move_child(self, ground.get_index())
+
 func _spawn_flames() -> void:
 	var count := clampi(int(PI * radius * radius / (FLAME_SPACING * FLAME_SPACING)), 6, 90)
 	for i in count:
@@ -101,8 +111,8 @@ func _spawn_burst() -> void:
 	var p := Vector2.from_angle(randf() * TAU) * radius * sqrt(randf()) * 0.85
 	match fx_kind:
 		&"frost":
-			# Gerbe de cristaux qui jaillit du sol (pied de l'animation sur le point)
-			SpriteFx.play(self, SpriteFx.ice_burst_id(), global_position + p + Vector2(0.0, -20.0), 0.6)
+			# Éclats de givre qui se dispersent au sol (zone déjà sous les unités)
+			SpriteFx.play(self, &"frost_sparkle", global_position + p, 1.4)
 		&"stun":
 			SpriteFx.play(self, &"lightning_burst", global_position + p, 1.3)
 		&"heal":

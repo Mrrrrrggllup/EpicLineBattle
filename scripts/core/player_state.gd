@@ -116,6 +116,7 @@ func send_monsters(monster_id: StringName, count: int = 1) -> int:
 			break
 		_spawn_in_target_line(monster_id)
 		sent += 1
+		EventBus.monster_sent.emit(player_id, monster_id)
 	return sent
 
 @rpc("any_peer", "reliable")

@@ -25,6 +25,9 @@ var local_devices: Array[int] = [Device.KEYBOARD_MOUSE]
 var ai_opponent: bool = false
 ## Roue d'envoi active (désactivée en survie : le joueur n'envoie rien)
 var spawn_enabled: bool = true
+## Didacticiel (docs/TUTORIAL.md) : 2 lignes sur un seul écran, héros adverse mannequin
+## (joueur 1, non local), vagues pilotées par TutorialDirector
+var tutorial: bool = false
 
 static func preset(mode_name: String) -> MatchConfig:
 	var c := MatchConfig.new()
@@ -42,6 +45,10 @@ static func preset(mode_name: String) -> MatchConfig:
 			c.teams = [[0], [1]]
 			c.local_players = [0, 1]
 			c.local_devices = [Device.KEYBOARD_MOUSE, Device.GAMEPAD]
+		"tutorial":  # 1 joueur local contre un mannequin (joueur 1, sans périphérique)
+			c.teams = [[0], [1]]
+			c.local_players = [0]
+			c.tutorial = true
 		"coop":  # 2 joueurs locaux sur la MÊME ligne (test du 2v2 sur un seul PC)
 			c.teams = [[0, 1], []]
 			c.local_players = [0, 1]

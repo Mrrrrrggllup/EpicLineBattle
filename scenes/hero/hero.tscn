@@ -60,4 +60,4 @@ one_shot = true
 one_shot = true
 
 [node name="HealthBar" parent="." instance=ExtResource("2")]
-position = Vector2(0, -28)
+position = Vector2(0, -50)

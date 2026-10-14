@@ -61,7 +61,11 @@ func get_level_up_choices(level: int) -> Array[SpellData]:
 			if spell != null:
 				equipped.append(spell)
 		return equipped
-	return _random_pick(_unequipped_family_spells(), CHOICE_COUNT)
+	var pool := _unequipped_family_spells()
+	if GameManager.config and GameManager.config.tutorial:
+		# Didacticiel : il y a toujours un sort à lancer (docs/TUTORIAL.md)
+		pool = pool.filter(func(s: SpellData) -> bool: return not s.is_passive)
+	return _random_pick(pool, CHOICE_COUNT)
 
 func apply_choice(level: int, spell: SpellData) -> void:
 	_do_apply_choice(level, spell)

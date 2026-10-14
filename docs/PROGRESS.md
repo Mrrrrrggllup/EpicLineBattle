@@ -1064,8 +1064,23 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
 - [x] *(fait, à valider)* Tableau des scores en cours de partie : **Alt maintenu (clavier) / L3 (manette)**,
       en réutilisant celui de l'écran de fin (validé).
 - [ ] Plus tard : **remappage des touches** par le joueur (dans les Options).
-- [ ] Plus tard : renommer le mode **Solo → « Bac à sable »** et proposer un
-      **didacticiel** au démarrage (« Voulez-vous lancer le didacticiel ? »).
+- [x] *(fait, à valider)* Solo → « Bac à sable » ; **didacticiel** guidé (docs/TUTORIAL.md) :
+      proposé au premier lancement (page « Bienvenue ! » : Faire le didacticiel / Plus
+      tard / Ne plus demander) et dans Solo → Didacticiel. Guide Frère Reuf (moine HAS),
+      15 étapes (héros, familles, HUD bloc par bloc, déplacement, portée et cible, sorts,
+      envoi de monstre, ligne adverse, revenu, héros adverse, améliorations, revanche,
+      réapparition, ultime au niveau 10), puis partie libre contre un garde passif.
+      Parcours complet vérifié par un joueur simulé (captures docs/previews/tutorial_*).
+      Retours 1 : la caméra de la ligne adverse suit le monstre envoyé
+      (`PlayerView.camera_focus`) + astuce zoom ; flèche de mise en valeur à l'extérieur
+      du cadre, plus grosse, reste de l'écran assombri. Retours 2 : monstres envoyés 2,5×
+      plus rapides sur la ligne adverse ; étape 8 bis « se soigner au château » (repère,
+      toujours montrée).
+- [x] *(fait, à valider)* Givre uniquement au sol, comme les flammes : `frost_sparkle` /
+      `impact_frost` sous les unités (calque `GroundFx` de chaque ligne, zones de feu et
+      de givre placées juste avant) ; gerbes de cristaux `ice_burst` retirées.
+- [x] *(fait, à valider)* Barre de vie du héros remontée (y −50, ne chevauche plus la
+      tête) ; pseudo, étourdissement, icônes de statut et alerte décalés d'autant.
 - [x] *(fait, à valider)* Sans adversaire (solo / coop), les améliorations de vagues
       s'appliquent à SA propre ligne (avant : jamais visibles en solo).
 - [x] *(fait, à valider)* Survie : l'ordinateur choisit les améliorations des vagues
@@ -2033,7 +2048,9 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
         (onglets par famille + Ultis, valeurs aux rangs 1 / 3 / 5), Bestiaire (vagues
         neutres + améliorations, monstres envoyables animés), Héros (stats complètes) ;
       - habillage visuel (fond animé Foozle, logo) ;
-      - **Didacticiel** (règles du jeu) ; **remappage des touches**.
+      - **Didacticiel** : scénario en cours d'écriture dans `docs/TUTORIAL.md` (source de
+        vérité : partie guidée, guide à portrait + bulles, 15 étapes, garde passif en
+        partie libre) ; **remappage des touches**.
    1c. **Effets de sorts et de combat** — ✅ 1re passe (2026-10-14, à valider) :
       `SpriteFx` + `NetFx.sprite` (Super Pixel Effects Gigapack + VFX Free Pack de
       CodeManu ; tableau des usages dans `docs/ASSETS.md`). Feu au sol, givre en zone,

@@ -76,6 +76,11 @@ func _build_scenery(lane_bg: ColorRect) -> void:
 	_portal.position = spawn_point.position
 	add_child(_portal)
 	move_child(_portal, decor.get_index() + 1)
+	# Calque des effets au sol (flammes, givre) : sous la base, les héros et les monstres
+	var ground_fx := Node2D.new()
+	ground_fx.name = "GroundFx"
+	add_child(ground_fx)
+	move_child(ground_fx, _portal.get_index() + 1)
 
 ## Rectangle de la ligne dans le monde (caméra, minimap, bornes).
 func get_rect() -> Rect2:

@@ -3,6 +3,7 @@ extends CharacterBody2D
 signal archetype_loaded(arch: HeroArchetype)
 signal hero_attacked
 signal hero_took_damage
+signal spell_cast(slot_index: int)  # didacticiel : « lance ton sort »
 
 @export var respawn_time: float = 5.0
 
@@ -125,7 +126,7 @@ func _ready() -> void:
 	# Toujours dessiné au-dessus des monstres et des tours de sa ligne (lisibilité)
 	z_index = 1
 	# Étourdi : étoiles animées (SpriteFx) au-dessus du pseudo (le Label sert d'ancre)
-	_stun_label.position = Vector2(-8.0, -66.0)
+	_stun_label.position = Vector2(-8.0, -86.0)
 	var stars := SpriteFx.make_loop(&"stun_stars", 1.2)
 	stars.position = Vector2(8.0, 8.0)
 	_stun_label.add_child(stars)
@@ -141,7 +142,7 @@ func _ready() -> void:
 	_ward_fx.visible = false
 	add_child(_ward_fx)
 	_status_icons = StatusIcons.new()
-	_status_icons.position = Vector2(0.0, -84.0)  # au-dessus du pseudo et des étoiles
+	_status_icons.position = Vector2(0.0, -104.0)  # au-dessus du pseudo et des étoiles
 	add_child(_status_icons)
 	_add_underlay.call_deferred()  # team_id posé par la ligne après l'instanciation
 	_stun_label.visible = false
@@ -217,7 +218,7 @@ func _build_identity_markers() -> void:
 	var team_color := TeamState.color_of(team_id)
 	var name_label := Label.new()
 	name_label.text = Network.player_names.get(player_id, "J%d" % (player_id + 1))
-	name_label.position = Vector2(-50.0, -46.0)
+	name_label.position = Vector2(-50.0, -68.0)  # au-dessus de la barre de vie (-50)
 	name_label.size = Vector2(100.0, 16.0)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size", 11)
@@ -263,10 +264,10 @@ func _update_range_ring() -> void:
 func _update_attack_feedback() -> void:
 	var target: Node2D = null if is_dead else _pick_attack_target()
 	# Options (menu principal / Échap) : chaque aide peut être masquée, effet immédiat
-	_range_ring.visible = not is_dead and GameSettings.show_range_ring
+	_range_ring.visible = not is_dead and (GameSettings.show_range_ring or GameSettings.force_attack_feedback)
 	_range_ring.default_color.a = RING_ALPHA_ACTIVE if target else RING_ALPHA_IDLE
 	if is_instance_valid(_target_marker):
-		_target_marker.visible = target != null and GameSettings.show_target_marker
+		_target_marker.visible = target != null and (GameSettings.show_target_marker or GameSettings.force_attack_feedback)
 		if target:
 			_target_marker.global_position = target.global_position + Vector2(0.0, -30.0)
 
@@ -533,6 +534,7 @@ func _execute_cast(slot_index: int, cast_pos: Vector2) -> void:
 ## aussi la recharge (affichage de la SpellBar, pas de lancer pendant la recharge).
 func _start_cooldown(slot_index: int, duration: float) -> void:
 	_spell_timers[slot_index].start(duration)
+	spell_cast.emit(slot_index)
 	if Network.is_online() and not _is_local():
 		_net_cooldown.rpc_id(Network.peer_of_player(player_id), slot_index, duration)
 
@@ -832,7 +834,12 @@ func _flash() -> void:
 
 const ATTACK_HIT_DELAY: float = 0.25
 
+## Didacticiel (étape 14) : le héros adverse mannequin ne frappe plus
+var tutorial_passive: bool = false
+
 func _on_attack_timer_timeout() -> void:
+	if tutorial_passive:
+		return
 	# Timer répétitif : wait_time relu à chaque cycle → les buffs de vitesse
 	# d'attaque (statut "attack_speed_buff") s'appliquent dès le cycle suivant.
 	attack_timer.wait_time = _current_attack_interval()
@@ -919,7 +926,7 @@ func _on_auto_attack_landed(hit_pos: Vector2) -> void:
 			body.status_manager.apply_status(&"slow", duration, slow_pct, player_id)
 	_spawn_nova_fx(hit_pos, radius, Color(0.5, 0.8, 1.0))
 	_fx(&"impact_frost", hit_pos, radius / 22.0)
-	_fx(SpriteFx.ice_burst_id(), hit_pos + Vector2(0.0, -24.0), 0.75)
+	_fx(&"frost_sparkle", hit_pos, 1.6)  # au sol (SpriteFx.GROUND)
 
 ## Focus de l'auto-attaque : monstre à portée avec le MOINS de PV. Égalité → on garde
 ## la cible actuelle, puis le plus proche. Évite de répartir les coups sur des monstres
@@ -1074,7 +1081,7 @@ func _cast_taunt(spell: SpellData, slot_index: int) -> void:
 			body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
 			body.status_manager.apply_status(&"attack_debuff", duration, debuff, player_id)
 	NetFx.flash(visual, Color(1.5, 1.2, 0.3, 1.0), 0.4)
-	NetFx.sprite_on(self, &"alert", Vector2(0.0, -86.0), 1.5)
+	NetFx.sprite_on(self, &"alert", Vector2(0.0, -106.0), 1.5)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_flash_heal(spell: SpellData, slot_index: int) -> void:
@@ -1489,7 +1496,7 @@ func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> 
 				var t := targets[i]
 				t.status_manager.apply_status(&"slow", slow_dur, slow_pct, pid)
 				if i < 4:  # gerbe de givre sous les premières cibles (lisible sans surcharger)
-					_fx(SpriteFx.ice_burst_id(), t.global_position + Vector2(0.0, -20.0), 0.6)
+					_fx(&"frost_sparkle", t.global_position + Vector2(0.0, 8.0), 1.2)
 			_spawn_nova_fx(tower.global_position, tower.attack_range, Color(0.5, 0.8, 1.0))
 			_fx(&"impact_frost", tower.global_position, 2.0)
 	)

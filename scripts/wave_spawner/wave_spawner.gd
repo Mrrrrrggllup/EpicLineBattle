@@ -25,6 +25,10 @@ const MAX_COUNT: int = 12
 
 var enemies_to_spawn: int = 0
 var _last_countdown_second: int = -1
+## Faux : pas de vagues automatiques (didacticiel : TutorialDirector fait sortir les
+## monstres avec start_scripted_wave, puis enable_auto_waves en partie libre)
+var auto_waves: bool = true
+var _scripted: bool = false
 
 func _ready() -> void:
 	# En ligne, seul l'hôte fait les vagues (les autres reçoivent les monstres répliqués)
@@ -35,7 +39,20 @@ func _ready() -> void:
 	wave_timer.wait_time = time_between_waves
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
 	wave_timer.timeout.connect(_start_wave)
-	_start_wave.call_deferred()
+	if auto_waves:
+		_start_wave.call_deferred()
+
+## Didacticiel : fait sortir count neutres maintenant, sans lancer le minuteur de vagues.
+func start_scripted_wave(count: int) -> void:
+	_scripted = true
+	enemies_to_spawn = count
+	spawn_timer.start()
+
+## Didacticiel → partie libre : les vagues normales démarrent.
+func enable_auto_waves() -> void:
+	auto_waves = true
+	_scripted = false
+	_start_wave()
 
 func _process(_delta: float) -> void:
 	if not wave_timer.is_stopped():
@@ -100,7 +117,8 @@ func _on_spawn_timer_timeout() -> void:
 	enemies_to_spawn -= 1
 	if enemies_to_spawn <= 0:
 		spawn_timer.stop()
-		wave_timer.start()
+		if auto_waves:
+			wave_timer.start()
 
 ## Décrit le neutre et le confie à la ligne (qui le crée, et le réplique en ligne).
 func _spawn_enemy() -> void:

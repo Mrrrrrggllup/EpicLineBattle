@@ -13,6 +13,7 @@ const TEAM_LINE_SCENE: PackedScene = preload("res://scenes/game/team_line.tscn")
 const PLAYER_VIEW_SCENE: PackedScene = preload("res://scenes/game/player_view.tscn")
 const AI_OPPONENT_SCRIPT: GDScript = preload("res://scripts/ai/ai_opponent.gd")
 const SURVIVAL_HUD_SCRIPT: GDScript = preload("res://scripts/survival/survival.gd")
+const TUTORIAL_DIRECTOR_SCRIPT: GDScript = preload("res://scripts/tutorial/tutorial_director.gd")
 
 var lines: Dictionary = {}  # team_id → TeamLine
 var views: Array[PlayerView] = []
@@ -69,6 +70,8 @@ func _ready() -> void:
 		line.name = "Line%d" % tid  # chemins identiques sur tous les PC (réplication)
 		line.team_id = tid
 		line.origin = Vector2(0.0, i * LaneConstants.LINE_SPACING)
+		if cfg.tutorial:  # vagues pilotées par le didacticiel
+			line.get_node("WaveSpawner").set("auto_waves", false)
 		world.add_child(line)
 		lines[tid] = line
 		var pids: Array = cfg.teams[tid]
@@ -102,6 +105,12 @@ func _ready() -> void:
 
 	if Network.is_online():
 		_setup_online()
+
+	if cfg.tutorial:
+		var director: Node = TUTORIAL_DIRECTOR_SCRIPT.new()
+		director.name = "TutorialDirector"
+		add_child(director)
+		director.call("setup", views[0], lines)
 
 	# Menu Échap / Start (au-dessus des vues, sur toute la fenêtre)
 	var pause_menu := PauseMenu.new()
