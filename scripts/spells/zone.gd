@@ -16,7 +16,7 @@ var zone_color: Color = Color(0.3, 0.6, 1.0, 0.3)
 ## visuel, joué localement sur chaque PC (la copie réseau reçoit le même fx_kind).
 var fx_kind: StringName = &""
 
-const FX_INTERVAL: Dictionary = {&"frost": 0.3, &"stun": 0.35, &"heal": 0.45}
+const FX_INTERVAL: Dictionary = {&"frost": 0.4, &"stun": 0.35, &"heal": 0.45}
 var _fx_timer: float = 0.0
 
 var on_tick: Callable
@@ -101,7 +101,8 @@ func _spawn_burst() -> void:
 	var p := Vector2.from_angle(randf() * TAU) * radius * sqrt(randf()) * 0.85
 	match fx_kind:
 		&"frost":
-			SpriteFx.play(self, &"frost_sparkle", global_position + p, 1.5)
+			# Gerbe de cristaux qui jaillit du sol (pied de l'animation sur le point)
+			SpriteFx.play(self, SpriteFx.ice_burst_id(), global_position + p + Vector2(0.0, -20.0), 0.6)
 		&"stun":
 			SpriteFx.play(self, &"lightning_burst", global_position + p, 1.3)
 		&"heal":

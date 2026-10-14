@@ -164,9 +164,23 @@ longs pour git) ont été supprimés le 2026-10-14 après la copie. CodeManu : *
 | Frénésie | `haste` ; Cri de Guerre, Colosse : `attack_up` ; Forteresse, Bastion : `defense_up` |
 | Ange Gardien | `light_burst` ; Appel de la Horde : `warp` ; Ruée vers l'Or : `coins` |
 
-Non couverts : givre AU SOL plus marqué, Rayon Ardent (toujours dessiné en code), statut
-« ralenti » (teinte bleue seulement), Muraille, petites icônes de statut du HUD
-(RPG Asset Pack 2 prévu).
+**Compléments (2026-10-14)** :
+- **Shader Cylinder 64x96 (Free)** (`assets/third_party/shader_cylinder/`, auteur et
+  licence à préciser) : 6 animations de 40-48 images 64×96, 1re ligne seule, numéros
+  d'image (imprimés en haut à gauche de chaque image) effacés à la copie. Le pack fait
+  tourner sa palette au fil de l'animation : couleurs imposées par `shaders/color_ramp`
+  (palettes `SpriteFx.RAMPS` feu / glace / lumière). Usages : `ice_burst_a/b/c` (Slow
+  Field, Frappes Givrantes, Tour de Givre), `ward_sphere` (Forteresse, Ange Gardien),
+  `light_column` (réapparition du héros), `ray_crystal` (Rayon Ardent : couché, étiré
+  sur la longueur, palette feu). Originaux dans `assets/sprites/Shader Cylinder…`
+  (`.gdignore`), à supprimer.
+- **Icônes de statut** : RPG Asset Pack 2, planche x1, icônes 16 px (`StatusIcons`,
+  `scripts/fx/status_icons.gd`) — ralenti, bouclier, silence, provoqué, attaque
+  affaiblie, vulnérable, buffs de dégâts / vitesse, vol de vie. Au-dessus des héros et
+  des monstres (statuts des monstres transmis par `net_status_flags`).
+- **Muraille** : blocs de pierre Kenney Tiny Dungeon (tuiles 4,3 et 4,2) le long de l'arc.
+- **Socles** : Foozle `Character underlay` (bleu = équipe 1, rouge = équipe 2 et monstres).
+- **Barre de sorts** : icônes de touches Kenney Input Prompts dans le coin des cases.
 
 #### Inventaire initial des deux packs
 Planches de comparaison : `docs/previews/effets_gigapack.png`,

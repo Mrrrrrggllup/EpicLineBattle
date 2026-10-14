@@ -75,6 +75,11 @@ var _on_base: bool = false
 ## Sur sa base, chez tous les PC (posé par Base) : effet de soin tant que PV < max
 var near_base: bool = false
 var _base_heal_fx: AnimatedSprite2D = null
+## Sphère de protection (Forteresse = invulnérable, Ange Gardien), chez tous les PC
+var _ward_fx: AnimatedSprite2D = null
+var _status_icons: StatusIcons = null
+const HERO_STATUS_IDS: Array[StringName] = [&"slow", &"silence", &"shield", &"damage_buff",
+	&"attack_speed_buff", &"lifesteal"]
 var _shield_accumulated: float = 0.0
 var _shield_timer: Timer = null
 var _retribution_radius: float = 0.0
@@ -83,7 +88,13 @@ var _stun_label: Label
 var _frost_hit_count: int = 0
 var _attack_target: Node2D = null  # cible actuelle de l'auto-attaque (focus)
 # Rayon Ardent (ulti DPS, canalisé)
-var _ray_line: Line2D = null
+var _ray_line: Node2D = null  # pivot orienté comme le héros, porte le faisceau
+var _ray_beam: AnimatedSprite2D = null
+
+## Largeur visible du cristal (px) dans son image de 64 : sert à caler l'échelle du
+## faisceau sur la largeur de dégâts du sort.
+const RAY_CRYSTAL_WIDTH: float = 40.0
+const RAY_CRYSTAL_LENGTH: float = 80.0  # hauteur visible du cristal dans son image de 96
 var _ray_time_left: float = 0.0
 var _ray_tick_left: float = 0.0
 var _ray_damage_per_tick: float = 0.0
@@ -122,6 +133,15 @@ func _ready() -> void:
 	_base_heal_fx.modulate.a = 0.9
 	_base_heal_fx.visible = false
 	add_child(_base_heal_fx)
+	_ward_fx = SpriteFx.make_loop(&"ward_sphere", 1.15)
+	_ward_fx.position = Vector2(0.0, -12.0)
+	_ward_fx.modulate.a = 0.8
+	_ward_fx.visible = false
+	add_child(_ward_fx)
+	_status_icons = StatusIcons.new()
+	_status_icons.position = Vector2(0.0, -84.0)  # au-dessus du pseudo et des étoiles
+	add_child(_status_icons)
+	_add_underlay.call_deferred()  # team_id posé par la ligne après l'instanciation
 	_stun_label.visible = false
 	add_child(_stun_label)
 	_colossus_timer = Timer.new()
@@ -792,6 +812,16 @@ func _update_status_visuals() -> void:
 	else:
 		visual.self_modulate = Color.WHITE
 	_stun_label.visible = status_manager.has_status(&"stun")
+	if _ward_fx:
+		_ward_fx.visible = not is_dead and (status_manager.has_status(&"invulnerable")
+			or status_manager.has_status(&"guardian_angel"))
+	if _status_icons:
+		var active: Array[StringName] = []
+		if not is_dead:
+			for id in HERO_STATUS_IDS:
+				if status_manager.has_status(id):
+					active.append(id)
+		_status_icons.set_statuses(active)
 
 func _flash() -> void:
 	visual.modulate = Color(1.5, 0.5, 0.5, 1.0)
@@ -887,6 +917,7 @@ func _on_auto_attack_landed(hit_pos: Vector2) -> void:
 			body.status_manager.apply_status(&"slow", duration, slow_pct, player_id)
 	_spawn_nova_fx(hit_pos, radius, Color(0.5, 0.8, 1.0))
 	_fx(&"impact_frost", hit_pos, radius / 22.0)
+	_fx(SpriteFx.ice_burst_id(), hit_pos + Vector2(0.0, -24.0), 0.75)
 
 ## Focus de l'auto-attaque : monstre à portée avec le MOINS de PV. Égalité → on garde
 ## la cible actuelle, puis le plus proche. Évite de répartir les coups sur des monstres
@@ -948,6 +979,7 @@ func _on_respawn_timer_timeout() -> void:
 	EventBus.hero_health_changed.emit(player_id, max_health, max_health)
 	collision_shape.set_deferred("disabled", false)
 	attack_timer.start()
+	_fx(&"light_column", spawn_position + Vector2(0.0, -34.0), 1.3)  # retour en jeu
 
 func _cast_stun_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var stun_dur := SpellLibrary.get_value(spell, "stun_duration", -1, self)
@@ -1141,6 +1173,13 @@ func _trigger_retribution_explosion() -> void:
 func _spawn_nova_fx(pos: Vector2, radius: float, color: Color) -> void:
 	NetFx.nova(get_parent(), pos, radius, color)
 
+## Socle aux couleurs de l'équipe sous le héros.
+func _add_underlay() -> void:
+	var underlay := SpriteFx.make_underlay(team_id == 0, 3.5)
+	underlay.position = Vector2(0.0, 28.0)
+	add_child(underlay)
+	move_child(underlay, 0)
+
 ## Effet animé (SpriteFx) à une position, visible par tous les PC.
 func _fx(id: StringName, pos: Vector2, scale: float = SpriteFx.DEFAULT_SCALE, rotation: float = 0.0) -> void:
 	NetFx.sprite(get_parent(), id, pos, scale, rotation)
@@ -1199,21 +1238,23 @@ func _net_start_ray(duration: float, length: float, width: float) -> void:
 	_ray_tick_left = RAY_TICK
 	_ray_length = length
 	_ray_width = width
-	_ray_line = Line2D.new()
-	_ray_line.width = _ray_width
-	_ray_line.default_color = Color(1.0, 0.55, 0.15, 0.8)
-	_ray_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-	_ray_line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	_ray_line.add_point(Vector2.ZERO)
-	_ray_line.add_point(Vector2(_ray_length, 0.0))
+	# Faisceau : cristal animé (Shader Cylinder) couché dans l'axe du rayon, étiré sur
+	# sa longueur et recoloré en feu (shader color_ramp)
+	_ray_line = Node2D.new()
 	_ray_line.rotation = visual.rotation
 	add_child(_ray_line)
+	_ray_beam = SpriteFx.make_loop(&"ray_crystal", 1.0)  # palette « feu » (SpriteFx.LIBRARY)
+	_ray_beam.rotation = -PI * 0.5  # l'axe vertical du cristal suit le rayon
+	_ray_beam.position = Vector2(_ray_length * 0.5, 0.0)
+	_ray_beam.scale = Vector2(_ray_width / RAY_CRYSTAL_WIDTH, _ray_length / RAY_CRYSTAL_LENGTH)
+	_ray_line.add_child(_ray_beam)
 
 func _update_burning_ray(delta: float) -> void:
 	_ray_time_left -= delta
 	if is_instance_valid(_ray_line):
 		_ray_line.rotation = visual.rotation
-		_ray_line.width = _ray_width * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.03))
+		if is_instance_valid(_ray_beam):  # le faisceau « respire »
+			_ray_beam.scale.x = _ray_width / RAY_CRYSTAL_WIDTH * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.03))
 	_ray_tick_left -= delta
 	if _ray_tick_left <= 0.0:
 		_ray_tick_left += RAY_TICK
@@ -1238,6 +1279,7 @@ func _stop_burning_ray() -> void:
 	if is_instance_valid(_ray_line):
 		_ray_line.queue_free()
 	_ray_line = null
+	_ray_beam = null
 
 # --- Ultis Tank ---
 
@@ -1435,8 +1477,11 @@ func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> 
 		func(tower: Tower, targets: Array[Node2D]) -> void:
 			if targets.is_empty():
 				return
-			for t in targets:
+			for i in targets.size():
+				var t := targets[i]
 				t.status_manager.apply_status(&"slow", slow_dur, slow_pct, pid)
+				if i < 4:  # gerbe de givre sous les premières cibles (lisible sans surcharger)
+					_fx(SpriteFx.ice_burst_id(), t.global_position + Vector2(0.0, -20.0), 0.6)
 			_spawn_nova_fx(tower.global_position, tower.attack_range, Color(0.5, 0.8, 1.0))
 			_fx(&"impact_frost", tower.global_position, 2.0)
 	)

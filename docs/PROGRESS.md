@@ -2039,9 +2039,10 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
       `SpriteFx` + `NetFx.sprite` (Super Pixel Effects Gigapack + VFX Free Pack de
       CodeManu ; tableau des usages dans `docs/ASSETS.md`). Feu au sol, givre en zone,
       impacts d'auto-attaque, boule de feu animée, explosions, buffs, étoiles
-      d'étourdissement (remplacent 💫). **Reste** : Rayon Ardent (code), givre au sol
-      plus marqué, statut « ralenti », Muraille, petites icônes de statut du HUD
-      (RPG Asset Pack 2). Originaux `assets/sprites/effects/` supprimés.
+      d'étourdissement (remplacent 💫). ✅ 2e passe (à valider) : gerbes de glace (Slow
+      Field, givre), Rayon Ardent (cristal recoloré en feu), sphère de protection,
+      colonne de lumière à la réapparition, Muraille en pierre, icônes de statut
+      au-dessus des unités, socles, icônes de touches dans la barre de sorts. Originaux `assets/sprites/effects/` supprimés.
       Aussi : HUD en blocs (vague + améliorations / bases / or + familles), feu au sol
       en petites flammèches, soin visible sur la base, stats du héros retirées de la
       barre de sorts, pause pendant le choix de sort en solo.

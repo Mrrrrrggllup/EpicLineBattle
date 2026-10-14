@@ -63,7 +63,15 @@ librement sur le terrain pour les intercepter.
   (`LIBRARY` : id → planche, taille d'image, nombre d'images, cadence ; grille lue de
   gauche à droite). `play()` (position monde, une fois), `play_on()` (attaché à un nœud),
   `make_loop()` (boucle, à gérer par l'appelant : étoiles d'étourdissement, flammes,
-  boule de feu). Rendu local — passer par NetFx pour le réseau. `Zone.fx_kind`
+  boule de feu). Rendu local — passer par NetFx pour le réseau. 5e valeur optionnelle
+  d'une entrée de `LIBRARY` = palette imposée par `shaders/color_ramp` (`RAMPS` : fire,
+  ice, holy). `make_underlay(blue, scale)` : socle Foozle sous héros / monstres (placé en
+  premier enfant, pas de z_index négatif).
+- **StatusIcons** (`scripts/fx/status_icons.gd`) : rangée d'icônes 16 px (RPG Asset
+  Pack 2) au-dessus d'un héros (statuts via `status_manager`, synchronisés) ou d'un
+  monstre (`net_status_flags` : slow, shield, damage_buff, vulnerable, taunt,
+  attack_debuff, speed_buff). Étourdissement = étoiles ; invulnérable / Ange Gardien =
+  sphère `ward_sphere`. `Zone.fx_kind`
   (&"fire" / &"frost" / &"stun" / &"heal", transmis par `_rpc_zone`) habille les zones
   au sol localement sur chaque PC.
 - **SceneManager** : `goto("lobby")` → `scenes/network/lobby.tscn` ;

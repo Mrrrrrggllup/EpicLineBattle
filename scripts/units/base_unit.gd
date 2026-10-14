@@ -21,6 +21,7 @@ var base_node: Node2D
 var status_manager: StatusEffectManager
 var _slot_angle: float = 0.0
 var _stun_label: Label
+var _status_icons: StatusIcons
 var _knockback_velocity: Vector2 = Vector2.ZERO
 const KNOCKBACK_FRICTION: float = 800.0
 # Trait Siège (vagues T3) : tours ciblées AVANT le héros, dégâts multipliés contre elles
@@ -36,6 +37,16 @@ const STATUS_FLAG_DAMAGE_BUFF: int = 1
 const STATUS_FLAG_SHIELD: int = 2
 const STATUS_FLAG_SLOW: int = 4
 const STATUS_FLAG_STUN: int = 8
+const STATUS_FLAG_VULNERABLE: int = 16
+const STATUS_FLAG_TAUNT: int = 32
+const STATUS_FLAG_ATTACK_DEBUFF: int = 64
+const STATUS_FLAG_SPEED_BUFF: int = 128
+## Bit -> statut affiché en icône (StatusIcons)
+const FLAG_ICONS: Dictionary = {
+	STATUS_FLAG_SLOW: &"slow", STATUS_FLAG_SHIELD: &"shield", STATUS_FLAG_DAMAGE_BUFF: &"damage_buff",
+	STATUS_FLAG_VULNERABLE: &"vulnerable", STATUS_FLAG_TAUNT: &"taunt",
+	STATUS_FLAG_ATTACK_DEBUFF: &"attack_debuff", STATUS_FLAG_SPEED_BUFF: &"speed_buff",
+}
 var net_status_flags: int = 0
 var net_attack_count: int = 0
 ## Position envoyée par l'hôte (20 Hz) ; les autres PC s'en rapprochent en douceur
@@ -83,6 +94,11 @@ func _ready() -> void:
 	var stars := SpriteFx.make_loop(&"stun_stars", 1.0)
 	stars.position = Vector2(8.0, 8.0)
 	_stun_label.add_child(stars)
+	# Icônes de statut (ralenti, bouclier, vulnérable…) au-dessus de la barre de PV
+	_status_icons = StatusIcons.new()
+	_status_icons.icon_scale = 1.0
+	add_child(_status_icons)
+	_place_underlay.call_deferred()  # après la mise à l'échelle du sprite (sous-classes)
 	_stun_label.visible = false
 	add_child(_stun_label)
 	# En ligne, hors hôte : aucune IA ni attaque — position, vitesse et PV arrivent
@@ -118,6 +134,17 @@ func _follow_net_position(delta: float) -> void:
 		position = position.lerp(net_position, minf(1.0, delta * NET_SMOOTHING))
 	velocity = (position - previous) / delta
 
+## Socle rouge aux pieds du monstre (planche 16 px centrée : pieds à 8 px × échelle).
+func _place_underlay() -> void:
+	var sprite := _status_tint_node() as Node2D
+	var feet := 18.0
+	if sprite != null and sprite != self:
+		feet = sprite.position.y + 7.0 * absf(sprite.scale.y)
+	var underlay := SpriteFx.make_underlay(false, clampf(feet / 8.0, 2.0, 4.0))
+	underlay.position = Vector2(0.0, feet)
+	add_child(underlay)
+	move_child(underlay, 0)
+
 ## Statuts visibles, en bits (STATUS_FLAG_*), pour les autres PC.
 func _compute_status_flags() -> int:
 	var flags := 0
@@ -129,6 +156,14 @@ func _compute_status_flags() -> int:
 		flags |= STATUS_FLAG_SLOW
 	if status_manager.has_status(&"stun"):
 		flags |= STATUS_FLAG_STUN
+	if status_manager.has_status(&"vulnerable"):
+		flags |= STATUS_FLAG_VULNERABLE
+	if status_manager.has_status(&"taunt"):
+		flags |= STATUS_FLAG_TAUNT
+	if status_manager.has_status(&"attack_debuff"):
+		flags |= STATUS_FLAG_ATTACK_DEBUFF
+	if status_manager.has_status(&"speed_buff"):
+		flags |= STATUS_FLAG_SPEED_BUFF
 	return flags
 
 ## Hors hôte : PV, attaques et mort arrivent de l'hôte → barre de vie, flash, chiffres
@@ -337,6 +372,13 @@ func _update_status_visuals() -> void:
 	else:
 		tinted.modulate = Color.WHITE
 	_stun_label.visible = (flags & STATUS_FLAG_STUN) != 0
+	var active: Array[StringName] = []
+	for bit in FLAG_ICONS:
+		if flags & bit:
+			active.append(FLAG_ICONS[bit])
+	_status_icons.set_statuses(active)
+	# Juste au-dessus de l'ancre des étoiles (placée par les sous-classes)
+	_status_icons.position = _stun_label.position + Vector2(8.0, -6.0)
 
 ## Dégâts d'une attaque, statuts inclus (damage_buff, attack_debuff).
 ## Seul point de calcul — aussi utilisé par enemy_animated.gd.

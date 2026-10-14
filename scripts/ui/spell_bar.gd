@@ -57,6 +57,11 @@ var _level_labels: Array[Label] = []
 var _passive_icons: Array[Label] = []
 var _rank_buttons: Array[Button] = []
 var _key_labels: Array[Label] = []
+var _key_icons: Array[TextureRect] = []
+## Icônes de touches (Kenney Input Prompts) — le texte reste en secours si absente
+const KEY_GLYPHS_KBM: Array[String] = ["keyboard_1", "keyboard_2", "keyboard_3", "keyboard_4", "keyboard_r"]
+const KEY_GLYPHS_PAD: Array[String] = ["xbox_button_color_a", "xbox_button_color_b",
+	"xbox_button_color_x", "xbox_button_color_y", "xbox_rb"]
 var _icon_rects: Array[TextureRect] = []
 var _rank_tweens: Array = []
 var _pending_rank_up_level: int = 0
@@ -218,6 +223,15 @@ func _build_slot(index: int, pos: Vector2) -> void:
 	key.position = Vector2(2.0, 0.0)
 	key.size = Vector2(slot_px, 12.0)
 	_key_labels.append(key)
+	var key_icon := TextureRect.new()
+	key_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	key_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	key_icon.size = Vector2(20.0, 20.0)
+	key_icon.position = Vector2(1.0, 1.0)  # coin haut-gauche, dans la case (elle découpe ce qui dépasse)
+	key_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	slot.add_child(key_icon)
+	_key_icons.append(key_icon)
 	var btn := Button.new()
 	btn.text = "+"
 	btn.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -338,9 +352,18 @@ func _fmt_number(n: float) -> String:
 func _update_key_labels() -> void:
 	if _key_labels.is_empty():
 		return
-	var labels := GAMEPAD_LABELS if PlayerInput.uses_gamepad(player_id) else KEYBOARD_LABELS
+	var pad := PlayerInput.uses_gamepad(player_id)
+	var labels := GAMEPAD_LABELS if pad else KEYBOARD_LABELS
+	var glyphs := KEY_GLYPHS_PAD if pad else KEY_GLYPHS_KBM
+	var dir := MenuWidgets.PROMPTS_PAD if pad else MenuWidgets.PROMPTS_KBM
 	for i in _key_labels.size():
 		_key_labels[i].text = labels[i]
+		var path := dir + glyphs[i] + ".png" if i < glyphs.size() else ""
+		var tex: Texture2D = load(path) if path != "" and ResourceLoader.exists(path) else null
+		if i < _key_icons.size():
+			_key_icons[i].texture = tex
+			_key_icons[i].visible = tex != null
+		_key_labels[i].visible = tex == null
 
 ## Sphère de droite : bouclier actif (part des PV max), vide sinon.
 func _update_shield_globe() -> void:

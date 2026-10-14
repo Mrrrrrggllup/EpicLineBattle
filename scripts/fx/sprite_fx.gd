@@ -3,9 +3,11 @@ extends RefCounted
 
 ## Effets visuels animés (planches de sprites, docs/ASSETS.md § Effets) :
 ## - Super Pixel Effects Gigapack (Will Tice / unTied Games, attribution) — 15 images/s ;
-## - VFX Free Pack (CodeManu, domaine public) — 30 images/s.
+## - VFX Free Pack (CodeManu, domaine public) — 30 images/s ;
+## - Shader Cylinder 64x96 (ligne cyan, 20 images/s) — givre, sphère de protection,
+##   colonne de lumière, cristal du Rayon Ardent (recoloré en feu par shader).
 ## Seules les planches retenues sont copiées, sous des noms courts, dans
-## assets/third_party/super_pixel_effects/ et assets/third_party/codemanu_vfx/.
+## assets/third_party/{super_pixel_effects,codemanu_vfx,shader_cylinder}/.
 ## Les pixels des effets sont plus fins que nos sprites (×3) : variantes « small »
 ## affichées ×2 par défaut. Ces fonctions dessinent en LOCAL ; pour un effet vu par tous
 ## les PC, passer par NetFx.sprite / NetFx.sprite_on.
@@ -42,9 +44,53 @@ const LIBRARY: Dictionary = {
 	&"skull_smoke": ["super_pixel_effects/skull_smoke.png", Vector2i(32, 32), 12, 15.0],
 	&"shield_electric": ["codemanu_vfx/shield_electric.png", Vector2i(265, 265), 30, 30.0],
 	&"fireball_core": ["codemanu_vfx/fireball_core.png", Vector2i(173, 193), 30, 30.0],
+	# Shader Cylinder 64x96 (1re ligne, numéros d'image effacés, 20 images/s) ; 5e valeur
+	# = palette imposée par le shader color_ramp (le pack fait tourner ses couleurs)
+	&"ray_crystal": ["shader_cylinder/ray_crystal.png", Vector2i(64, 96), 40, 20.0, &"fire"],
+	&"light_column": ["shader_cylinder/light_column.png", Vector2i(64, 96), 40, 20.0, &"holy"],
+	&"ice_burst_a": ["shader_cylinder/ice_burst_a.png", Vector2i(64, 96), 40, 20.0, &"ice"],
+	&"ice_burst_b": ["shader_cylinder/ice_burst_b.png", Vector2i(64, 96), 40, 20.0, &"ice"],
+	&"ice_burst_c": ["shader_cylinder/ice_burst_c.png", Vector2i(64, 96), 40, 20.0, &"ice"],
+	&"ward_sphere": ["shader_cylinder/ward_sphere.png", Vector2i(64, 96), 48, 20.0, &"holy"],
 }
 
 static var _frames_cache: Dictionary = {}
+
+const COLOR_RAMP_SHADER: Shader = preload("res://shaders/color_ramp.gdshader")
+## Palettes du shader color_ramp : [sombre, moyen, clair, cœur]
+const RAMPS: Dictionary = {
+	&"fire": [Color(0.55, 0.07, 0.02), Color(0.95, 0.3, 0.04), Color(1.0, 0.55, 0.1), Color(1.0, 0.86, 0.42)],
+	&"ice": [Color(0.08, 0.2, 0.5), Color(0.25, 0.58, 0.95), Color(0.62, 0.9, 1.0), Color(0.96, 1.0, 1.0)],
+	&"holy": [Color(0.55, 0.36, 0.06), Color(0.95, 0.72, 0.22), Color(1.0, 0.92, 0.58), Color(1.0, 1.0, 0.94)],
+}
+static var _ramp_materials: Dictionary = {}
+
+static func ramp_material(ramp: StringName) -> ShaderMaterial:
+	if not _ramp_materials.has(ramp):
+		var m := ShaderMaterial.new()
+		m.shader = COLOR_RAMP_SHADER
+		var colors: Array = RAMPS[ramp]
+		m.set_shader_parameter("dark", colors[0])
+		m.set_shader_parameter("mid", colors[1])
+		m.set_shader_parameter("light", colors[2])
+		m.set_shader_parameter("core", colors[3])
+		_ramp_materials[ramp] = m
+	return _ramp_materials[ramp]
+
+## Socles sous les personnages (Foozle « Character underlay », 18×7) : bleu = équipe 1,
+## rouge = équipe 2 et monstres (toujours hostiles à la ligne qu'ils parcourent).
+const UNDERLAY_FRIENDLY: Texture2D = preload("res://assets/third_party/foozle_ui/Character underlay/Character underlay Friendly.png")
+const UNDERLAY_ENEMY: Texture2D = preload("res://assets/third_party/foozle_ui/Character underlay/Character underlay Enemy.png")
+
+static func make_underlay(blue: bool, scale: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = UNDERLAY_FRIENDLY if blue else UNDERLAY_ENEMY
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.scale = Vector2.ONE * scale
+	# Dessiné sous le personnage : à placer en premier enfant (move_child(…, 0)) ; pas de
+	# z_index négatif, il passerait sous les tuiles du décor
+	s.modulate.a = 0.85
+	return s
 
 ## Animation d'un effet (planche en grille, de gauche à droite puis de haut en bas).
 ## crop_top < 1 : ne garde que le haut de chaque image (ex. pointes des flammes).
@@ -68,12 +114,19 @@ static func frames(id: StringName, looping: bool, crop_top: float = 1.0) -> Spri
 	_frames_cache[key] = sf
 	return sf
 
+## Givre : une des trois gerbes de cristaux au hasard.
+static func ice_burst_id() -> StringName:
+	return [&"ice_burst_a", &"ice_burst_b", &"ice_burst_c"].pick_random()
+
 static func _make(id: StringName, looping: bool, scale: float, crop_top: float = 1.0) -> AnimatedSprite2D:
 	var s := AnimatedSprite2D.new()
 	s.sprite_frames = frames(id, looping, crop_top)
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = Vector2.ONE * scale
 	s.z_index = Z_INDEX
+	var data: Array = LIBRARY[id]
+	if data.size() > 4:
+		s.material = ramp_material(data[4])
 	return s
 
 ## Effet joué une fois à une position monde, puis supprimé.

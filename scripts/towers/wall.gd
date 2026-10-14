@@ -5,10 +5,15 @@ extends StaticBody2D
 ## qui BLOQUE physiquement les monstres (layer "wall", ajoutée au collision_mask des
 ## BaseUnit). Le héros (collision_mask 0) passe à travers. Durée limitée, pas de PV
 ## (évolution possible : murs attaquables). Construit en code.
+## Visuel : blocs de pierre Kenney Tiny Dungeon (même style que le décor), alternés
+## pleins / crénelés le long de l'arc, poussière à l'apparition.
 
 const COLLISION_LAYER_WALL: int = 16  # layer 5 "wall"
 const SEGMENT_COUNT: int = 18
 const THICKNESS: float = 16.0
+const DUNGEON_TEX: Texture2D = preload("res://assets/third_party/kenney_tiny_dungeon/Tilemap/tilemap_packed.png")
+const BLOCK_TILES: Array[Vector2i] = [Vector2i(4, 3), Vector2i(4, 2)]  # plein, crénelé
+const BLOCK_SCALE: float = 2.75
 
 var radius: float = 200.0
 var duration: float = 10.0
@@ -33,6 +38,20 @@ func _ready() -> void:
 		cs.position = Vector2.from_angle(a) * radius
 		cs.rotation = a + PI * 0.5
 		add_child(cs)
+		# Bloc de pierre (non tourné : pixels nets), ordre de dessin selon la hauteur
+		var tile: Vector2i = BLOCK_TILES[i % BLOCK_TILES.size()]
+		var atlas := AtlasTexture.new()
+		atlas.atlas = DUNGEON_TEX
+		atlas.region = Rect2(tile.x * 16, tile.y * 16, 16, 16)
+		var block := Sprite2D.new()
+		block.texture = atlas
+		block.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		block.scale = Vector2.ONE * BLOCK_SCALE
+		block.position = cs.position + Vector2(0.0, -10.0)
+		block.z_index = int(cs.position.y / 8.0)
+		add_child(block)
+		if i % 3 == 0:
+			SpriteFx.play(self, &"smoke", global_position + cs.position, 1.6)
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.2)
 
@@ -50,8 +69,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var from := arc_center_angle - arc_span * 0.5
 	var to := arc_center_angle + arc_span * 0.5
-	draw_arc(Vector2.ZERO, radius, from, to, 48, Color(0.35, 0.3, 0.25), THICKNESS)
-	draw_arc(Vector2.ZERO, radius - THICKNESS * 0.5, from, to, 48, Color(0.6, 0.55, 0.45), 2.0)
+	# Ombre au sol sous les blocs
+	draw_arc(Vector2.ZERO, radius + 6.0, from, to, 48, Color(0.0, 0.0, 0.0, 0.25), THICKNESS + 10.0)
 	# Durée restante : liseré qui raccourcit
 	var ratio := clampf(_time_left / duration, 0.0, 1.0) if duration > 0.0 else 0.0
-	draw_arc(Vector2.ZERO, radius + THICKNESS * 0.5 + 3.0, from, from + (to - from) * ratio, 48, Color(0.9, 0.8, 0.5, 0.8), 2.0)
+	draw_arc(Vector2.ZERO, radius + THICKNESS * 0.5 + 14.0, from, from + (to - from) * ratio, 48, Color(0.9, 0.8, 0.5, 0.8), 2.0)
