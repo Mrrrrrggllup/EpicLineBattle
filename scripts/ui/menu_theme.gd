@@ -147,5 +147,11 @@ static func _build() -> Theme:
 	# Champs de texte (salon)
 	t.set_stylebox("normal", "LineEdit", box("button.png", 12.0, 15.0, 10.0, Color(1.05, 1.05, 1.05)))
 	t.set_stylebox("focus", "LineEdit", focus)
+	t.set_stylebox("read_only", "LineEdit", box("button.png", 12.0, 15.0, 10.0, Color(0.92, 0.88, 0.8)))
 	t.set_color("font_color", "LineEdit", TEXT_COLOR)
+	t.set_color("font_uneditable_color", "LineEdit", TEXT_COLOR)
+	t.set_color("font_placeholder_color", "LineEdit", Color(TEXT_MUTED, 0.7))
+	t.set_color("caret_color", "LineEdit", TEXT_COLOR)
+	t.set_color("selection_color", "LineEdit", Color(ACCENT_GOLD, 0.35))
+	t.set_color("font_selected_color", "LineEdit", TEXT_COLOR)
 	return t

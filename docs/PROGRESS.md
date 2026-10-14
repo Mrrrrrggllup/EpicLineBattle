@@ -2018,7 +2018,9 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
         accroche, forces / faiblesses (`strengths` / `weaknesses` des archétypes,
         `docs/STATS.md` § Présentation) ; stats chiffrées dans l'infobulle « ? ».
       - ✅ (à valider) **Draft** : cartes de famille (couleur, rôle, icônes des sorts, coche).
-      - Reste : salon multijoueur, habillage visuel du menu principal.
+      - ✅ Menu principal habillé (fond animé) ; ✅ (2026-10-14, à valider) **salon
+        multijoueur** : même fond animé, panneau parchemin, colonnes d'équipe en bois aux
+        couleurs d'équipe, IP de l'hôte copiable, navigation manette, Échap / B = retour.
    1b. **Menu principal — structure (✅ 2026-10-14, à valider)** : Solo (Didacticiel
       barré « Coming soon », Bac à sable, Survie) · Multijoueur local (Coop, Versus) ·
       Multijoueur · Grimoire (Bestiaire, Sorts, Héros) · Options · Crédits · Quitter ;

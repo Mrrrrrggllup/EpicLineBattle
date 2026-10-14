@@ -68,6 +68,10 @@ librement sur le terrain pour les intercepter.
   au sol localement sur chaque PC.
 - **SceneManager** : `goto("lobby")` → `scenes/network/lobby.tscn` ;
   `start_match(config)` lance `Match` avec une config arbitraire (utilisé par Network).
+  Le salon (`scripts/network/lobby.gd`, construit en code) reprend l'habillage du menu
+  principal : fond `menu_backdrop.gd`, panneau parchemin (MenuTheme), colonnes d'équipe
+  `WoodPanel` aux couleurs `TeamState.color_of`, IP de l'hôte dans un `LineEdit` en
+  lecture seule (copiable), focus manette, `ui_cancel` = quitter le salon / retour menu.
 - **DebugConsole** (`scripts/debug/debug_console.gd`, CanvasLayer layer 100,
   `PROCESS_MODE_ALWAYS`) : console de test. UI construite en code.
   - Disponible si `OS.is_debug_build()` **et** une seule lane en jeu (`lane_0`
