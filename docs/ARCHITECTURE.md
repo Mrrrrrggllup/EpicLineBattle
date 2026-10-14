@@ -308,6 +308,11 @@ librement sur le terrain pour les intercepter.
     `tutorial_marker.gd`. Icônes de touches `{move}`, `{wheel}`… selon le périphérique.
   - Héros adverse = joueur 1 (Tank) retiré de l'arbre jusqu'à l'étape 12 ;
     `hero.tutorial_passive` coupe ses auto-attaques à l'étape 14.
+  - Monstres envoyés : `_pace_sent_units` (immobiles tant que `_hold_sent`, puis
+    ×`SENT_SPEED_FACTOR`) ; `PlayerView.camera_focus` les suit sur la ligne adverse ;
+    `WaveUpgradeUI.lock_wave_options` grise les améliorations de vagues (étape 13).
+  - Scénario interrompu (passer / quitter) : `_frame()` attend le signal jamais émis
+    `_halted` — la coroutine s'arrête net au lieu de reprendre hors de l'arbre.
   - Vagues scriptées : `WaveSpawner.start_scripted_wave(n)` ; fin → `_finish()` :
     `GameSettings.set_tutorial_done(true)`, `enable_auto_waves()` sur la ligne du joueur,
     garde adverse (auto-attaques seulement, niveau calé sur le joueur, n'envoie rien).

@@ -53,6 +53,7 @@ var _waiting_continue: bool = false
 var _continue_pressed: bool = false
 var _tip_shown: bool = false
 var _follow_sent: bool = false  # caméra de la ligne adverse sur le dernier monstre envoyé
+var _hold_sent: bool = false  # monstres envoyés immobiles tant que le joueur ne regarde pas
 
 # Événements guettés
 var _spell_cast: bool = false
@@ -75,7 +76,8 @@ func setup(view: PlayerView, lines: Dictionary) -> void:
 	_hero.spell_cast.connect(func(_slot: int) -> void: _spell_cast = true)
 	EventBus.monster_sent.connect(func(pid: int, _id: StringName) -> void:
 		if pid == _view.player_id:
-			_monster_sent = true)
+			_monster_sent = true
+			_close_wheel.call_deferred())  # un envoi à la fois : la roue se referme
 	EventBus.base_health_changed.connect(func(tid: int, current: int, max_health: int) -> void:
 		if tid == 1 and current < max_health:
 			_enemy_base_hit = true)
@@ -110,7 +112,7 @@ func _run() -> void:
 	# La caméra ne se met à jour qu'hors pause : on la place sur le héros avant de figer
 	_view.call("_update_camera", true)
 	for i in 3:
-		await get_tree().process_frame
+		await _frame()
 	get_tree().paused = true
 	await _say(["Voici ton écran de jeu. Je te le présente bloc par bloc."])
 	await _say(["Ici, le numéro de la [b]vague[/b] et le temps avant la suivante. Dessous, l'état de tes améliorations."], &"bottom", _hud_rect("left"))
@@ -129,7 +131,7 @@ func _run() -> void:
 	# Étape 5 — Le premier monstre
 	_own_spawner.start_scripted_wave(1)
 	await _objective("Un monstre sort du portail. Tu attaques [b]automatiquement[/b] ce qui est à ta portée : approche-toi !",
-		_monster_in_range)
+		_target_shown)  # flèche de cible affichée (portée réelle, héros à distance compris)
 	if _done: return
 	# Étape 6 — Portée et cible (pause)
 	get_tree().paused = true
@@ -148,13 +150,14 @@ func _run() -> void:
 		"Les cartes viennent de tes familles. Lis-les et prends celui qui te tente.",
 	], &"low")
 	await _objective("Choisis ton sort.", func() -> bool: return not _view.level_up_screen.visible, &"low")
-	_spell_cast = false
-	await _objective("Lance-le avec {spell1}. Certains sorts se posent au sol : vise avec {aim}.",
-		func() -> bool: return _spell_cast)
 	if _done: return
-	# Étape 8 — Une petite vague, niveau 3
+	# Étape 8 — Une petite vague (on y lance le sort : certains exigent une cible à
+	# portée, impossible sur une ligne vide), niveau 3
+	_spell_cast = false
 	_own_spawner.start_scripted_wave(3)
-	await _objective("Une vague arrive ! Utilise tes attaques et ton sort.", _lane_clear)
+	await _objective("Une vague arrive ! Lance ton nouveau sort avec {spell1}. Certains se posent au sol : vise avec {aim}.",
+		func() -> bool: return _spell_cast or _lane_clear())
+	await _objective("Élimine la vague !", _lane_clear)
 	_grant_level()
 	await _wait(func() -> bool: return _view.level_up_screen.visible)
 	await _objective("Nouveau niveau : choisis un sort.", func() -> bool: return not _view.level_up_screen.visible, &"low")
@@ -175,13 +178,20 @@ func _run() -> void:
 	get_tree().paused = true
 	await _say(["Défendre, c'est bien. [b]Attaquer[/b], c'est mieux !"])
 	get_tree().paused = false
-	await _objective("Appuie sur {wheel} pour ouvrir la [b]roue d'envoi[/b].", func() -> bool: return _view.radial_wheel.visible)
+	_only_grunt(true)  # 2 premiers envois : le Grunt seul (un autre monstre bloquerait la suite)
 	_monster_sent = false
 	_follow_sent = true
-	await _objective("Choisis le [b]Grunt[/b] pour l'envoyer dans la ligne adverse.", func() -> bool: return _monster_sent, &"low")
+	_hold_sent = true  # le Grunt attend que le joueur regarde la ligne adverse
+	# Roue refermée sans envoi (Échap, clic à côté) : on redemande de l'ouvrir
+	while not _monster_sent:
+		await _objective("Appuie sur {wheel} pour ouvrir la [b]roue d'envoi[/b].",
+			func() -> bool: return _view.radial_wheel.visible or _monster_sent)
+		await _objective("Choisis le [b]Grunt[/b] pour l'envoyer dans la ligne adverse.",
+			func() -> bool: return _monster_sent or not _view.radial_wheel.visible, &"low")
 	if _done: return
 	# Étape 10 — La ligne adverse et le revenu
 	await _objective("Appuie sur {view} pour regarder la [b]ligne adverse[/b].", _viewing_enemy)
+	_hold_sent = false
 	await _say([
 		"Ton Grunt marche vers le château adverse : la caméra le suit.",
 		"Astuce : {zoom} pour zoomer ou dézoomer, et voir toute la ligne d'un coup.",
@@ -202,22 +212,36 @@ func _run() -> void:
 	_give_gold(MonsterRoster.get_cost(&"grunt", _ps.monster_tier))
 	await _say(["Attention : un [b]héros adverse[/b] garde maintenant son château."])
 	_monster_sent = false
+	_hold_sent = true
 	await _objective("Renvoie un monstre avec {wheel}.", func() -> bool: return _monster_sent)
 	await _objective("Regarde ce qui se passe : appuie sur {view}.", _viewing_enemy)
-	await _objective("…", func() -> bool: return _enemy_units() == 0)
+	_hold_sent = false
+	_only_grunt(false)
+	await _objective("Ton Grunt affronte le héros adverse…", func() -> bool: return _enemy_units() == 0)
 	if _done: return
 	# Étape 13 — Les améliorations (pause)
 	_give_gold(int(MonsterRoster.TIER_UNLOCK_COSTS[2]))
 	get_tree().paused = true
 	await _say(["Ton Grunt était trop faible. Je viens de te donner de l'or : [b]améliore tes monstres[/b] !"])
 	get_tree().paused = false
+	# Améliorations de vagues verrouillées : les acheter dépenserait l'or du palier T2
+	var upgrade_ui: Node = _view.get("_wave_upgrade_ui")
+	upgrade_ui.set("lock_wave_options", true)
 	await _objective("Ouvre le panneau des améliorations avec {upgrade}.", _upgrade_panel_open)
-	var panel_rect := _rect_of(_view.get("_wave_upgrade_ui").get("_panel"))
 	await _say([
-		"En bas, ton [b]palier de monstres[/b] : il les renforce tous et en débloque de nouveaux.",
 		"En haut, les [b]vagues[/b] : avec ton équipe, tu rends plus dangereuses celles qui attaquent l'adversaire.",
-	], &"low", panel_rect)
-	await _objective("Débloque le palier [b]T2[/b] !", func() -> bool: return _ps.monster_tier >= 2, &"low")
+		"En bas, ton [b]palier de monstres[/b] : il les renforce tous et en débloque de nouveaux.",
+	], &"low", _rect_of(upgrade_ui.get("_panel")), _upgrade_step_left)
+	var tier_button := _rect_of(upgrade_ui.get("_monster_button"))
+	await _say(["Pour le moment, on va tester le passage au [b]palier 2[/b] de tes monstres."], &"low", tier_button,
+		_upgrade_step_left)
+	await _objective("Débloque le palier [b]T2[/b] !", func() -> bool:
+		if _ps.monster_tier >= 2:
+			return true  # l'achat a refermé le panneau : on ne le rouvre pas
+		if not _upgrade_panel_open():
+			upgrade_ui.call("toggle_panel")  # fermé par erreur avant l'achat : on le rouvre
+		return false, &"low", tier_button)
+	upgrade_ui.set("lock_wave_options", false)
 	if _done: return
 	# Étape 14 — La revanche (mannequin fragile et passif)
 	if is_instance_valid(_dummy):
@@ -226,9 +250,13 @@ func _run() -> void:
 		_dummy.health_bar.set_ratio(_dummy.health / _dummy.max_health)
 	_give_gold(MonsterRoster.get_cost(&"grunt", _ps.monster_tier))
 	_monster_sent = false
+	_hold_sent = true
 	await _objective("Renvoie un monstre : il est bien plus fort maintenant ! ({wheel})", func() -> bool: return _monster_sent)
-	await _objective("Regarde ta revanche ({view})…", func() -> bool: return not is_instance_valid(_dummy) or _dummy.is_dead)
-	await _wait(func() -> bool: return not is_instance_valid(_dummy) or not _dummy.is_dead)  # réapparition
+	await _objective("Appuie sur {view} pour regarder ta revanche.", _viewing_enemy)
+	_hold_sent = false
+	await _objective("Ton monstre renforcé attaque le héros adverse…",
+		func() -> bool: return not is_instance_valid(_dummy) or _dummy.is_dead)
+	# Annoncé dès la mort (sinon le joueur ne sait pas ce qu'il attend)
 	await _say([
 		"Le héros adverse est tombé ! Il [b]réapparaît[/b] à sa base après quelques secondes.",
 		"Ce sera pareil pour toi : si ton héros meurt, il revient à ton château.",
@@ -257,7 +285,10 @@ func _finish() -> void:
 	_highlight.visible = false
 	_skip_button.visible = false
 	_follow_sent = false
+	_hold_sent = false
+	_only_grunt(false)
 	_view.camera_focus = null
+	_view.get("_wave_upgrade_ui").set("lock_wave_options", false)
 	if _viewing_enemy():
 		_view.toggle_view()  # la partie libre reprend sur sa propre ligne
 	if get_tree().paused and not _view.level_up_screen.visible:
@@ -284,15 +315,34 @@ func _spawn_dummy() -> void:
 func _process(_delta: float) -> void:
 	if _done:
 		return
-	_speed_up_sent_units()
+	_pace_sent_units()
 	if _follow_sent and not is_instance_valid(_view.camera_focus):
 		_view.camera_focus = _newest_enemy_unit()
 
-func _speed_up_sent_units() -> void:
+## Monstres envoyés : immobiles tant que le joueur ne regarde pas la ligne adverse
+## (_hold_sent), puis SENT_SPEED_FACTOR fois plus rapides.
+func _pace_sent_units() -> void:
 	for unit in get_tree().get_nodes_in_group(&"player_units"):
-		if not unit.has_meta(&"tuto_fast") and (_lines[1] as Node).is_ancestor_of(unit):
-			unit.set_meta(&"tuto_fast", true)
-			unit.speed *= SENT_SPEED_FACTOR
+		if not (_lines[1] as Node).is_ancestor_of(unit):
+			continue
+		if not unit.has_meta(&"tuto_speed"):
+			unit.set_meta(&"tuto_speed", unit.speed * SENT_SPEED_FACTOR)
+		var want: float = 0.0 if _hold_sent else unit.get_meta(&"tuto_speed")
+		if unit.speed != want:
+			unit.speed = want
+
+## Envois limités au Grunt (les autres grisés dans la roue) et Grunt mis en valeur.
+func _only_grunt(on: bool) -> void:
+	_ps.send_only = &"grunt" if on else &""
+	_view.radial_wheel.highlight_id = &"grunt" if on else &""
+
+func _close_wheel() -> void:
+	if _view.radial_wheel.visible:
+		_view.radial_wheel.close()
+
+func _target_shown() -> bool:
+	var marker: Node2D = _hero.get("_target_marker")
+	return is_instance_valid(marker) and marker.visible
 
 func _newest_enemy_unit() -> Node2D:
 	var units := get_tree().get_nodes_in_group(&"player_units")
@@ -304,41 +354,53 @@ func _newest_enemy_unit() -> Node2D:
 
 # --- Aides du scénario ---
 
+signal _halted  # jamais émis : une coroutine qui l'attend s'arrête là pour de bon
+
 func _wait(cond: Callable) -> void:
-	while not _done and not cond.call():
+	while not cond.call():
+		await _frame()
+
+## Image suivante. Didacticiel passé ou quitté (nœud hors de l'arbre) : le scénario
+## s'arrête définitivement ici, au lieu de reprendre sur un arbre absent.
+func _frame() -> void:
+	if not _done and is_inside_tree():
 		await get_tree().process_frame
+	if _done or not is_inside_tree():
+		await _halted
 
 ## Bulles à faire défiler (clic, E / Entrée, A). `where` : "bottom" / "top" / "low"
 ## (tout en bas, par-dessus la barre de sorts : pour les écrans de choix) ;
-## `focus` : rectangle (écran) mis en valeur pendant ces bulles.
-func _say(lines: Array, where: StringName = &"bottom", focus: Rect2 = Rect2()) -> void:
+## `focus` : rectangle (écran) mis en valeur pendant ces bulles ; `until` : si elle
+## devient vraie (ex. l'élément mis en valeur a disparu), les bulles restantes et la
+## mise en valeur sont retirées sans attendre « continuer ».
+func _say(lines: Array, where: StringName = &"bottom", focus: Rect2 = Rect2(),
+		until: Callable = Callable()) -> void:
 	if _done:
-		return
+		await _halted
+	var interrupted := func() -> bool: return until.is_valid() and until.call()
 	_show_focus(focus)
 	for line: String in lines:
+		if interrupted.call():
+			break
 		_show_bubble(line, true, where)
 		_continue_pressed = false
 		_waiting_continue = true
-		await _wait(func() -> bool: return _continue_pressed)
+		await _wait(func() -> bool: return _continue_pressed or interrupted.call())
 		_waiting_continue = false
 	_hide_bubble()
 	_show_focus(Rect2())
 
 ## Objectif affiché tant que `cond` n'est pas remplie (pas de bouton « continuer »).
-func _objective(text: String, cond: Callable, where: StringName = &"bottom") -> void:
+func _objective(text: String, cond: Callable, where: StringName = &"bottom", focus: Rect2 = Rect2()) -> void:
 	if _done:
-		return
+		await _halted
 	if cond.call():
 		return
 	_show_bubble(text, false, where)
+	_show_focus(focus)
 	await _wait(cond)
 	_hide_bubble()
-
-func _monster_in_range() -> bool:
-	for body in _hero.get_lane_hostiles():
-		if _hero.global_position.distance_to(body.global_position) <= _hero.attack_range + 10.0:
-			return true
-	return false
+	_show_focus(Rect2())
 
 ## Ligne du joueur vide de monstres (après qu'ils sont tous sortis du portail).
 func _lane_clear() -> bool:
@@ -353,6 +415,11 @@ func _enemy_units() -> int:
 
 func _viewing_enemy() -> bool:
 	return bool(_view.get("_viewing_enemy"))
+
+## Étape 13 : panneau refermé (achat fait sans valider la bulle, ou fermé à la main) —
+## la mise en valeur du panneau n'a plus d'objet.
+func _upgrade_step_left() -> bool:
+	return _ps.monster_tier >= 2 or not _upgrade_panel_open()
 
 func _upgrade_panel_open() -> bool:
 	var ui: Node = _view.get("_wave_upgrade_ui")
@@ -374,7 +441,7 @@ func _rect_of(control: Variant) -> Rect2:
 
 ## Astuce contextuelle (§4) : première fois sous 50 % de PV → se soigner à la base.
 func _on_hero_health(pid: int, current: float, max_health: float) -> void:
-	if _tip_shown or pid != _view.player_id or max_health <= 0.0 or current / max_health >= LOW_HEALTH_TIP:
+	if not is_inside_tree() or _tip_shown or pid != _view.player_id or max_health <= 0.0 or current / max_health >= LOW_HEALTH_TIP:
 		return
 	_tip_shown = true
 	_show_tip("Tu es blessé ! Retourne près de ton château : tu y récupères de la vie.")
@@ -492,7 +559,10 @@ func _show_tip(text: String) -> void:
 		return  # une bulle est déjà affichée : on ne la recouvre pas
 	_show_bubble(text, false, &"bottom")
 	_hint.text = "[i]Astuce[/i]"
-	await get_tree().create_timer(5.0, true).timeout
+	# Méthode connectée (pas d'await) : déconnectée d'office si le didacticiel disparaît
+	get_tree().create_timer(5.0, true).timeout.connect(_end_tip)
+
+func _end_tip() -> void:
 	if _hint.text == "[i]Astuce[/i]":
 		_hide_bubble()
 

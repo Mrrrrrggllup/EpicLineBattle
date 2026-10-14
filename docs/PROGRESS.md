@@ -1075,7 +1075,20 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
       (`PlayerView.camera_focus`) + astuce zoom ; flèche de mise en valeur à l'extérieur
       du cadre, plus grosse, reste de l'écran assombri. Retours 2 : monstres envoyés 2,5×
       plus rapides sur la ligne adverse ; étape 8 bis « se soigner au château » (repère,
-      toujours montrée).
+      toujours montrée). Retours 3 : sort lancé pendant la vague de l'étape 8 (bloquait
+      avec les sorts à cible, ligne vide) ; plus d'erreur « process_frame » en quittant
+      le didacticiel en cours (scénario arrêté net) ; flèche de cible au-dessus de la
+      barre de vie (et du pseudo d'un héros). Retours 4 : explication portée / cible dès
+      que la flèche apparaît (héros Distance) ; roue refermée après un envoi, monstre envoyé
+      immobile tant que le joueur ne regarde pas la ligne adverse ; améliorations de
+      vagues grisées à l'étape 13 (bouton T2 mis en valeur) ; héros adverse : bulle dès
+      sa mort. Retours 5 : 2 premiers envois limités au Grunt (mis en valeur dans la
+      roue) — un Archer bloquait la suite ; roue refermée sans envoi → on redemande de
+      l'ouvrir ; mise en valeur du panneau retirée s'il se ferme avant « continuer ».
+- [x] *(fait, à valider)* Panneau des améliorations refermé après le déblocage d'un palier
+      de monstres (comme après un vote de vagues), en jeu et dans le didacticiel.
+- [x] *(fait, à valider)* Héros mort : la caméra va sur son château (où il réapparaît)
+      au lieu du centre de la ligne.
 - [x] *(fait, à valider)* Givre uniquement au sol, comme les flammes : `frost_sparkle` /
       `impact_frost` sous les unités (calque `GroundFx` de chaque ligne, zones de feu et
       de givre placées juste avant) ; gerbes de cristaux `ice_burst` retirées.

@@ -20,6 +20,8 @@ var debug_gold_multiplier: float = 1.0
 # Roster envoyable (docs/MONSTERS.md §5) : palier global du joueur + stock par monstre
 var monster_tier: int = 1
 var monster_stock: Dictionary = {}    # id → unités disponibles
+## Didacticiel : seul ce monstre peut être envoyé (vide = tous). Local, non synchronisé.
+var send_only: StringName = &""
 var _stock_progress: Dictionary = {}  # id → secondes accumulées vers la prochaine unité
 # Réseau (B3b) : l'hôte fait foi sur tout l'état du joueur et l'envoie aux autres PC
 # (copies "miroir" lues par l'UI). Envoi périodique, seulement si l'état a changé.
@@ -76,6 +78,8 @@ func is_monster_unlocked(id: StringName) -> bool:
 	return MonsterRoster.get_unlock_tier(id) <= monster_tier
 
 func can_send_monster(id: StringName) -> bool:
+	if send_only != &"" and id != send_only:
+		return false
 	return is_monster_unlocked(id) and monster_stock.get(id, 0) > 0 \
 		and gold >= MonsterRoster.get_cost(id, monster_tier)
 

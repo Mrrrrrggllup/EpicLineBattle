@@ -22,6 +22,9 @@ var _page: int = 0
 var _entries: Array = []    # page courante (lue par radial_wheel_control.gd)
 var _selected: int = 0
 var _last_aim: Vector2 = Vector2.RIGHT
+## Didacticiel : entrée mise en valeur (contour doré pulsant), et page affichée à
+## l'ouverture ; vide = aucune.
+var highlight_id: StringName = &""
 
 @onready var _wheel: Control = $WheelControl
 
@@ -71,6 +74,11 @@ func _input(event: InputEvent) -> void:
 func open(pages: Array) -> void:
 	_pages = pages
 	_page = clampi(_page, 0, maxi(_pages.size() - 1, 0))  # garde la dernière page vue
+	if highlight_id != &"":
+		for i in _pages.size():
+			for entry: RadialWheelEntry in _pages[i]:
+				if entry.monster_id == highlight_id:
+					_page = i
 	_show_page()
 	_last_aim = Vector2.RIGHT
 	visible = true

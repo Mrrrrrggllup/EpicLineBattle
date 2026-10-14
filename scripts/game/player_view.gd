@@ -220,8 +220,9 @@ func _update_camera(snap: bool) -> void:
 		return
 	var rect := line.get_rect()
 	var target := rect.get_center()
-	if line == own_line and is_instance_valid(hero) and not hero.is_dead:
-		target = hero.global_position
+	if line == own_line and is_instance_valid(hero):
+		# Héros mort : caméra sur le château, où il va réapparaître
+		target = line.base.global_position if hero.is_dead else hero.global_position
 	elif line != own_line and is_instance_valid(camera_focus) and line.is_ancestor_of(camera_focus):
 		target = camera_focus.global_position
 	# Bornée à la ligne : on ne voit pas au-delà quand la ligne est plus grande que la vue

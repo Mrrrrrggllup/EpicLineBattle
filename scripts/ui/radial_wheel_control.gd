@@ -37,6 +37,8 @@ func _draw() -> void:
 		if is_selected:
 			draw_arc(center, RADIUS + 2.0, start_angle, end_angle, ARC_POINTS, Color.WHITE, 2.0)
 			draw_arc(center, INNER_RADIUS - 2.0, start_angle, end_angle, ARC_POINTS, Color.WHITE, 2.0)
+		if entry.monster_id == wheel.highlight_id:
+			_draw_highlight(center, start_angle, end_angle)
 		var unlocked := entry.is_unlocked()
 		# Recharge du stock : arc extérieur qui se remplit
 		var ps := GameManager.player(entry.player_id)
@@ -89,3 +91,14 @@ func _draw() -> void:
 		var hint := "L1 / R1" if PlayerInput.uses_gamepad(wheel.player_id) else "molette / flèches"
 		draw_string(font, center + Vector2(-90, RADIUS + 36.0), "%s  (%s)" % [wheel.get_page_label(), hint],
 			HORIZONTAL_ALIGNMENT_CENTER, 180, 13)
+
+## Didacticiel : contour doré pulsant autour du segment à choisir.
+func _draw_highlight(center: Vector2, start_angle: float, end_angle: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
+	var gold := Color(1.0, 0.8, 0.25, 0.6 + 0.4 * pulse)
+	var outer := RADIUS + 10.0 + 3.0 * pulse
+	var inner := INNER_RADIUS - 6.0
+	draw_arc(center, outer, start_angle, end_angle, ARC_POINTS, gold, 5.0)
+	draw_arc(center, inner, start_angle, end_angle, ARC_POINTS, gold, 4.0)
+	for a in [start_angle, end_angle]:
+		draw_line(center + Vector2.from_angle(a) * inner, center + Vector2.from_angle(a) * outer, gold, 4.0)

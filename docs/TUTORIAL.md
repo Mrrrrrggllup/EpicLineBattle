@@ -96,7 +96,8 @@ Arrivée en jeu, partie en pause. Un bloc à la fois, le joueur valide chaque bu
 - Bulles : « Un monstre sort du portail. Tu attaques **automatiquement** ce qui est à ta
   portée : approche-toi ! »
 - Le didacticiel fait sortir **un** monstre neutre du portail.
-- **Attend** : le monstre entre dans la portée du héros.
+- **Attend** : la flèche de cible apparaît (monstre réellement ciblable, quelle que soit
+  la portée du héros — Distance compris).
 
 ### Étape 6 — Portée et cible ⏸
 - **Montre** : le cercle de portée et la flèche au-dessus de la cible.
@@ -112,15 +113,15 @@ Arrivée en jeu, partie en pause. Un bloc à la fois, le joueur valide chaque bu
 - Bulles :
   1. « Bravo ! À chaque niveau, tu choisis un **nouveau sort**, ou tu en améliores un. »
   2. « Les cartes viennent de tes familles. Lis-les et prends celui qui te tente. »
-- **Attend** : sort choisi.
-- Bulle : « Lance-le avec [1] (ou [A]). Certains sorts se posent au sol : vise avec la
-  souris (ou le stick droit). »
-- **Attend** : le sort est lancé (seuls des sorts actifs sont proposés pendant le
-  didacticiel).
+- **Attend** : sort choisi (seuls des sorts actifs sont proposés pendant le didacticiel).
 
-### Étape 8 — Une petite vague
-- Bulles : « Une vague arrive ! Utilise tes attaques et ton sort. »
-- Le didacticiel fait sortir **une petite vague** (3 monstres).
+### Étape 8 — Une petite vague (et le premier sort)
+- Le didacticiel fait sortir **une petite vague** (3 monstres). Le sort se lance ICI,
+  pas sur une ligne vide : certains (Chain Lightning…) exigent une cible à portée.
+- Objectif : « Une vague arrive ! Lance ton nouveau sort avec [1] (ou [A]). Certains se
+  posent au sol : vise avec la souris (ou le stick droit). »
+- **Attend** : sort lancé, ou vague déjà éliminée (jamais bloquant).
+- Objectif : « Élimine la vague ! » (sauté si elle l'est déjà).
 - **Attend** : vague éliminée → XP accordée → **niveau 3** → choix d'un sort.
 - **Attend** : sort choisi.
 
@@ -139,8 +140,14 @@ Arrivée en jeu, partie en pause. Un bloc à la fois, le joueur valide chaque bu
   1. « Défendre, c'est bien. **Attaquer**, c'est mieux ! »
   2. « Appuie sur [Tab] (ou [LT]) pour ouvrir la **roue d'envoi**. »
 - **Attend** : roue ouverte.
-- Bulle : « Choisis le **Grunt** pour l'envoyer dans la ligne adverse. »
-- **Attend** : monstre envoyé.
+- Bulle : « Choisis le **Grunt** pour l'envoyer dans la ligne adverse. » Pour les **deux
+  premiers envois** (étapes 9 et 12), seul le Grunt est envoyable (`PlayerState.send_only`,
+  les autres monstres grisés) et son segment de roue a un contour doré pulsant
+  (`RadialWheel.highlight_id`, page du Grunt affichée). Roue refermée sans envoi → retour
+  à « Appuie sur [Tab]… ».
+- **Attend** : monstre envoyé → la roue se referme d'elle-même ; le Grunt reste **immobile
+  au portail adverse** tant que le joueur ne regarde pas la ligne adverse (étape 10). Même
+  règle pour chaque envoi des étapes 12 et 14.
 
 ### Étape 10 — La ligne adverse et le revenu
 - Bulles : « Appuie sur [Espace] (ou [R3]) pour regarder la **ligne adverse**. »
@@ -171,7 +178,8 @@ Arrivée en jeu, partie en pause. Un bloc à la fois, le joueur valide chaque bu
   2. « Renvoie un monstre avec [Tab]. »
 - **Attend** : monstre envoyé.
 - Bulle : « Regarde ce qui se passe : appuie sur [Espace] (ou [R3]). »
-- **Attend** : vue de la ligne adverse (obligatoire) → le mannequin tue le monstre.
+- **Attend** : vue de la ligne adverse (obligatoire ; le monstre part alors) → objectif
+  « Ton Grunt affronte le héros adverse… » → le mannequin tue le monstre.
 
 ### Étape 13 — Les améliorations ⏸
 - Le didacticiel donne l'or du palier **T2** (900).
@@ -179,19 +187,25 @@ Arrivée en jeu, partie en pause. Un bloc à la fois, le joueur valide chaque bu
   1. « Ton Grunt était trop faible. Je viens de te donner de l'or : **améliore tes monstres** ! »
   2. « Ouvre le panneau des améliorations avec [U] (ou [Select]). »
 - **Attend** : panneau ouvert.
-- **Montre** : la partie « monstres » du panneau.
+- Les améliorations de **vagues sont grisées** pendant cette étape (les acheter dépenserait
+  l'or du palier T2 et bloquerait le didacticiel).
+- **Montre** : le panneau, puis le bouton du palier.
 - Bulles :
-  1. « En bas, ton **palier de monstres** : il les renforce tous et en débloque de nouveaux. »
-  2. « En haut, les **vagues** : avec ton équipe, tu rends plus dangereuses celles qui
+  1. « En haut, les **vagues** : avec ton équipe, tu rends plus dangereuses celles qui
      attaquent l'adversaire. »
-  3. « Débloque le palier **T2** ! »
+  2. « En bas, ton **palier de monstres** : il les renforce tous et en débloque de nouveaux. »
+  3. « Pour le moment, on va tester le passage au **palier 2** de tes monstres. » (bouton
+     mis en valeur)
+- Objectif : « Débloque le palier **T2** ! » (panneau rouvert s'il est fermé)
 - **Attend** : palier T2 acheté.
 
 ### Étape 14 — La revanche
 - Pendant cette étape, le mannequin est **fragile** (PV réduits) et **ne frappe plus** :
   la victoire est garantie.
 - Bulles : « Renvoie un monstre : il est bien plus fort maintenant ! »
-- **Attend** : monstre envoyé → il tue le héros adverse.
+- **Attend** : monstre envoyé → « Appuie sur [Espace] pour regarder ta revanche. » (sauté si
+  déjà sur la ligne adverse) → objectif « Ton monstre renforcé attaque le héros
+  adverse… » → mort du héros adverse ; les bulles suivantes s'affichent **dès sa mort**.
 - **Montre** : la colonne de lumière de réapparition au château adverse.
 - Bulles :
   1. « Le héros adverse est tombé ! Il **réapparaît** à sa base après quelques secondes. »

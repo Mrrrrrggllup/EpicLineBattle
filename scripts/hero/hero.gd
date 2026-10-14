@@ -269,7 +269,13 @@ func _update_attack_feedback() -> void:
 	if is_instance_valid(_target_marker):
 		_target_marker.visible = target != null and (GameSettings.show_target_marker or GameSettings.force_attack_feedback)
 		if target:
-			_target_marker.global_position = target.global_position + Vector2(0.0, -30.0)
+			# Pointe juste au-dessus de la barre de vie de la cible (taille variable selon le
+			# monstre), jamais dessus
+			var bar := target.get("health_bar") as Node2D
+			var top := bar.global_position.y if bar else target.global_position.y - 30.0
+			if target.has_signal(&"spell_cast"):
+				top -= 18.0  # héros adverse : au-dessus de son pseudo (posé sur la barre)
+			_target_marker.global_position = Vector2(target.global_position.x, top - 4.0)
 
 func _exit_tree() -> void:
 	if is_instance_valid(_target_marker):

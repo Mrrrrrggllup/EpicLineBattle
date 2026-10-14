@@ -17,6 +17,9 @@ var player_id: int = 0
 ## Label du bloc gauche du HUD où écrire l'état des vagues (posé par PlayerView avant
 ## add_child) ; à défaut, un label libre en haut à gauche.
 var status_target: Label = null
+## Didacticiel (étape 13) : améliorations de vagues grisées, seul le palier de monstres
+## est achetable.
+var lock_wave_options: bool = false
 
 var _status_label: Label
 var _panel: PanelContainer
@@ -263,7 +266,8 @@ func _refresh_panel_gold() -> void:
 	else:
 		_panel_info.text = "%s → T%d  ·  Or d'équipe : %d / %d" % [
 			state, tier, team.get_team_gold(), WaveUpgrades.get_cost(tier)]
-	var can_buy := tier > 0 and not team.is_vote_active() and team.get_team_gold() >= WaveUpgrades.get_cost(tier)
+	var can_buy := tier > 0 and not team.is_vote_active() and team.get_team_gold() >= WaveUpgrades.get_cost(tier) \
+		and not lock_wave_options
 	for btn in _option_buttons:
 		btn.disabled = not can_buy
 	# Section monstres (or personnel)
@@ -344,7 +348,7 @@ func _on_monster_tier_pressed() -> void:
 		return
 	show_toast("Monstres T%d débloqués : %s" % [next, MonsterRoster.get_unlocked_names(next)],
 		Color(0.5, 1.0, 0.5))
-	_refresh_panel()
+	_panel.visible = false  # comme pour les vagues : l'achat fait, on revient au jeu
 
 func _answer_vote(accepted: bool) -> void:
 	GameManager.team_of(player_id).cast_vote(player_id, accepted)
