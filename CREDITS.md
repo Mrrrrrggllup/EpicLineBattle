@@ -17,8 +17,8 @@
   combat. https://untiedgames.itch.io/
 - **VFX Free Pack** — CodeManu (domaine public) — boule de feu, bouclier électrique.
   https://codemanu.itch.io/
-- **Shader Cylinder 64x96 (Free)** — auteur à préciser (itch.io) — givre, sphère de
-  protection, colonne de lumière, Rayon Ardent.
+- **500 Pixel Shader Cylinder Effect** (version gratuite) — BDragon1727 — givre, sphère
+  de protection, colonne de lumière, Rayon Ardent. https://bdragon1727.itch.io/
 - **RPG Asset Pack 2** (CottonCandyNapalm) — aussi les icônes de statut ; **Lucifer RPG
   UI** (Foozle) — aussi les socles sous les personnages.
 

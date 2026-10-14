@@ -165,15 +165,16 @@ longs pour git) ont été supprimés le 2026-10-14 après la copie. CodeManu : *
 | Ange Gardien | `light_burst` ; Appel de la Horde : `warp` ; Ruée vers l'Or : `coins` |
 
 **Compléments (2026-10-14)** :
-- **Shader Cylinder 64x96 (Free)** (`assets/third_party/shader_cylinder/`, auteur et
-  licence à préciser) : 6 animations de 40-48 images 64×96, 1re ligne seule, numéros
+- **500 Pixel Shader Cylinder Effect** de BDragon1727 (https://bdragon1727.itch.io/),
+  version gratuite (`assets/third_party/shader_cylinder/`). ⚠️ **Licence FREE : usage
+  non commercial ; pour un jeu commercial, contribuer (montant libre) à l'auteur** —
+  pas de revente ni de redistribution du pack. Crédit apprécié (fait dans CREDITS.md) : 6 animations de 40-48 images 64×96, 1re ligne seule, numéros
   d'image (imprimés en haut à gauche de chaque image) effacés à la copie. Le pack fait
   tourner sa palette au fil de l'animation : couleurs imposées par `shaders/color_ramp`
   (palettes `SpriteFx.RAMPS` feu / glace / lumière). Usages : `ice_burst_a/b/c` (Slow
   Field, Frappes Givrantes, Tour de Givre), `ward_sphere` (Forteresse, Ange Gardien),
   `light_column` (réapparition du héros), `ray_crystal` (Rayon Ardent : couché, étiré
-  sur la longueur, palette feu). Originaux dans `assets/sprites/Shader Cylinder…`
-  (`.gdignore`), à supprimer.
+  sur la longueur, palette feu). Pack d'origine supprimé après copie (2026-10-14).
 - **Icônes de statut** : RPG Asset Pack 2, planche x1, icônes 16 px (`StatusIcons`,
   `scripts/fx/status_icons.gd`) — ralenti, bouclier, silence, provoqué, attaque
   affaiblie, vulnérable, buffs de dégâts / vitesse, vol de vie. Au-dessus des héros et
