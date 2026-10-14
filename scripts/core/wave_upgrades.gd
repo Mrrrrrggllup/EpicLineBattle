@@ -47,8 +47,8 @@ const SIEGE_TOWER_DAMAGE_MULT: float = 3.0
 const ELITE_SHIELD_PERCENT: float = 0.30
 const ELITE_CC_RESISTANCE: float = 0.50
 
-## Teintes des traits T3 : Siège toujours ; Élites seulement sans version `_1` du
-## sprite (Nuée). Cf. pick_neutral_look().
+## Teintes des traits T3 — secours seulement : les combinaisons T2 + T3 ont leurs propres
+## créatures (T3_LOOKS). Cf. pick_neutral_look().
 const VISUALS: Dictionary = {
 	&"siege": {"tint": Color(0.85, 0.75, 0.5), "scale": 1.0},
 	&"elite": {"tint": Color(0.8, 0.7, 1.0), "scale": 1.0},
@@ -72,11 +72,30 @@ const NEUTRAL_LOOKS: Dictionary = {
 		"dark bastion/imp/sprite_sheet_imp"], "scale": 2.5},
 }
 
+## Apparence des vagues T3 : 2 créatures HAS par trait (docs/ASSETS.md), les mêmes quel
+## que soit le type T2 (lisible : la créature dit le trait, la taille dit le type) ;
+## "variant" = planche améliorée (1) si elle existe, sinon celle de base.
+const T3_LOOKS: Dictionary = {
+	&"siege": {"sheets": ["great elf/treant/sprite_sheet_treant",
+		"elementals/diamond elemental/sprite_sheet_diamond_elemental"], "variant": 0},
+	&"elite": {"sheets": ["dark bastion/devil/sprite_sheet_devil",
+		"elementals/ice elemental/sprite_sheet_ice_elemental"], "variant": 1},
+}
+
 ## Tire l'apparence d'un neutre (chez l'hôte : le résultat part dans les données
 ## d'apparition, identiques chez tous). {"sheet": chemin ou "", "scene_idx": int ou -1,
 ## "scale": float, "tint": Color}.
 static func pick_neutral_look(choices: Array[StringName]) -> Dictionary:
 	var t2: StringName = choices[0] if not choices.is_empty() else &""
+	# T3 : créatures du trait (plus de simple teinte), à la taille du type T2
+	if choices.size() >= 2 and T3_LOOKS.has(choices[1]):
+		var t3_look: Dictionary = T3_LOOKS[choices[1]]
+		var base3: String = (t3_look["sheets"] as Array).pick_random()
+		var path3 := HAS_ROOT + base3 + "_%d_16x16.png" % int(t3_look["variant"])
+		if not ResourceLoader.exists(path3):
+			path3 = HAS_ROOT + base3 + "_0_16x16.png"
+		var t2_scale := float(NEUTRAL_LOOKS.get(t2, NEUTRAL_LOOKS[&""])["scale"])
+		return {"sheet": path3, "scene_idx": -1, "scale": t2_scale, "tint": Color.WHITE}
 	var look: Dictionary = NEUTRAL_LOOKS.get(t2, NEUTRAL_LOOKS[&""])
 	var elite := &"elite" in choices
 	var tint := Color.WHITE

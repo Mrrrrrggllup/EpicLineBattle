@@ -2029,10 +2029,9 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
       contrôles (icônes Input Prompts), remappage barré « Coming soon ». Crédits :
       CREDITS.md + licence Godot (obligatoire). Captures : `docs/previews/menu_*.png`.
       **Reste** :
-      - **Grimoire** à remplir, généré depuis les données du jeu pour rester à jour :
-        Sorts (familles, sorts, ultis, valeurs par rang — SpellLibrary), Bestiaire
-        (neutres, roster envoyable, types T2 / traits T3, améliorations de vagues —
-        MonsterRoster / WaveUpgrades), Héros (HeroLibrary) ;
+      - ✅ (2026-10-14, à valider) **Grimoire** généré depuis les données du jeu : Sorts
+        (onglets par famille + Ultis, valeurs aux rangs 1 / 3 / 5), Bestiaire (vagues
+        neutres + améliorations, monstres envoyables animés), Héros (stats complètes) ;
       - habillage visuel (fond animé Foozle, logo) ;
       - **Didacticiel** (règles du jeu) ; **remappage des touches**.
    1c. **Effets de sorts et de combat** — ✅ 1re passe (2026-10-14, à valider) :

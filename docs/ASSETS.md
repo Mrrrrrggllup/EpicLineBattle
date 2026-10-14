@@ -331,8 +331,13 @@ Apparence tirée selon l'amélioration reçue (`WaveUpgrades.NEUTRAL_LOOKS`, sc�
 | Base (T1) | skeleton, zombie | ×3 | ✅ |
 | **Nuée** (T2) | spider, imp | ×2.5 | ✅ |
 | **Brutes** (T2) | troll, cyclop | ×4 | ✅ |
-| **Élites** (T3) | version `_1` de la créature | — | ✅ |
-| **Siège** (T3) | teinte ocre (pas d'accessoire dédié) | — | ⚠️ placeholder |
+| **Siège** (T3) | treant, diamond elemental | celle du type T2 | ✅ (2026-10-14) |
+| **Élites** (T3) | devil `_1`, ice elemental | celle du type T2 | ✅ |
+
+T3 : 2 créatures par trait, les mêmes quel que soit le type T2 (`WaveUpgrades.T3_LOOKS`) —
+la créature dit le trait, la taille dit le type (Nuée ×2.5, Brutes ×4). Avant : Siège =
+teinte ocre, Élites = version `_1` des créatures T2. Candidats comparés :
+`docs/previews/candidats_t3_siege_elites.png`.
 
 Anciens sprites (demon, blood monster, `assets/sprites/enemies/`) : plus utilisés,
 gardés tant que le style n'est pas définitivement choisi.

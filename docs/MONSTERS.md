@@ -117,8 +117,9 @@ Récompense / kill en T3 : ×1.5 (par-dessus le multiplicateur T2).
 Implémenté (Phase 21.3) : multiplicateurs, constantes des traits et visuels provisoires
 dans `scripts/core/wave_upgrades.gd` ; application dans `WaveSpawner._configure_enemy()` /
 `_apply_post_spawn_traits()` à partir de `GameManager.opponent_team_of(lane).wave_choices`.
-Visuels provisoires (teinte + échelle du sprite seulement) : Nuée vert pâle ×0.75,
-Brutes rouge ×1.45, Siège ocre, Élites violet (+ teinte dorée tant que le bouclier tient).
+Visuels (HAS Creature Pack, docs/ASSETS.md §2) : une apparence par type T2 et par
+trait T3, à la taille du type T2 (`WaveUpgrades.NEUTRAL_LOOKS` / `T3_LOOKS`) ; Élites gardent la
+teinte dorée tant que leur bouclier tient.
 
 ---
 

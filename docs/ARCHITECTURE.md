@@ -274,7 +274,14 @@ librement sur le terrain pour les intercepter.
     Crédits · Quitter ;
   - Solo : Didacticiel (barré « Coming soon »), Bac à sable (`solo`), Survie (`survival`) ;
   - Multijoueur local : Coop (`coop`, même ligne), Versus (`splitscreen`) ;
-  - Grimoire : Bestiaire, Sorts, Héros (pages encore vides) ;
+  - Grimoire : Bestiaire, Sorts, Héros — scripts/ui/grimoire.gd (Grimoire, statique),
+    généré depuis les données (SpellLibrary, MonsterRoster, WaveUpgrades, constantes de
+    wave_spawner.gd, HeroLibrary) : onglets + zone défilante (méta scroll). Sorts :
+    une fiche par sort (icône, description au rang 1, valeurs aux rangs 1 / 3 / 5 ; fixes
+    = SpellLibrary.FIXED_KEYS + Grimoire.SPELL_FIXED_KEYS par sort, à tenir à jour
+    avec le SPELLBOOK). Bestiaire : vagues neutres + améliorations, monstres envoyables
+    (sprites animés AnimatedIcon). Héros : stats niveau 1 / par niveau. Le grand titre
+    du menu est masqué sur les pages hautes (TALL_PAGES) ;
   - Options (`MenuWidgets.build_options`) → Contrôles (`MenuWidgets.build_controls`) ;
   - Crédits (`MenuWidgets.build_credits` : CREDITS.md + licence Godot).
   Fond animé : `scripts/main_menu/menu_backdrop.gd` (calque -1), une ligne « vivante »

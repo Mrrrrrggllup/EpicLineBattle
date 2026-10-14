@@ -8,7 +8,11 @@ extends Control
 ## focus rendu au bouton qui avait ouvert la page.
 
 const MENU_BACKDROP_SCRIPT: GDScript = preload("res://scripts/main_menu/menu_backdrop.gd")
+## Préchargé (et non via class_name) : ne dépend pas du cache des classes de l'éditeur
+const GRIMOIRE: GDScript = preload("res://scripts/ui/grimoire.gd")
 const BUTTON_SIZE := Vector2(320.0, 50.0)
+## Pages hautes : le grand titre est masqué pour leur laisser la place
+const TALL_PAGES: Array[String] = ["controls", "credits", "bestiary", "spells", "heroes"]
 const SCROLL_SPEED: float = 700.0
 
 var _frame: PanelContainer
@@ -17,6 +21,7 @@ var _parent_page: Dictionary = {}  # nom -> page précédente ("" pour l'accueil
 var _return_focus: Dictionary = {} # nom -> bouton à re-sélectionner en revenant
 var _scrolls: Dictionary = {}      # nom -> ScrollContainer (défilement manette / clavier)
 var _current: String = ""
+var _header: Array[Control] = []  # titre + sous-titre
 
 func _ready() -> void:
 	# Retour au menu = fin de toute session réseau ; message éventuel (ex. hôte parti)
@@ -69,12 +74,14 @@ func _build() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 6)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
+	_header.append(title)
 	var subtitle := Label.new()
 	subtitle.text = "alpha v0.1"
 	subtitle.theme_type_variation = &"LightLabel"
 	subtitle.add_theme_color_override("font_color", Color(0.85, 0.78, 0.65))
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(subtitle)
+	_header.append(subtitle)
 	if Network.pending_message != "":
 		var msg := Label.new()
 		msg.text = Network.pending_message
@@ -120,9 +127,13 @@ func _build() -> void:
 	_button(grimoire, "Sorts", _open.bind("spells"))
 	_button(grimoire, "Héros", _open.bind("heroes"))
 	_back_button(grimoire)
-	for entry in [["bestiary", "Bestiaire"], ["spells", "Sorts"], ["heroes", "Héros"]]:
+	# Pages du Grimoire : générées depuis les données du jeu (Grimoire)
+	for entry in [["bestiary", "Bestiaire", GRIMOIRE.build_bestiary], ["spells", "Sorts", GRIMOIRE.build_spells],
+			["heroes", "Héros", GRIMOIRE.build_heroes]]:
 		var page := _page(entry[0], entry[1], "grimoire")
-		_hint(page, "Contenu en préparation.")
+		var content: Control = (entry[2] as Callable).call()
+		page.add_child(content)
+		_scrolls[entry[0]] = content.get_meta(&"scroll")
 		_back_button(page)
 
 	var options := _page("options", "Options", "main")
@@ -194,6 +205,8 @@ func _go_back() -> void:
 
 func _show(page_name: String) -> void:
 	_current = page_name
+	for h in _header:
+		h.visible = page_name not in TALL_PAGES
 	for p in _pages:
 		_pages[p].visible = p == page_name
 	var scroll: ScrollContainer = _scrolls.get(page_name)
