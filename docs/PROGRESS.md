@@ -2001,20 +2001,24 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    ✅ `CREDITS.md`.
 
    **Reste à faire — ordre proposé (2026-10-14)** :
-   1. **Menus aux couleurs Foozle** (pack `foozle_ui` : `Panels/SimplePanel*`,
-      `Generic/GenericPanel`, `GenericButton` / `Active` / `Pressed`, `Button Background`) :
-      level up, panneau d'améliorations + vote, menu Échap, tableau des scores (fin de
-      partie et Alt / L3), sélection du héros, draft, salon multijoueur. Menu principal
-      avec le fond animé Foozle (`Main Menu/Main Menu animated background 1..40`, 480×270).
-      Probablement via un **Theme** Godot commun (StyleBoxTexture en 9-slice) plutôt
-      qu'écran par écran.
+   1. **Menus en pixel art** — pack **Kenney UI Pack Pixel Adventure**
+      (`kenney_ui_pixel_adventure`, choisi le 2026-10-14 : plus complet que les panneaux
+      Foozle, même style que le décor) : **Theme** Godot commun (StyleBoxTexture 9-slice)
+      — panneaux **bois** (accord avec la barre Foozle), bannières rouges pour les titres
+      (VICTOIRE / DÉFAITE, « Niveau N ! »), cadres à bordure verte / rouge pour le vote,
+      cadres ronds pour les portraits. Écrans : level up, améliorations + vote, menu
+      Échap, tableaux des scores (fin de partie et Alt / L3), sélection du héros, draft,
+      salon multijoueur, menu principal (+ fond animé Foozle `Main Menu animated
+      background 1..40`, 480×270).
+      Touches à l'écran : **Kenney Input Prompts** (`kenney_input_prompts`, clavier /
+      souris + Xbox) — barre de sorts et rappels de commandes.
    2. **Petits éléments d'interface en jeu** :
       - icônes de statut à la place de l'emoji 💫 (stun), + slow / bouclier :
         RPG Asset Pack 2 (`rpg_asset_pack_2`, ~16 icônes d'état) ;
       - cadre de minimap Foozle (`HUD/Minimap/MinimapFrame` + `MinimapBackground`) ;
       - socles allié / ennemi sous les personnages (Foozle `Character underlay
         Friendly / Enemy`, 18×7) ;
-      - glyphes manette A / B / X / Y (RPG Asset Pack 2) dans la SpellBar.
+      - (glyphes de touches : cf. Input Prompts au point 1).
    3. **Export + test réel n°2** : rien n'a été testé à plusieurs depuis le test n°1
       (corrections, équilibrage, polish).
    4. **Sons** (mis de côté) : les 19 sons de Pixel Defenders (`pixel_defenders/Audio` :

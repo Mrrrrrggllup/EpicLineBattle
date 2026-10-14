@@ -11,7 +11,8 @@
   https://cottoncandynapalm.itch.io/rpg-asset-pack-2
 - **Lucifer RPG UI** — Baldur, distribué par Foozle (CC0) — barre de sorts.
   https://foozlecc.itch.io/
-- **Tiny Town / Tiny Dungeon** — Kenney (CC0) — décor des lignes. https://kenney.nl/
+- **Tiny Town / Tiny Dungeon, UI Pack Pixel Adventure, Input Prompts** — Kenney (CC0) —
+  décor des lignes, menus, touches à l'écran. https://kenney.nl/
 
 Les fichiers d'origine sont dans `assets/third_party/` ; leur redistribution hors du
 jeu n'est pas autorisée par leurs licences.

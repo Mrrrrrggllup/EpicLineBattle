@@ -116,6 +116,30 @@ le palier du joueur dépasse le palier de déblocage ; icônes 32 px dans la rou
 - À utiliser ensuite : panneaux et boutons (level up, améliorations, menu Échap,
   tableau des scores), cadre de minimap, fond du menu principal.
 
+### Kenney UI Pack Pixel Adventure (CC0) — **menus** (à intégrer)
+- `assets/third_party/kenney_ui_pixel_adventure` : même style que Tiny Town. Variantes
+  « Thick outline » / « Thin outline ».
+- `Tilesheets/Large tiles/…/tilemap_packed.png` (32 px, 13×7) : panneaux 9-slice bois /
+  beige / ardoise (lignes 0-2), cadres à bordure rouge / verte / bleue (col 7-9), cercles
+  et hexagones (portraits, icônes de familles), **bannières rouges** (col 4-6, lignes 3-6)
+  pour les titres, grands anneaux.
+- `Tilesheets/Small tiles/…/tilemap_packed.png` (16 px, 23×7) : boutons (normal /
+  pressé), cases à cocher et boutons radio, barres de progression colorées, petites
+  icônes (« ! », « + », croix, N / S / E / O), petits panneaux et bannières.
+- Usage prévu : **thème Godot commun** (StyleBoxTexture) pour level up, améliorations +
+  vote, menu Échap, tableaux des scores, sélection du héros, draft, salon, menu
+  principal. Panneaux **bois** pour s'accorder avec la barre de sorts Foozle.
+
+### Kenney Input Prompts 1.5 (CC0) — touches à l'écran (à intégrer)
+- `assets/third_party/kenney_input_prompts` : gardés **Keyboard & Mouse** et **Xbox
+  Series** seulement (autres plateformes supprimées), chacun en `Default` (PNG),
+  `Double` (PNG ×2), `Vector` (SVG), `Fonts`.
+- Usage prévu : touches de la barre de sorts (1-4 / R, A / B / X / Y / R1), rappels
+  (« Espace : vue adverse », « Tab : envois », « U : améliorations »), menus.
+
+Retirés (2026-10-14) : Kenney UI Pack **RPG Expansion** (style lisse, pas pixel art) et
+un doublon de Tiny Dungeon.
+
 ### Kenney Tiny Town + Tiny Dungeon (CC0) — décor ✅
 - `assets/third_party/kenney_tiny_town` / `kenney_tiny_dungeon` : tuiles 16×16 (même grain
   que les créatures HAS), planches `Tilemap/tilemap_packed.png` 12×11 tuiles.
