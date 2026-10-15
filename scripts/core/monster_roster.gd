@@ -61,7 +61,7 @@ const DATA: Dictionary = {
 
 ## Paliers globaux par joueur (MONSTERS.md §5).
 const MAX_TIER: int = 3
-const TIER_UNLOCK_COSTS: Dictionary = {2: 900, 3: 3000}
+const TIER_UNLOCK_COSTS: Dictionary = {2: 700, 3: 3000}
 const TIER_STAT_MULT: Dictionary = {1: 1.0, 2: 1.8, 3: 3.2}
 const TIER_COST_MULT: Dictionary = {1: 1.0, 2: 1.6, 3: 2.5}
 

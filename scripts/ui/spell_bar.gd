@@ -32,6 +32,14 @@ const SLOT_Y: float = 22.0
 const SLOT_X: Array[float] = [42.0, 62.0, 82.0, 102.0, 122.0]
 const SILENCE_OVERLAY_COLOR := Color(0.45, 0.15, 0.6, 0.8)
 const COOLDOWN_COLOR := Color(0.0, 0.0, 0.0, 0.6)
+## En recharge : icône grisée + secondes restantes ; éclair blanc quand le sort est prêt
+const COOLDOWN_ICON_TINT := Color(0.42, 0.42, 0.42)
+## Textes chiffrés (PV, bouclier, recharges) : Jersey 10 sans lissage, chiffres nets
+## (la police par défaut, petite et agrandie sans lissage, confondait 5 et 8)
+const NUMBER_FONT_SIZE: int = 20
+## Zone des PV / du bouclier : haut des sphères, la partie que le cadre ne recouvre pas
+const GLOBE_TEXT_Y: float = 6.0
+const GLOBE_TEXT_H: float = 10.0
 
 var player_id: int = 0:
 	set(v):
@@ -52,6 +60,9 @@ var _xp_fill: TextureRect
 var _level_text: Label
 var _slot_panels: Array[Control] = []
 var _cooldown_overlays: Array[ColorRect] = []
+var _cooldown_texts: Array[Label] = []
+var _ready_flashes: Array[ColorRect] = []
+var _was_ready: Array[bool] = []
 var _spell_labels: Array[Label] = []
 var _level_labels: Array[Label] = []
 var _passive_icons: Array[Label] = []
@@ -132,12 +143,10 @@ func _build_bar() -> void:
 	_tex_rect(FRAME_TEX, Vector2.ZERO, FRAME_SIZE)
 
 	# Textes par-dessus le cadre
-	_hp_label = _label(11, Color.WHITE)
-	_place(_hp_label, HP_GLOBE_POS, Vector2.ONE * GLOBE_PX)
-	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_shield_label = _label(11, Color(0.85, 0.9, 1.0))
-	_place(_shield_label, SHIELD_GLOBE_POS, Vector2.ONE * GLOBE_PX)
-	_shield_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hp_label = _number_label(Color.WHITE)
+	_place(_hp_label, HP_GLOBE_POS + Vector2(0.0, GLOBE_TEXT_Y), Vector2(GLOBE_PX, GLOBE_TEXT_H))
+	_shield_label = _number_label(Color(0.85, 0.9, 1.0))
+	_place(_shield_label, SHIELD_GLOBE_POS + Vector2(0.0, GLOBE_TEXT_Y), Vector2(GLOBE_PX, GLOBE_TEXT_H))
 	_level_text = _label(12, Color(1.0, 0.8, 0.3))
 	_place(_level_text, Vector2(XP_BAR_POS.x, 3.0), Vector2(XP_BAR_SIZE.x, 11.0))
 	_level_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -174,6 +183,13 @@ func _label(font_size: int, color: Color) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
+func _number_label(color: Color) -> Label:
+	var l := _label(NUMBER_FONT_SIZE, color)
+	l.add_theme_font_override("font", MenuTheme.title_font())
+	l.add_theme_constant_override("outline_size", 6)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
 func _build_slot(index: int, pos: Vector2) -> void:
 	var slot := Control.new()
 	slot.clip_contents = true
@@ -207,6 +223,23 @@ func _build_slot(index: int, pos: Vector2) -> void:
 	cooldown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(cooldown)
 	_cooldown_overlays.append(cooldown)
+	# Éclair blanc bref quand la recharge se termine
+	var flash := ColorRect.new()
+	flash.color = Color(1.0, 1.0, 0.85)
+	flash.modulate.a = 0.0
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(flash)
+	_ready_flashes.append(flash)
+	_was_ready.append(false)
+	# Secondes restantes, un peu au-dessus du centre (l'étoile du rang est en bas)
+	var cd_text := _slot_label(slot, NUMBER_FONT_SIZE * 2, Color.WHITE)
+	cd_text.add_theme_font_override("font", MenuTheme.title_font())
+	cd_text.add_theme_constant_override("outline_size", 8)
+	cd_text.position = Vector2(0.0, -slot_px * 0.14)
+	cd_text.size = Vector2(slot_px, slot_px)
+	cd_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cooldown_texts.append(cd_text)
 	var level := _slot_label(slot, 9, Color(1.0, 0.85, 0.3))
 	level.position = Vector2(0.0, slot_px - 13.0)
 	level.size = Vector2(slot_px, 12.0)
@@ -384,11 +417,30 @@ func _update_cooldown_overlay() -> void:
 	var slot_px := SLOT_PX * _scale
 	for i in _cooldown_overlays.size():
 		var ratio: float = _hero.get_spell_cooldown_ratio(i)
+		var spell: SpellData = spell_book.get_spell_in_slot(i)
+		var active := spell != null and not spell.is_passive
+		var seconds: float = ratio * SpellLibrary.get_value(spell, "cooldown") if active and ratio > 0.0 else 0.0
 		# Slot bloqué par un Saboteur : voile violet plein
 		if i == silenced:
 			ratio = 1.0
 		_cooldown_overlays[i].size = Vector2(slot_px, slot_px * ratio)
 		_cooldown_overlays[i].color = SILENCE_OVERLAY_COLOR if i == silenced else COOLDOWN_COLOR
+		var ready: bool = active and ratio <= 0.0 and not _hero.is_dead
+		_icon_rects[i].modulate = COOLDOWN_ICON_TINT if active and not ready else Color.WHITE
+		var counting := seconds > 0.0 and i != silenced
+		_cooldown_texts[i].text = str(ceili(seconds)) if counting else ""
+		# Touche masquée pendant le décompte : le chiffre a toute la case
+		_key_icons[i].modulate.a = 0.0 if counting else 1.0
+		_key_labels[i].modulate.a = 0.0 if counting else 1.0
+		if ready and not _was_ready[i]:
+			_flash_ready(i)
+		_was_ready[i] = ready
+
+## La recharge se termine : éclair blanc qui s'efface (impossible à rater).
+func _flash_ready(slot_index: int) -> void:
+	var flash := _ready_flashes[slot_index]
+	flash.modulate.a = 0.75
+	create_tween().tween_property(flash, "modulate:a", 0.0, 0.35)
 
 func _on_hero_health_changed(pid: int, current: float, max_hp: float) -> void:
 	if pid != player_id:

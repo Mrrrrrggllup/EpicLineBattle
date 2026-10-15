@@ -182,7 +182,7 @@ Arrivée en jeu, partie en pause. Un bloc à la fois, le joueur valide chaque bu
   « Ton Grunt affronte le héros adverse… » → le mannequin tue le monstre.
 
 ### Étape 13 — Les améliorations ⏸
-- Le didacticiel donne l'or du palier **T2** (900).
+- Le didacticiel donne l'or du palier **T2** (`TIER_UNLOCK_COSTS[2]`, 700).
 - Bulles :
   1. « Ton Grunt était trop faible. Je viens de te donner de l'or : **améliore tes monstres** ! »
   2. « Ouvre le panneau des améliorations avec [U] (ou [Select]). »

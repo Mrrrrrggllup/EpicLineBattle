@@ -126,7 +126,7 @@ func propose_upgrade(proposer_id: int, option: StringName) -> String:
 		return "Option invalide."
 	if is_vote_active():
 		return "Un vote est déjà en cours."
-	var cost := WaveUpgrades.get_cost(tier)
+	var cost := WaveUpgrades.get_cost(tier, player_ids.size())
 	if get_team_gold() < cost:
 		return "Or d'équipe insuffisant (%d / %d)." % [get_team_gold(), cost]
 	if not Network.is_simulation_authority():

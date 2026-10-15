@@ -132,7 +132,7 @@ func _build_panel() -> void:
 		_option_labels.append(desc)
 		_option_buttons.append(btn)
 	var hint := Label.new()
-	hint.text = "Coût réparti équitablement entre les joueurs de l'équipe · vote à la majorité"
+	hint.text = "Coût par joueur de l'équipe, réparti équitablement · vote à la majorité"
 	hint.add_theme_font_size_override("font_size", 11)
 	hint.add_theme_color_override("font_color", MenuTheme.TEXT_MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -249,7 +249,8 @@ func _refresh_panel() -> void:
 			var opt: StringName = _panel_options[i]
 			_option_boxes[i].visible = true
 			_option_labels[i].text = WaveUpgrades.get_description(opt)
-			_option_buttons[i].text = "%s — %d or" % [WaveUpgrades.get_display_name(opt), WaveUpgrades.get_cost(tier)]
+			_option_buttons[i].text = "%s — %d or" % [WaveUpgrades.get_display_name(opt),
+				WaveUpgrades.get_cost(tier, team.player_ids.size())]
 		else:
 			_option_boxes[i].visible = false
 	_update_gamepad_highlight()
@@ -265,8 +266,9 @@ func _refresh_panel_gold() -> void:
 		_panel_info.text = "%s — un vote est en cours." % state
 	else:
 		_panel_info.text = "%s → T%d  ·  Or d'équipe : %d / %d" % [
-			state, tier, team.get_team_gold(), WaveUpgrades.get_cost(tier)]
-	var can_buy := tier > 0 and not team.is_vote_active() and team.get_team_gold() >= WaveUpgrades.get_cost(tier) \
+			state, tier, team.get_team_gold(), WaveUpgrades.get_cost(tier, team.player_ids.size())]
+	var can_buy := tier > 0 and not team.is_vote_active() \
+		and team.get_team_gold() >= WaveUpgrades.get_cost(tier, team.player_ids.size()) \
 		and not lock_wave_options
 	for btn in _option_buttons:
 		btn.disabled = not can_buy

@@ -316,7 +316,7 @@ static func _neutral_waves() -> Control:
 			var sheets: Array = look.get("sheets", [])
 			var variant := int(look.get("variant", 0))
 			var tint := Color.WHITE
-			list.add_child(_monster_row(sheets, "T%d · %s — %d or" % [tier, WaveUpgrades.get_display_name(option),
+			list.add_child(_monster_row(sheets, "T%d · %s — %d or / joueur" % [tier, WaveUpgrades.get_display_name(option),
 				WaveUpgrades.get_cost(tier)], MenuTheme.ACCENT_GOLD if tier == 3 else MenuTheme.TEXT_COLOR, [
 				[WaveUpgrades.get_description(option), 14, MenuTheme.TEXT_COLOR],
 				["  ·  ".join(parts), 12, MenuTheme.TEXT_MUTED],

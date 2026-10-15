@@ -96,14 +96,19 @@ choisi en T2 (ex. Nuée + Siège = nuée qui cible les tours) → 4 combinaisons
 
 Repère de puissance : ~×2 de "PV totaux de la vague" par tier.
 
-### T2 — Nature des monstres — coût **600** or (équipe) — 300 avant le test n°1
+Coûts **par joueur** de l'équipe (2026-10-15) : le prix total suit la taille de l'équipe
+(×2 en 2v2…), payé sur la cagnotte (§4). Une amélioration de vagues touche toute la
+ligne adverse : elle reste toujours plus chère, par joueur, que le palier de monstres
+personnel (§5).
+
+### T2 — Nature des monstres — coût **800** or **par joueur** (600 pour l'équipe avant le 2026-10-15, 300 avant le test n°1)
 
 | Option | Nombre | PV | Dégâts | Vitesse | Récompense / kill | Contre |
 |---|---|---|---|---|---|---|
 | **Nuée** | ×2.5 | ×0.8 | ×0.8 | ×1.3 | ×0.8 | héros mono-cible |
 | **Brutes** | ×0.5 | ×4 | ×2 | ×0.8 | ×4 | héros à dégâts de zone |
 
-### T3 — Trait — coût **1800** or (équipe) — 900 avant le test n°1
+### T3 — Trait — coût **3200** or **par joueur** (1800 pour l'équipe avant le 2026-10-15, 900 avant le test n°1)
 
 S'ajoute au type T2. Multiplicateurs supplémentaires sur PV et dégâts : ×1.6.
 
@@ -226,7 +231,7 @@ débloquée en T2, a 100 PV en T2 et 100 × 3.2/1.8 ≈ 178 PV en T3). Implémen
 | Palier | Coût de déblocage | Monstres débloqués | PV / dégâts | Coût d'envoi |
 |---|---|---|---|---|
 | T1 | — (départ) | Grunt, Archer | ×1 | ×1 |
-| T2 | **900** or (500 avant le test n°1) | + Coureur, Essaim, Sapeur, Brute, Chaman | ×1.8 | ×1.6 (income : non, cf. §6) |
+| T2 | **700** or (900 avant le 2026-10-15, 500 avant le test n°1) | + Coureur, Essaim, Sapeur, Brute, Chaman | ×1.8 | ×1.6 (income : non, cf. §6) |
 | T3 | **3000** or (1500 avant le test n°1) | + Kamikaze, Assassin, Saboteur | ×3.2 | ×2.5 (income : non, cf. §6) |
 
 Achat : panneau **U / Select** (section "Vos monstres"), avec son or personnel.
@@ -275,8 +280,8 @@ de ces vagues. Valeurs de départ (2026-10-14), à régler à l'essai :
 | Valeur | Valeur | Code |
 |---|---|---|
 | Revenu de base (par tick de 20 s) | 50 + income de ses envois (coût de base / 10) | `AI_INCOME_BASE` |
-| Amélioration de vagues T2 / T3 | au plus tôt à **4 min** / **9 min**, option au hasard, mêmes coûts que les joueurs (600 / 1800) | `WAVE_UPGRADE_MIN_TIME` |
-| Palier de monstres T2 / T3 | au plus tôt à **5 min** / **10 min**, mêmes coûts (900 / 3000) | `MONSTER_TIER_MIN_TIME` |
+| Amélioration de vagues T2 / T3 | au plus tôt à **4 min** / **9 min**, option au hasard, mêmes coûts qu'un joueur seul (800 / 3200) | `WAVE_UPGRADE_MIN_TIME` |
+| Palier de monstres T2 / T3 | au plus tôt à **5 min** / **10 min**, mêmes coûts (700 / 3000) | `MONSTER_TIER_MIN_TIME` |
 | Épargne | une fois un achat débloqué : **60 %** du revenu mis de côté, le reste en monstres | `SAVING_RATIO` |
 | Envois | monstres débloqués au hasard parmi ceux qu'il peut payer, sans limite de stock | `_spend_all()` |
 

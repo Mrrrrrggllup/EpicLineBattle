@@ -1085,6 +1085,16 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
       sa mort. Retours 5 : 2 premiers envois limités au Grunt (mis en valeur dans la
       roue) — un Archer bloquait la suite ; roue refermée sans envoi → on redemande de
       l'ouvrir ; mise en valeur du panneau retirée s'il se ferme avant « continuer ».
+- [x] *(fait, à valider, 2026-10-15)* **Barre de sorts lisible** : en recharge = icône grisée +
+      secondes restantes en gros (au-dessus de l'étoile du rang, touche masquée pendant
+      le décompte) ; éclair blanc quand le sort redevient prêt (contour vert essayé puis
+      retiré : superflu). Chiffres (PV,
+      bouclier, recharges) en Jersey 10 (5 et 8 se confondaient) ; PV / bouclier en haut
+      des sphères, hors du cadre.
+- [x] *(fait, à valider, 2026-10-15)* **Coûts** (MONSTERS.md) : palier de monstres T2
+      900 → **700** (perso) ; amélioration des vagues neutres **par joueur** de l'équipe
+      (T2 **800** / joueur, T3 **3200** / joueur, total ×taille de l'équipe) — toujours plus
+      cher que le palier perso du même rang (700 / 3000).
 - [x] *(fait, à valider)* Panneau des améliorations refermé après le déblocage d'un palier
       de monstres (comme après un vote de vagues), en jeu et dans le didacticiel.
 - [x] *(fait, à valider)* Héros mort : la caméra va sur son château (où il réapparaît)

@@ -7,10 +7,12 @@ extends RefCounted
 
 const MAX_TIER: int = 3
 
-## Coût (or d'équipe) pour PASSER au tier indiqué.
+## Coût PAR JOUEUR de l'équipe pour PASSER au tier indiqué (payé sur la cagnotte) :
+## le prix total suit la taille de l'équipe (MONSTERS.md §3). Toujours plus cher que le
+## palier de monstres personnel du même rang (700 / 3000).
 const COSTS: Dictionary = {
-	2: 600,
-	3: 1800,
+	2: 800,
+	3: 3200,
 }
 
 ## Options proposées pour chaque tier (choix définitif).
@@ -124,8 +126,9 @@ static func get_multiplier(choices: Array[StringName], key: String) -> float:
 		m *= float((MULTIPLIERS.get(c, {}) as Dictionary).get(key, 1.0))
 	return m
 
-static func get_cost(tier: int) -> int:
-	return COSTS.get(tier, 0)
+## Coût total pour une équipe de `players` joueurs (1 = coût par joueur).
+static func get_cost(tier: int, players: int = 1) -> int:
+	return int(COSTS.get(tier, 0)) * maxi(players, 1)
 
 static func get_options(tier: int) -> Array:
 	return OPTIONS.get(tier, [])
