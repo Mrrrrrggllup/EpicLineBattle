@@ -2112,6 +2112,44 @@ Ordre : Assist → (Ultis) → Fortify en dernier (système de tours immobiles p
    6. **Nettoyage** une fois le style HAS confirmé : anciens sprites `assets/sprites/heroes/`
       (knight, samurai, kobold), `assets/sprites/enemies/` (demon, blood_monster),
       `creature-sheet*.png`, et les packs non utilisés (s4m_ur4i).
+4. **Mode spectateur (multi en ligne)** — ajouté le 2026-10-15, estimé à 1-2 sessions.
+   L'hôte simule déjà tout et diffuse l'état : un spectateur = un client qui reçoit tout
+   et n'envoie rien ; arrivée en cours de partie via le mécanisme de reconnexion (B3c).
+   Pas de brouillard de guerre → rien à cacher.
+   - **Salon** : colonne « Spectateurs » (équipe -1), hors `MAX_PER_TEAM` et hors
+     condition de lancement.
+   - **Vue spectateur** (le gros morceau) : caméra libre entre les deux lignes + zoom +
+     suivi d'un héros au choix ; HUD en lecture seule (PV des bases, vagues, niveau / or
+     de chaque joueur), minimap, tableau des scores (Alt).
+   - **Audit « 1 PC = 1 joueur »** (le vrai risque) : `peer_to_player.get(my_peer_id(), 0)`
+     dans `Network._start_match` fait aujourd'hui d'un PC inconnu… le joueur 0 ; HUD, panneau
+     d'améliorations, notifications de vote, écran de fin supposent un joueur local ; l'hôte
+     ne doit pas attendre la scène d'un spectateur, et son départ n'est pas un abandon.
+   - Test : 3 instances minimum (hôte + joueur + spectateur), possible en local.
+5. **Mode 4v4 — une ligne en Y par équipe** (objectif final) — ajouté le 2026-10-15.
+   L'économie suit déjà la taille des équipes (vagues ×nombre de héros, améliorations de
+   vagues par joueur, palier de monstres perso) ; l'essentiel du travail est la carte et
+   la charge réseau.
+   - **Ligne en Y** : deux branches côté portails qui se rejoignent en un tronc jusqu'au
+     château. Version simple : toute la zone de la ligne reste praticable (comme
+     aujourd'hui, le chemin n'est qu'un décor), seuls changent :
+     - `TeamLine` : taille de la ligne (plus haute), **2 points d'apparition / portails** ;
+     - **déplacement des monstres** : aujourd'hui en ligne droite vers le château
+       (`BaseUnit` → `direction_to(base)`) — dans un Y ils couperaient l'angle entre les
+       branches → suivre des **points de passage** (branche → jonction → tronc) ;
+     - `WaveSpawner` et envois : répartition entre les deux branches (apparition alternée,
+       décidée en Phase 22 ; ou choix de la branche à l'envoi ?) ;
+     - `LaneDecor` : chemin en Y (tuiles du chemin + coudes) ; minimap, caméra, écart
+       entre les deux lignes (`LINE_SPACING`), placement des 4 héros au départ ;
+     - choix de la carte au lancement selon le format (2v2 = ligne droite, 4v4 = Y).
+   - **Réseau / salon** : `Network.MAX_PLAYERS` 4 → 8, `MAX_PER_TEAM` 2 → 4 ; salon à
+     4 places par équipe ; tableau des scores et HUD d'équipe à 4 joueurs.
+   - **Le vrai risque — charge** : avec 4 héros par ligne, les vagues sont ×4 → bien plus
+     d'unités à synchroniser vers 7 clients (positions 20 Hz). À mesurer en vrai (vu en
+     test n°1 : ralentissements chez les clients sur les grosses vagues, déjà optimisés
+     une fois) ; plafonds d'unités ou envois groupés si besoin.
+   - **Équilibrage à revoir** : PV de la base (30 fixes), partage de l'XP entre 4 héros
+     sur une même ligne, nombre de neutres par héros, income.
 
 ### Améliorations de spell par rang (SpellModifier)
 - Tous les X rangs d'un spell, choix d'une **amélioration passive** sur ce spell
