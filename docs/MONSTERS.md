@@ -188,6 +188,11 @@ Rééquilibrages 2026-10 (retours de test) : envois trop bon marché (coûts ×2
 puis monstres trop violents dès le niveau 1 (dégâts ÷2, cf. §1b). Grunt / Archer =
 **à peine plus forts que les neutres** (16 PV, 1.2 dégât).
 
+Déplacement (2026-10-16, retour de test) : les monstres envoyés **se traversent entre
+eux**, comme les neutres (avant, ils se bloquaient et faisaient la queue sur le chemin
+jusqu'au Nexus) ; ils apparaissent étalés en hauteur (±50 px) et avancent en groupe. La
+Muraille les bloque toujours.
+
 | Monstre | Palier | Coût | Stock | +1 toutes les | PV | Dégâts | Vitesse | Portée | Spécial |
 |---|---|---|---|---|---|---|---|---|---|
 | **Grunt** | T1 | 25 | 12 | 2 s | 24 | 1.8 | 90 | 20 | Mêlée de base |

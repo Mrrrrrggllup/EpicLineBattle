@@ -30,6 +30,7 @@ const SLOT_PX: float = 14.0
 const SLOT_Y: float = 22.0
 ## Une case par slot de sort : 0-3 = sorts, 4 = ulti
 const SLOT_X: Array[float] = [42.0, 62.0, 82.0, 102.0, 122.0]
+const GRIMOIRE = preload("res://scripts/ui/grimoire.gd")
 const SILENCE_OVERLAY_COLOR := Color(0.45, 0.15, 0.6, 0.8)
 const COOLDOWN_COLOR := Color(0.0, 0.0, 0.0, 0.6)
 ## En recharge : icône grisée + secondes restantes ; éclair blanc quand le sort est prêt
@@ -321,6 +322,21 @@ func _update_tooltip() -> void:
 		_hide_tooltip()
 		return
 	var mouse := get_viewport().get_mouse_position()
+	# Niveau / barre d'XP : gains de stats au prochain niveau
+	var level_rect := Rect2(_bar.global_position + _px(Vector2(XP_BAR_POS.x, 2.0)),
+		_px(Vector2(XP_BAR_SIZE.x, XP_BAR_POS.y + XP_BAR_SIZE.y - 1.0)))
+	if _hero and _hero.get("archetype") and level_rect.has_point(mouse):
+		var ps := GameManager.player(player_id)
+		var key := "level:%d:%d" % [ps.hero_level, int(ps.hero_xp)]
+		if key != _tooltip_key:
+			_tooltip_key = key
+			_tooltip_label.text = "[b]Niveau %d[/b]  [color=#999]%d / %d XP[/color]\n[color=#fc6]Au niveau suivant :[/color] %s" % [
+				ps.hero_level, int(ps.hero_xp), int(ps.xp_required_for_level(ps.hero_level)),
+				(_hero.archetype as HeroArchetype).level_gains_text()]
+			_tooltip.reset_size()
+		_tooltip.visible = true
+		_place_tooltip(level_rect)
+		return
 	for i in _slot_panels.size():
 		var panel := _slot_panels[i]
 		if not panel.is_visible_in_tree() or not panel.get_global_rect().has_point(mouse):
@@ -328,7 +344,7 @@ func _update_tooltip() -> void:
 		var spell := spell_book.get_spell_in_slot(i)
 		if spell == null:
 			break
-		var key := "%d:%s:%d" % [i, spell.id, spell.level]
+		var key := "%d:%s:%d:%d" % [i, spell.id, spell.level, _pending_rank_up_level]
 		if key != _tooltip_key:
 			_tooltip_key = key
 			_tooltip_label.text = _tooltip_text(spell)
@@ -375,6 +391,12 @@ func _tooltip_text(spell: SpellData) -> String:
 		details.append("Portée %d" % int(spell.cast_range))
 	if not details.is_empty():
 		lines.append("[color=#999]%s[/color]" % "  ·  ".join(details))
+	# Montée de rang en attente (« + ») : ce que le rang suivant apporte
+	if _pending_rank_up_level > 0 and not spell.is_ulti:
+		var changes := GRIMOIRE.rank_changes(spell, spell.level, spell.level + 1)
+		if not changes.is_empty():
+			lines.append("[color=#8f8]Rang %d → %d :[/color] %s" % [spell.level, spell.level + 1,
+				"  ·  ".join(changes)])
 	return "\n".join(lines)
 
 func _fmt_number(n: float) -> String:

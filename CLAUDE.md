@@ -47,14 +47,17 @@ Lors de l'implémentation d'un nouveau sort dans hero.gd :
   `var heal = SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05`
 - **Tout le reste** (utilitaires, passifs, zones DoT, buffs) :
   `SpellLibrary.get_value(spell, key, -1, self)` — bonus famille uniquement, pas de stat bonus
-- **Passifs d'équipe** (famille Assist) : valeur pure via `TeamState`
-  (`get_stacked_passive_value` / `get_best_team_passive`) — ni bonus famille ni stat bonus.
-- **Ultis d'équipe** (Cri de Guerre, Appel de la Horde, Ruée vers l'Or) : valeur pure
-  `SpellLibrary.get_value(spell, key)` — l'effet ne dépend pas du héros lanceur.
+- **Passifs d'équipe** (famille Assist) : via `TeamState` (`get_stacked_passive_value` /
+  `get_best_team_passive`) — chaque copie prend le bonus de famille de celui qui l'a
+  équipée (Moine), pas de stat bonus.
+- **Ultis d'équipe** (Cri de Guerre, Appel de la Horde, Ruée vers l'Or) :
+  `SpellLibrary.get_value(spell, key, -1, self)` — bonus de famille du lanceur (Moine),
+  pas de stat bonus.
 - **Valeurs fixes** (marquées "fixe" dans SPELLBOOK.md, dont `cooldown`) : listées dans
-  `SpellLibrary.FIXED_KEYS` — `get_value()` les renvoie sans scaling ni bonus famille.
+  `SpellLibrary.FIXED_KEYS` (clés fixes pour tous les sorts) ou `SpellLibrary.SPELL_FIXED_KEYS`
+  (clés fixes d'un seul sort) — `get_value()` les renvoie sans scaling ni bonus famille.
   Toute nouvelle clé fixe doit être ajoutée à cette liste.
 
-Le paramètre `hero = self` applique le multiplicateur `primary_family_bonus` de l'archétype.
+Le paramètre `hero = self` applique le bonus de famille de l'archétype (`family_bonuses`).
 Les descriptions UI (`LevelUpScreen`, `SpellBar`) n'incluent **pas** `hero` — elles affichent
 la valeur pure du spell. C'est intentionnel.

@@ -25,6 +25,10 @@ directement pour une valeur listée ici.
   `TeamLine.spawn_unit` (répliquée en ligne), dans la direction `visual.rotation`. Elle
   avance en ligne droite et se détruit au premier contact ennemi/unité, après
   `max_range`, ou si elle sort de sa ligne.
+- **% PV max (2026-10-16, retour de test : sorts mono-cible trop faibles en fin de partie) :**
+  `target_max_health_ratio` : 0.05 — **fixe**. Dégâts à l'impact = `damage` (bonus famille)
+  + `attack_damage * 0.3` + **5 % des PV max de la cible**. Ne touche que des monstres
+  (aucun sort ne vise un héros : pas de combat entre héros).
 
 ---
 
@@ -38,7 +42,12 @@ directement pour une valeur listée ici.
   - `chain_count` : 2.0
   - `chain_range` : 150.0
   - `damage_falloff` : 0.65
-- **Scaling :** seul `damage` scale avec le rang. `chain_count`, `chain_range`, `damage_falloff` fixes.
+- **Scaling :** `damage` scale avec le rang ; `chain_count` gagne +1 tous les deux rangs
+  (`SpellLibrary.STEP_KEYS`) ; `chain_range`, `damage_falloff` fixes.
+- **Rebonds par rang (2026-10-16, retour de test : ne scalait pas assez) :** +1 rebond tous
+  les deux rangs → rebonds = `chain_count` + floor((rang - 1) / 2) : 2 au rang 1, 3 au rang 3,
+  4 au rang 5… Visuel qui grossit avec le rang : trait de l'éclair 3 px + 0.5 px / rang
+  (plafond 6 px), éclat d'impact +10 % / rang (plafond ×1.5).
 - **Notes (implémenté Phase 13.2) :** Trouve l'ennemi le plus proche dans `cast_range`. Construit
   une liste de cibles (rebonds successifs : ennemi le plus proche dans `chain_range`, sans répétition).
   Dégâts : `damage * falloff^i` (i=0 pour la cible initiale, pas de falloff). Visuel : segments
@@ -51,11 +60,13 @@ directement pour une valeur listée ici.
 - **Description :** `Zone de feu infligeant {value} dégâts/s pendant 4s.`
 - **cast_range :** `300.0`
 - **base_values :**
-  - `damage_per_tick` : 8.0
-  - `radius` : 70.0
-  - `duration` : 4.0
+  - `damage_per_tick` : 6.0 (8.0 avant le 2026-10-16)
+  - `radius` : 70.0 — **fixe**
+  - `duration` : 4.0 — **fixe**
   - `cooldown` : 10.0
 - **Scaling :** seul `damage_per_tick` scale avec le rang. `radius`, `duration`, `cast_range` fixes.
+  (Bug corrigé le 2026-10-16 : le rayon et la durée prenaient eux aussi +15 % / rang — au
+  rang 5, ×2.6 de dégâts par cible sur ×2.6 de surface.)
 - **Notes (implémenté Phase 13.3) :** Zone posée via smartcast. `tick_interval = 1.0s`.
   Cible `enemies + player_units`. Visuel : cercle rouge-orangé pulsant `Color(1.0, 0.4, 0.1, 0.35)`.
   `take_damage(damage_per_tick, player_id)` à chaque tick (déclenche le tracking de stats via enemy.gd).
@@ -75,6 +86,10 @@ directement pour une valeur listée ici.
   (lus via `spell.base_values[key]` directement, pas `SpellLibrary.get_value()`).
 - **Notes (implémenté Phase 13.4) :** Effet instantané sur l'ennemi le plus proche dans `cast_range`.
   Pas de projectile. Flash rouge intense sur la cible (`Color(2.0, 0.1, 0.1)` → WHITE en 0.2s).
+- **% PV manquants (2026-10-16, retour de test : sorts mono-cible trop faibles en fin de
+  partie) :** `missing_health_ratio` : 0.15 — **fixe**. Dégâts = (`damage` (bonus famille)
+  + `attack_damage * 0.3` + **15 % des PV manquants** de la cible), ×`execute_multiplier`
+  si la cible est sous `execute_threshold`.
 
 ---
 
@@ -184,7 +199,7 @@ directement pour une valeur listée ici.
 - **base_values :**
   - `heal_per_target` : 7.0
   - `damage_per_target` : 6.0
-  - `radius` : 150.0
+  - `radius` : 150.0 — **fixe**
   - `max_targets` : 6 — **fixe**
   - `cooldown` : 10.0 — **fixe**
 - **Logique (refonte 2026-10) :** le soin dépend du **nombre d'ennemis drainés** pour
@@ -625,6 +640,10 @@ Exemple Gold Rush à 0.20 : 1 copie → +20%, 2 → +30%, 3 → +35%, 4 → +37.
 Le total ne dépasse jamais 2× la meilleure copie.
 
 - Constante : `TeamState.TEAM_STACK_DECAY = 0.5`.
+- Bonus d'archétype (2026-10-16, Moine) : chaque copie vaut sa valeur × le bonus de
+  famille (Assist) du héros qui l'a équipée, **avant** le tri, le cumul et le plafond.
+  Les ultis d'équipe (Cri de Guerre, Appel de la Horde, Ruée vers l'Or) prennent le
+  bonus du lanceur (`get_value(…, self)`), sauf leurs clés fixes.
 - Les autres clés (non cumulées) prennent la valeur de la meilleure copie (rang le plus haut).
 - Les passifs d'équipe utilisent la **valeur pure** du spell (pas de bonus de famille
   d'archétype) — ils ne dépendent pas du héros qui les porte.
@@ -642,6 +661,15 @@ famille). Elles sont marquées **fixe** dans les fiches et listées dans
   pourra être réintroduite plus tard, prudemment, ou via un effet supplémentaire.
 - Autres clés fixes : `execute_threshold`, `execute_multiplier`, `hits_required`,
   `slow_cap`, `impact_delay`, `size_scale`, `reward_multiplier`.
+- **Clés fixes propres à un sort** (2026-10-16) : `SpellLibrary.SPELL_FIXED_KEYS`, lu par
+  `get_value()` (avant, seul le Grimoire les connaissait : affichées « fixes » mais
+  scalées en jeu). Chain Lightning : `chain_range`, `damage_falloff` ;
+  Puits de Feu : `radius`, `duration` ; Champ de Stun : `radius` ; Charge :
+  `charge_distance`, `radius` ; Taunt : `radius`, `duration` ; Sanctuaire : `radius`,
+  `duration` ; Vol de Vie : `radius` ; Bouclier de Rétribution : `explosion_radius` ;
+  Fireball : `target_max_health_ratio` ; Execute : `missing_health_ratio`.
+- **Clés à paliers** (`SpellLibrary.STEP_KEYS`) : +1 tous les N rangs, sans bonus de
+  famille — `chain_count` (Chain Lightning) : +1 tous les 2 rangs.
 
 ## Scaling — rappel
 

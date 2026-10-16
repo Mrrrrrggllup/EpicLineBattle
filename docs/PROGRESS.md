@@ -1085,6 +1085,38 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
       sa mort. Retours 5 : 2 premiers envois limités au Grunt (mis en valeur dans la
       roue) — un Archer bloquait la suite ; roue refermée sans envoi → on redemande de
       l'ouvrir ; mise en valeur du panneau retirée s'il se ferme avant « continuer ».
+- [x] *(fait, à valider, 2026-10-16)* **Retours de la grosse session de test** (les
+      correctifs de ralentissement de fin de partie ont marché) :
+      - **Bug** : rayons / durées « fixes » au SPELLBOOK mais scalés en jeu (Puits de Feu,
+        Champ de Stun, Charge, Taunt, Sanctuaire, Vol de Vie, Bouclier de Rétribution) →
+        `SpellLibrary.SPELL_FIXED_KEYS` lu par `get_value()`. Puits de Feu : 8 → 6 dégâts/s.
+      - **Bug** : en multi, l'archer avait la portée des héros corps à corps — la forme de
+        la zone d'attaque de `hero.tscn` était partagée par tous les héros (copie par héros).
+      - Bonus d'archétype (STATS.md) : Tank ×1.1 Tank, Distance ×1.1 DPS, Bruiser ×1.05 Tank
+        + ×1.05 DPS + **vol de vie 10 %** sur ses auto-attaques (`family_bonuses`, `lifesteal`).
+      - Chain Lightning : +1 rebond tous les deux rangs (`SpellLibrary.STEP_KEYS`), éclair
+        et éclats qui grossissent avec le rang (plafonnés).
+      - Sorts mono-cible : Boule de feu + 5 % des PV max de la cible, Exécution + 15 % des
+        PV manquants.
+      - Infos : cartes de level up « Dégâts : 23 → 26 » pour une amélioration, gains du
+        héros sous le titre ; survol du « Niv. » (gains au prochain niveau) et d'un sort
+        pendant une montée de rang (« Rang 2 → 3 ») ; encart du monstre dans la roue
+        d'envoi (capacité, stats au palier actuel, coût, revenu, stock).
+      - **Relance du tirage de sorts** : 1 par partie (bouton sous les cartes, Y à la
+        manette), seulement quand le tirage est aléatoire ; évite les sorts déjà proposés.
+      - File d'attente au Nexus : les monstres envoyés se bloquaient entre eux → ils se
+        traversent comme les neutres, apparition étalée en hauteur.
+- [ ] **Évolution des sorts mono-cible au rang 5** (à concevoir) : effet de zone en plus
+      (Boule de feu qui éclate en petites boules sur ~5 monstres autour, Exécution qui
+      touche les monstres proches quand elle tue) — piste : un **choix d'évolution** au
+      rang 5 pour tous les sorts.
+- [x] *(fait, à valider, 2026-10-16)* **Moine** (4e archétype, soutien à distance, STATS.md) :
+      boules magiques violettes ; ×1.15 sur les sorts Assist et Fortify, y compris les
+      passifs d'équipe (chaque copie × bonus de celui qui l'a équipée) et les ultis
+      d'équipe (bonus du lanceur) — règle changée dans CLAUDE.md ; passif **Aura de
+      célérité** : +10 % de vitesse d'attaque aux héros alliés dans sa portée (150, lui
+      compris, pas de cumul), cercle violet visible par tous. Valeurs de départ à équilibrer
+      (fort en équipe, faible seul) ; à vérifier : 4 cartes en écran partagé.
 - [x] *(fait, à valider, 2026-10-15)* **Barre de sorts lisible** : en recharge = icône grisée +
       secondes restantes en gros (au-dessus de l'étoile du rang, touche masquée pendant
       le décompte) ; éclair blanc quand le sort redevient prêt (contour vert essayé puis

@@ -93,16 +93,18 @@ func _rpc_line(parent_path: NodePath, from: Vector2, to: Vector2, color: Color, 
 
 # --- Projectile cosmétique (auto-attaque à distance) : de `from` à `to` en `duration` ---
 
-func projectile(parent: Node, from: Vector2, to: Vector2, color: Color, duration: float) -> void:
-	_spawn_projectile(parent, from, to, color, duration)
+func projectile(parent: Node, from: Vector2, to: Vector2, color: Color, duration: float,
+		radius: float = 3.5) -> void:
+	_spawn_projectile(parent, from, to, color, duration, radius)
 	if _broadcast():
-		_rpc_projectile.rpc(parent.get_path(), from, to, color, duration)
+		_rpc_projectile.rpc(parent.get_path(), from, to, color, duration, radius)
 
-func _spawn_projectile(parent: Node, from: Vector2, to: Vector2, color: Color, duration: float) -> void:
+func _spawn_projectile(parent: Node, from: Vector2, to: Vector2, color: Color, duration: float,
+		radius: float = 3.5) -> void:
 	var p := Polygon2D.new()
 	var points := PackedVector2Array()
 	for i in 8:
-		points.append(Vector2.from_angle(TAU * i / 8.0) * 3.5)
+		points.append(Vector2.from_angle(TAU * i / 8.0) * radius)
 	p.polygon = points
 	p.color = color
 	p.position = from
@@ -112,23 +114,24 @@ func _spawn_projectile(parent: Node, from: Vector2, to: Vector2, color: Color, d
 	t.tween_callback(p.queue_free)
 
 @rpc("authority", "unreliable")
-func _rpc_projectile(parent_path: NodePath, from: Vector2, to: Vector2, color: Color, duration: float) -> void:
+func _rpc_projectile(parent_path: NodePath, from: Vector2, to: Vector2, color: Color, duration: float,
+		radius: float) -> void:
 	var parent := get_node_or_null(parent_path)
 	if parent:
-		_spawn_projectile(parent, from, to, color, duration)
+		_spawn_projectile(parent, from, to, color, duration, radius)
 
 # --- Éclair en chaîne ---
 
-func chain(parent: Node, positions: PackedVector2Array) -> void:
-	ChainLightning.spawn_visual(parent, positions)
+func chain(parent: Node, positions: PackedVector2Array, rank: int = 1) -> void:
+	ChainLightning.spawn_visual(parent, positions, rank)
 	if _broadcast():
-		_rpc_chain.rpc(parent.get_path(), positions)
+		_rpc_chain.rpc(parent.get_path(), positions, rank)
 
 @rpc("authority", "unreliable")
-func _rpc_chain(parent_path: NodePath, positions: PackedVector2Array) -> void:
+func _rpc_chain(parent_path: NodePath, positions: PackedVector2Array, rank: int) -> void:
 	var parent := get_node_or_null(parent_path)
 	if parent:
-		ChainLightning.spawn_visual(parent, positions)
+		ChainLightning.spawn_visual(parent, positions, rank)
 
 # --- Flash de couleur sur un nœud (héros, monstre) ---
 

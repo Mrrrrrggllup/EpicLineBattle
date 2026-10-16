@@ -6,11 +6,15 @@ const ACTIVE_SLOT_COUNT: int = 4
 const ULTI_SLOT: int = ACTIVE_SLOT_COUNT
 const ULTI_LEVEL_INTERVAL: int = 10
 const CHOICE_COUNT: int = 3
+## Relances du tirage de sorts au level up, par partie (retour de test : la chance du
+## tirage frustre quand on vise un build). Locales au joueur, non synchronisées.
+const REROLLS_PER_MATCH: int = 1
 
 var player_id: int = 0
 var chosen_families: Array[StringName] = []
 var active_spells: Array[SpellData] = []
 var ulti_spell: SpellData = null
+var rerolls_left: int = REROLLS_PER_MATCH
 
 func _ready() -> void:
 	active_spells.resize(ACTIVE_SLOT_COUNT)
@@ -61,11 +65,59 @@ func get_level_up_choices(level: int) -> Array[SpellData]:
 			if spell != null:
 				equipped.append(spell)
 		return equipped
+	return _random_pick(_new_spell_pool(), CHOICE_COUNT)
+
+## Sorts tirables pour un nouveau slot.
+func _new_spell_pool() -> Array[SpellData]:
 	var pool := _unequipped_family_spells()
 	if GameManager.config and GameManager.config.tutorial:
 		# Didacticiel : il y a toujours un sort à lancer (docs/TUTORIAL.md)
 		pool = pool.filter(func(s: SpellData) -> bool: return not s.is_passive)
-	return _random_pick(pool, CHOICE_COUNT)
+	return pool
+
+## Le tirage de ce niveau peut-il être relancé ? Seulement s'il reste une relance et que
+## le tirage est aléatoire avec d'autres sorts possibles (pas les montées de rang des
+## sorts équipés, ni le rang d'un ulti déjà choisi).
+func can_reroll(level: int, current: Array[SpellData]) -> bool:
+	if rerolls_left <= 0:
+		return false
+	if is_ulti_level(level):
+		if ulti_spell != null:
+			return false
+		for family in chosen_families:
+			if SpellLibrary.get_ultis(family).size() > 1:
+				return true
+		return false
+	if _free_slot_index() == -1:
+		return false
+	return _new_spell_pool().size() > current.size()
+
+## Nouveau tirage (consomme la relance) : on évite les sorts qui viennent d'être
+## proposés tant que c'est possible.
+func reroll_choices(level: int, current: Array[SpellData]) -> Array[SpellData]:
+	if not can_reroll(level, current):
+		return current
+	rerolls_left -= 1
+	var shown: Array[StringName] = []
+	for spell in current:
+		shown.append(spell.id)
+	var not_shown := func(s: SpellData) -> bool: return not shown.has(s.id)
+	if is_ulti_level(level):
+		var ultis: Array[SpellData] = []
+		for family in chosen_families:
+			var options := SpellLibrary.get_ultis(family)
+			var fresh := options.filter(not_shown)
+			ultis.append_array(_random_pick(fresh if not fresh.is_empty() else options, 1))
+		return ultis
+	var pool := _new_spell_pool()
+	var fresh: Array[SpellData] = []
+	fresh.assign(pool.filter(not_shown))
+	var picks := _random_pick(fresh, CHOICE_COUNT)
+	if picks.size() < CHOICE_COUNT:  # pas assez de sorts neufs : on complète
+		var rest: Array[SpellData] = []
+		rest.assign(pool.filter(func(s: SpellData) -> bool: return not picks.has(s)))
+		picks.append_array(_random_pick(rest, CHOICE_COUNT - picks.size()))
+	return picks
 
 func apply_choice(level: int, spell: SpellData) -> void:
 	_do_apply_choice(level, spell)
@@ -176,6 +228,7 @@ func reset() -> void:
 	for i in ACTIVE_SLOT_COUNT:
 		active_spells[i] = null
 	ulti_spell = null
+	rerolls_left = REROLLS_PER_MATCH
 
 func has_free_active_slot() -> bool:
 	return _free_slot_index() != -1

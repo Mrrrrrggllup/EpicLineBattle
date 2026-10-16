@@ -26,11 +26,20 @@ var _last_aim: Vector2 = Vector2.RIGHT
 ## l'ouverture ; vide = aucune.
 var highlight_id: StringName = &""
 
+const GRIMOIRE = preload("res://scripts/ui/grimoire.gd")
+const INFO_WIDTH: float = 250.0
+const INFO_GAP: float = 40.0  # entre le bord de la roue et l'encart
+## Encart à droite de la roue : infos du monstre survolé / sélectionné
+var _info: PanelContainer
+var _info_label: RichTextLabel
+var _info_key: String = ""
+
 @onready var _wheel: Control = $WheelControl
 
 func _ready() -> void:
 	visible = false
 	layer = 10
+	_build_info()
 
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -141,6 +150,77 @@ func _process(_delta: float) -> void:
 	_selected = new_index
 	# Redessin continu : stock, recharge et or évoluent pendant que la roue est ouverte
 	_wheel.queue_redraw()
+	_update_info()
+
+# --- Encart d'infos du monstre sélectionné ---
+
+func _build_info() -> void:
+	_info = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.06, 0.1, 0.92)
+	style.border_color = Color(0.45, 0.45, 0.55, 0.9)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(10.0)
+	_info.add_theme_stylebox_override("panel", style)
+	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_label = RichTextLabel.new()
+	_info_label.bbcode_enabled = true
+	_info_label.fit_content = true
+	_info_label.scroll_active = false
+	_info_label.custom_minimum_size = Vector2(INFO_WIDTH, 0.0)
+	_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_label.add_theme_font_size_override("normal_font_size", 13)
+	_info_label.add_theme_font_size_override("bold_font_size", 15)
+	_info.add_child(_info_label)
+	add_child(_info)
+
+func _update_info() -> void:
+	var entry := get_selected()
+	if entry == null:
+		_info.visible = false
+		return
+	var ps := GameManager.player(entry.player_id)
+	var key := "%s:%d:%d" % [entry.monster_id, ps.monster_tier, entry.get_stock()]
+	if key != _info_key:
+		_info_key = key
+		_info_label.text = _info_text(entry, ps)
+		_info.reset_size()
+	_info.visible = true
+	# À droite de la roue, centré en hauteur, sans sortir de l'écran
+	var vp := get_viewport().get_visible_rect().size
+	var pos := _center() + Vector2(RADIUS + INFO_GAP, -_info.size.y * 0.5)
+	pos.x = minf(pos.x, vp.x - _info.size.x - 8.0)
+	pos.y = clampf(pos.y, 8.0, vp.y - _info.size.y - 8.0)
+	_info.position = pos
+
+func _info_text(entry: RadialWheelEntry, ps: PlayerState) -> String:
+	var id := entry.monster_id
+	var d := MonsterRoster.get_data(id)
+	var unlock := MonsterRoster.get_unlock_tier(id)
+	var lines: Array[String] = ["[b]%s[/b]" % MonsterRoster.get_display_name(id)]
+	if not entry.is_unlocked():
+		lines.append("[color=#f88]Débloqué au palier T%d[/color]" % unlock)
+	var note := GRIMOIRE.monster_note(id)
+	if not note.is_empty():
+		lines.append(note)
+	# Stats au palier actuel du joueur (ou à celui de déblocage s'il n'y est pas encore)
+	var tier := maxi(ps.monster_tier, unlock)
+	var mult := MonsterRoster.get_stat_mult(id, tier)
+	var stats := "PV %s · Dégâts %s · Vitesse %s · Portée %s" % [
+		_num(float(d.get("health", 0.0)) * mult), _num(float(d.get("damage", 0.0)) * mult),
+		_num(float(d.get("speed", 0.0))), _num(float(d.get("range", 0.0)))]
+	if MonsterRoster.get_count(id) > 1:
+		stats += " · ×%d par envoi" % MonsterRoster.get_count(id)
+	lines.append("[color=#bbb]%s[/color]" % stats)
+	# Revenu : + coût de base / 10 par tick de 20 s (PlayerState.add_income)
+	lines.append("[color=#fc6]Coût %d or[/color]  ·  Revenu +%d / 20 s  ·  Stock %d / %d" % [
+		entry.get_cost(), MonsterRoster.get_cost(id, unlock) / 10, entry.get_stock(),
+		MonsterRoster.get_max_stock(id)])
+	return "\n".join(lines)
+
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else String.num(v, 1)
 
 ## fposmod (flottants) et pas posmod (entiers en Godot 4) : avec posmod l'angle était
 ## tronqué au radian → frontières imprécises et dernier segment inatteignable.

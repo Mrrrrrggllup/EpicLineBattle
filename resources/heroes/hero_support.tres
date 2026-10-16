@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="HeroArchetype" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/heroes/hero_archetype.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/third_party/has_creature_pack/castle/monk/sprite_sheet_monk_0_16x16.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"hero_support"
+name = "Moine"
+description = "Soutien : renforce son équipe et ses tours."
+strengths = PackedStringArray("Accélère les attaques des héros proches", "Attaque à distance")
+weaknesses = PackedStringArray("Peu de dégâts", "Fragile")
+base_health = 40.0
+base_armor = 0.05
+base_attack_damage = 5.0
+base_attack_speed = 1.0
+base_move_speed = 110.0
+base_attack_range = 150.0
+aura_attack_speed = 0.1
+projectile_color = Color(0.78, 0.5, 1, 1)
+projectile_radius = 5.5
+family_bonuses = {
+&"Assist": 1.15,
+&"Fortify": 1.15
+}
+sprite_scale = 4.0
+sprite_sheet = ExtResource("2")
+health_per_level = 3.5
+armor_per_level = 0.005
+attack_damage_per_level = 0.6
+attack_speed_per_level = 0.02
+move_speed_per_level = 0.0
+attack_range_per_level = 0.0

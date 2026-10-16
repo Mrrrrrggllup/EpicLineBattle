@@ -12,6 +12,8 @@ var speed: float = 400.0
 var max_range: float = 600.0
 var lane_rect: Rect2 = Rect2()  # vide = pas de limite (sécurité)
 var damage: float = 0.0
+## + cette part des PV max de la cible à l'impact (SPELLBOOK.md)
+var max_health_ratio: float = 0.0
 var caster_player_id: int = -1
 
 var _travelled: float = 0.0
@@ -44,6 +46,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if is_queued_for_deletion():
 		return
 	if body.is_in_group("enemies") or body.is_in_group("player_units"):
-		body.take_damage(damage, caster_player_id)
+		var bonus := float(body.get("max_health")) * max_health_ratio if body.get("max_health") != null else 0.0
+		body.take_damage(damage + bonus, caster_player_id)
 		NetFx.sprite(get_parent(), &"explosion", global_position, 1.6)
 		queue_free()

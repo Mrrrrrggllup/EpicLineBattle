@@ -7,6 +7,8 @@ extends CanvasLayer
 signal spell_chosen(level: int, spell: SpellData)
 
 const CARD_COUNT: int = 4
+const GRIMOIRE = preload("res://scripts/ui/grimoire.gd")
+const CHANGES_COLOR := Color(0.16, 0.45, 0.12)
 const HOVER_TINT := Color(0.96, 0.93, 0.86)
 const HIGHLIGHT_TINT := Color(1.0, 0.86, 0.55)
 
@@ -33,6 +35,8 @@ var _gamepad_cards: Array = []
 var _style_normal: StyleBoxTexture
 var _style_hover: StyleBoxTexture
 var _style_highlight: StyleBoxTexture
+var _gains_label: Label  # gains de stats du héros à ce niveau, sous le titre
+var _reroll_button: Button  # relance du tirage (SpellBook.REROLLS_PER_MATCH par partie)
 
 func _ready() -> void:
 	visible = false
@@ -48,8 +52,21 @@ func _ready() -> void:
 	title_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if _compact:
 		title_label.add_theme_font_size_override("font_size", 24)
+	_gains_label = Label.new()
+	_gains_label.theme_type_variation = &"LightLabel"
+	_gains_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gains_label.add_theme_font_size_override("font_size", 13 if _compact else 15)
+	_gains_label.add_theme_constant_override("outline_size", 4)
+	vbox.add_child(_gains_label)
+	vbox.move_child(_gains_label, title_label.get_index() + 1)
 	for i in CARD_COUNT:
 		cards_container.add_child(_make_card(i))
+	_reroll_button = Button.new()
+	_reroll_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_reroll_button.custom_minimum_size = Vector2(260.0, 0.0)
+	_reroll_button.focus_mode = Control.FOCUS_NONE
+	_reroll_button.pressed.connect(_on_reroll_pressed)
+	vbox.add_child(_reroll_button)
 	hide_button.pressed.connect(_on_hide_button_pressed)
 
 func _make_card(idx: int) -> PanelContainer:
@@ -117,10 +134,20 @@ func _make_card(idx: int) -> PanelContainer:
 	desc.add_theme_font_size_override("font_size", 12 if _compact else 14)
 	desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	inset.add_child(desc)
+	var inset_box := VBoxContainer.new()
+	inset_box.add_theme_constant_override("separation", 4)
+	inset.add_child(inset_box)
+	inset_box.add_child(desc)
+	# Amélioration : ce qui change d'un rang à l'autre (« Dégâts : 23 → 26 »)
+	var changes := Label.new()
+	changes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	changes.add_theme_font_size_override("font_size", 11 if _compact else 13)
+	changes.add_theme_color_override("font_color", CHANGES_COLOR)
+	inset_box.add_child(changes)
 
 	_ignore_mouse(box)
-	_card_parts.append({"icon": icon, "name": name_lbl, "bar": bar, "rank": rank, "desc": desc})
+	_card_parts.append({"icon": icon, "name": name_lbl, "bar": bar, "rank": rank, "desc": desc,
+		"changes": changes})
 	return card
 
 func _ignore_mouse(node: Node) -> void:
@@ -134,6 +161,11 @@ func show_choices(level: int, choices: Array[SpellData]) -> void:
 	current_choices = choices
 	title_label.text = "Ultime débloqué  ·  Niveau %d" % level if spell_book.is_ulti_level(level) \
 		else "Niveau %d" % level
+	_refresh_reroll()
+	var hero := get_tree().get_first_node_in_group("hero_" + str(player_id))
+	var arch: HeroArchetype = hero.get("archetype") if hero else null
+	_gains_label.text = "Ton héros gagne : %s" % arch.level_gains_text() if arch else ""
+	_gains_label.visible = arch != null
 	var visible_cards: Array = []
 	for i in _cards.size():
 		if i < choices.size():
@@ -167,12 +199,16 @@ func _fill_card(i: int, spell: SpellData) -> void:
 	(parts["bar"] as ColorRect).color = color
 	var rank := parts["rank"] as Label
 	var desc := parts["desc"] as Label
+	var changes := parts["changes"] as Label
 	if equipped != null:
-		rank.text = "Amélioration : rang %d" % (equipped.level + 1)
+		rank.text = "Amélioration : rang %d → %d" % [equipped.level, equipped.level + 1]
 		desc.text = SpellLibrary.format_description(equipped, equipped.level + 1)
+		changes.text = "\n".join(GRIMOIRE.rank_changes(equipped, equipped.level, equipped.level + 1))
 	else:
 		rank.text = "Ultime" if spell.is_ulti else "Nouveau sort"
 		desc.text = SpellLibrary.format_description(spell)
+		changes.text = ""
+	changes.visible = not changes.text.is_empty()
 
 func _refresh_styles() -> void:
 	for i in _cards.size():
@@ -194,6 +230,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("p2_spell_1"):
 		_on_card_pressed(_cards.find(_gamepad_cards[_gamepad_idx]))
 		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.pressed \
+			and (event as InputEventJoypadButton).button_index == JOY_BUTTON_Y:
+		_on_reroll_pressed()
+		get_viewport().set_input_as_handled()
+
+# --- Relance du tirage ---
+
+func _refresh_reroll() -> void:
+	_reroll_button.visible = spell_book.can_reroll(current_level, current_choices)
+	_reroll_button.text = "Relancer le tirage (1 fois par partie)"
+	if PlayerInput.uses_gamepad(player_id):
+		_reroll_button.text += "  ·  Y"
+
+func _on_reroll_pressed() -> void:
+	if not visible or not spell_book.can_reroll(current_level, current_choices):
+		return
+	show_choices(current_level, spell_book.reroll_choices(current_level, current_choices))
 
 func _find_equipped(id: StringName) -> SpellData:
 	for spell in spell_book.active_spells:

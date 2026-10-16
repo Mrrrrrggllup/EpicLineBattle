@@ -69,6 +69,8 @@ var _tower_zone: ColorRect = null  # voile de la zone autorisée (placement)
 # Lisibilité de l'auto-attaque (retours du test n°1), sur le PC du joueur seulement :
 # anneau de portée autour du héros + marqueur sur la cible visée
 var _range_ring: Line2D = null
+var _aura_ring: Line2D = null  # zone de l'aura du Moine, visible par tous
+const AURA_RING_COLOR := Color(0.78, 0.5, 1.0, 0.3)
 var _target_marker: Polygon2D = null
 ## Héros "Distance" (portée ≥) : projectile visible à chaque auto-attaque
 const RANGED_ATTACK_RANGE: float = 150.0
@@ -113,6 +115,10 @@ func _ready() -> void:
 	_device = PlayerInput.device_of(player_id)
 	var cs := $AttackArea/CollisionShape2D as CollisionShape2D
 	if cs and cs.shape is CircleShape2D:
+		# Copie propre au héros : la forme de hero.tscn est PARTAGÉE par toutes les
+		# instances — chez l'hôte (qui simule tous les héros), le dernier à recalculer ses
+		# stats imposait sa portée aux autres (archer à 60 px en multi).
+		cs.shape = cs.shape.duplicate()
 		_attack_shape = cs.shape as CircleShape2D
 	spawn_position = global_position
 	health_bar.set_ratio(1.0)
@@ -227,7 +233,7 @@ func _build_identity_markers() -> void:
 	name_label.add_theme_constant_override("outline_size", 3)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(name_label)
-	_identity_nodes = [name_label]
+	_identity_nodes.append(name_label)
 
 const RING_ALPHA_IDLE: float = 0.12
 const RING_ALPHA_ACTIVE: float = 0.35
@@ -260,6 +266,28 @@ func _update_range_ring() -> void:
 	for i in 48:
 		points.append(Vector2.from_angle(TAU * i / 48.0) * attack_range)
 	_range_ring.points = points
+
+## Aura du Moine : cercle violet discret à sa portée d'attaque, chez tous les PC
+## (caché à la mort avec le pseudo, via _identity_nodes).
+func _update_aura_ring() -> void:
+	if archetype == null or archetype.aura_attack_speed <= 0.0:
+		if _aura_ring:
+			_aura_ring.queue_free()
+			_identity_nodes.erase(_aura_ring)
+			_aura_ring = null
+		return
+	if _aura_ring == null:
+		_aura_ring = Line2D.new()
+		_aura_ring.width = 2.0
+		_aura_ring.closed = true
+		_aura_ring.default_color = AURA_RING_COLOR
+		_aura_ring.z_index = -1  # sous le héros
+		add_child(_aura_ring)
+		_identity_nodes.append(_aura_ring)
+	var points := PackedVector2Array()
+	for i in 48:
+		points.append(Vector2.from_angle(TAU * i / 48.0) * attack_range)
+	_aura_ring.points = points
 
 func _update_attack_feedback() -> void:
 	var target: Node2D = null if is_dead else _pick_attack_target()
@@ -358,6 +386,7 @@ func _recalculate_base_stats() -> void:
 	if _attack_shape:
 		_attack_shape.radius = attack_range
 	_update_range_ring()
+	_update_aura_ring()
 	_apply_passive_bonuses()
 	health_bar.set_ratio(health / max_health)
 	EventBus.hero_health_changed.emit(player_id, health, max_health)
@@ -602,8 +631,9 @@ func _create_zone_indicator(spell: SpellData) -> void:
 	var ind: Node2D = preload("res://scripts/ui/zone_indicator.gd").new()
 	# Visible uniquement dans la vue de ce joueur (écran partagé : monde commun)
 	ind.visibility_layer = PlayerInput.private_visibility_layer(player_id)
-	# Zones : "radius" ; tours : "range" (portée de la tour)
-	ind.radius = spell.base_values.get("radius", spell.base_values.get("range", 60.0))
+	# Zones : "radius" ; tours : "range" (portée de la tour) — au rang actuel, comme le sort
+	var key := "radius" if spell.base_values.has("radius") else "range"
+	ind.radius = SpellLibrary.get_value(spell, key, -1, self) if spell.base_values.has(key) else 60.0
 	ind.color = _zone_indicator_colors.get(spell.id, Color(1.0, 1.0, 1.0, 0.25))
 	ind.global_position = _clamp_cast_position(
 		spell, get_global_mouse_position() if _uses_kbm() else global_position
@@ -728,8 +758,11 @@ func _cast_execute(spell: SpellData, slot_index: int) -> void:
 	var threshold: float = spell.base_values["execute_threshold"]
 	var multiplier: float = spell.base_values["execute_multiplier"]
 	var unit := target as BaseUnit
-	if unit and unit.health / unit.max_health < threshold:
-		dmg *= multiplier
+	if unit:
+		# + % des PV manquants (suit les monstres de fin de partie, SPELLBOOK.md)
+		dmg += maxf(unit.max_health - unit.health, 0.0) * SpellLibrary.get_value(spell, "missing_health_ratio")
+		if unit.health / unit.max_health < threshold:
+			dmg *= multiplier
 	NetFx.flash(target, Color(2.0, 0.1, 0.1, 1.0), 0.2)
 	_fx(&"skull_smoke", target.global_position + Vector2(0.0, -12.0), 2.0)
 	target.take_damage(dmg, player_id)
@@ -766,6 +799,7 @@ func _cast_fireball(spell: SpellData, slot_index: int) -> void:
 	})
 	if fireball:
 		fireball.damage = SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
+		fireball.max_health_ratio = SpellLibrary.get_value(spell, "target_max_health_ratio")
 		fireball.caster_player_id = player_id
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -858,7 +892,7 @@ func _on_attack_timer_timeout() -> void:
 		# Héros à distance : projectile visible jusqu'à la cible (arrive à l'impact)
 		if archetype and archetype.base_attack_range >= RANGED_ATTACK_RANGE:
 			NetFx.projectile(get_parent(), global_position, target.global_position,
-				Color(1.0, 0.9, 0.5), ATTACK_HIT_DELAY)
+				archetype.projectile_color, ATTACK_HIT_DELAY, archetype.projectile_radius)
 		get_tree().create_timer(ATTACK_HIT_DELAY).timeout.connect(func() -> void:
 			if is_dead or not is_instance_valid(target):
 				return
@@ -873,7 +907,9 @@ func _on_attack_timer_timeout() -> void:
 			target.take_damage(dmg, player_id)
 			if _colossus_knockback > 0.0 and is_instance_valid(target) and target.has_method("apply_knockback"):
 				target.apply_knockback(global_position.direction_to(hit_pos), _colossus_knockback)
-			var lifesteal := status_manager.get_status_value(&"lifesteal")
+			# Vol de vie : statut (Frénésie) + passif d'archétype (Bruiser)
+			var lifesteal := status_manager.get_status_value(&"lifesteal") \
+				+ (archetype.lifesteal if archetype else 0.0)
 			if lifesteal > 0.0:
 				_heal(dmg * lifesteal)
 			_cleave(target, hit_pos, dmg)
@@ -896,7 +932,20 @@ func _cleave(main_target: Node, hit_pos: Vector2, dmg: float) -> void:
 		_spawn_nova_fx(hit_pos, archetype.cleave_radius, Color(0.85, 0.85, 0.95))
 
 func _current_attack_interval() -> float:
-	return attack_cooldown / (1.0 + status_manager.get_status_value(&"attack_speed_buff"))
+	return attack_cooldown / (1.0 + status_manager.get_status_value(&"attack_speed_buff")
+		+ _aura_attack_speed_bonus())
+
+## Aura de célérité (Moine, STATS.md) : le meilleur bonus des héros alliés vivants dont la
+## portée d'attaque couvre ce héros (le Moine lui-même compris) ; pas de cumul.
+func _aura_attack_speed_bonus() -> float:
+	var best := 0.0
+	for ally in get_tree().get_nodes_in_group("heroes_team_" + str(team_id)):
+		var arch: HeroArchetype = ally.get("archetype")
+		if arch == null or arch.aura_attack_speed <= best or ally.is_dead:
+			continue
+		if ally.global_position.distance_to(global_position) <= float(ally.attack_range):
+			best = arch.aura_attack_speed
+	return best
 
 ## Soin reçu. healer_id = joueur crédité dans les stats de fin (-1 = soi-même).
 func _heal(amount: float, healer_id: int = -1) -> void:
@@ -1426,9 +1475,10 @@ func _cast_fountain_of_life(spell: SpellData, slot_index: int, cast_pos: Vector2
 ## Tous les héros vivants de l'équipe (toutes lanes) : +dégâts d'auto-attaque et
 ## +vitesse d'attaque. Statuts non cumulables (le plus fort gagne, ex. avec Frénésie).
 func _cast_war_cry(spell: SpellData, slot_index: int) -> void:
-	var duration := SpellLibrary.get_value(spell, "duration")
-	var dmg_bonus := SpellLibrary.get_value(spell, "damage_bonus")
-	var as_bonus := SpellLibrary.get_value(spell, "attack_speed_bonus")
+	# Ulti d'équipe : bonus de famille du lanceur (Moine), cf. CLAUDE.md
+	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
+	var dmg_bonus := SpellLibrary.get_value(spell, "damage_bonus", -1, self)
+	var as_bonus := SpellLibrary.get_value(spell, "attack_speed_bonus", -1, self)
 	for pid in GameManager.team_of(player_id).player_ids:
 		var ally := get_tree().get_first_node_in_group("hero_%d" % pid)
 		if ally == null or ally.is_dead:
@@ -1445,10 +1495,10 @@ func _cast_war_cry(spell: SpellData, slot_index: int) -> void:
 ## (fallback de spawn sur sa propre lane) ce sont ceux qui attaquent le joueur.
 func _cast_horde_call(spell: SpellData, slot_index: int) -> void:
 	var my_team := GameManager.team_of(player_id).team_id
-	var duration := SpellLibrary.get_value(spell, "duration")
-	var speed_bonus := SpellLibrary.get_value(spell, "speed_bonus")
-	var dmg_bonus := SpellLibrary.get_value(spell, "damage_bonus")
-	var shield_pct := SpellLibrary.get_value(spell, "shield_percent")
+	var duration := SpellLibrary.get_value(spell, "duration", -1, self)
+	var speed_bonus := SpellLibrary.get_value(spell, "speed_bonus", -1, self)
+	var dmg_bonus := SpellLibrary.get_value(spell, "damage_bonus", -1, self)
+	var shield_pct := SpellLibrary.get_value(spell, "shield_percent", -1, self)
 	for unit in get_tree().get_nodes_in_group(&"player_units"):
 		if unit.get("sender_team_id") != my_team:
 			continue
@@ -1462,7 +1512,7 @@ func _cast_horde_call(spell: SpellData, slot_index: int) -> void:
 func _cast_gold_fever(spell: SpellData, slot_index: int) -> void:
 	GameManager.team_of(player_id).boost_kill_rewards(
 		SpellLibrary.get_value(spell, "reward_multiplier"),
-		SpellLibrary.get_value(spell, "duration")
+		SpellLibrary.get_value(spell, "duration", -1, self)
 	)
 	_spawn_nova_fx(global_position, 90.0, Color(1.0, 0.85, 0.2))
 	_fx_on(&"coins", 1.6)

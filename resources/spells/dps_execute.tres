@@ -12,7 +12,8 @@ base_values = {
 "damage": 15.0,
 "execute_multiplier": 3.0,
 "execute_threshold": 0.15,
-"cooldown": 6.0
+"cooldown": 6.0,
+"missing_health_ratio": 0.15
 }
 cast_range = 120.0
 level = 1

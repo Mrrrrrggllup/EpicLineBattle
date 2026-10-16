@@ -34,29 +34,17 @@ const KEY_LABELS: Dictionary = {
 	"impact_delay": "Délai d'impact", "attack_interval": "Cadence de tir", "pulse_interval": "Cadence",
 	"shot_interval": "Cadence de tir", "tower_health": "PV de la tour", "tower_bonus": "Bonus des tours",
 	"range_bonus": "Bonus de portée", "vulnerability": "Dégâts subis en plus", "wall_radius": "Distance devant la base",
+	"target_max_health_ratio": "Bonus (PV max de la cible)", "missing_health_ratio": "Bonus (PV manquants)",
 }
 ## Valeurs affichées en pourcentage (0.3 → 30 %)
 const PERCENT_KEYS: Array[String] = ["heal_percent", "shield_percent", "slow_percent", "slow_cap",
 	"damage_falloff", "attack_debuff", "damage_reduction", "damage_bonus", "attack_speed_bonus",
 	"lifesteal", "execute_threshold", "gold_bonus_percent", "gold_bonus_cap", "health_bonus",
-	"tower_bonus", "vulnerability", "speed_bonus"]
+	"tower_bonus", "vulnerability", "speed_bonus", "target_max_health_ratio", "missing_health_ratio"]
 const SECOND_KEYS: Array[String] = ["duration", "cooldown", "stun_duration", "slow_duration",
 	"impact_delay", "attack_interval", "pulse_interval", "shot_interval"]
 const MULTIPLIER_KEYS: Array[String] = ["execute_multiplier", "reward_multiplier", "size_scale",
 	"attack_speed_multiplier"]
-## Valeurs fixes POUR UN SORT (SPELLBOOK, ligne « Scaling » de chaque fiche) : le code
-## les lit directement dans base_values, sans progression par rang. S'ajoutent aux clés
-## toujours fixes (SpellLibrary.FIXED_KEYS). À tenir à jour avec le SPELLBOOK.
-const SPELL_FIXED_KEYS: Dictionary = {
-	&"dps_chain_lightning": ["chain_count", "chain_range", "damage_falloff"],
-	&"tank_stun_field": ["radius"],
-	&"tank_charge": ["charge_distance", "radius"],
-	&"tank_taunt": ["radius", "duration"],
-	&"heal_sanctuary": ["radius"],
-	&"heal_life_drain": ["radius"],
-	&"heal_retribution_shield": ["explosion_radius"],
-}
-
 ## Capacité spéciale de chaque monstre envoyable (docs/MONSTERS.md §5)
 const MONSTER_NOTES: Dictionary = {
 	&"grunt": "Monstre de mêlée de base, pas cher.",
@@ -164,6 +152,17 @@ static func _section(text: String) -> Label:
 static func _num(v: float) -> String:
 	return str(int(v)) if is_equal_approx(v, roundf(v)) else String.num(v, 1)
 
+## Ce qui change entre deux rangs d'un sort, une ligne par valeur : « Dégâts : 23 → 26 »
+## (valeurs pures, sans bonus de héros, comme le reste de l'interface).
+static func rank_changes(spell: SpellData, from_rank: int, to_rank: int) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for key: String in spell.base_values:
+		var before := SpellLibrary.get_value(spell, key, from_rank)
+		var after := SpellLibrary.get_value(spell, key, to_rank)
+		if not is_equal_approx(before, after):
+			lines.append("%s : %s → %s" % [KEY_LABELS.get(key, key), _fmt(key, before), _fmt(key, after)])
+	return lines
+
 static func _fmt(key: String, v: float) -> String:
 	if key in PERCENT_KEYS:
 		return "%d %%" % roundi(v * 100.0)
@@ -238,7 +237,7 @@ static func _spell_card(spell: SpellData) -> PanelContainer:
 		grid.add_child(_label("Rang %d" % r, 12, MenuTheme.TEXT_MUTED, false))
 	for key: String in spell.base_values:
 		grid.add_child(_label(KEY_LABELS.get(key, key), 12, MenuTheme.TEXT_MUTED, false))
-		var fixed: bool = key in SpellLibrary.FIXED_KEYS or key in SPELL_FIXED_KEYS.get(spell.id, [])
+		var fixed: bool = SpellLibrary.is_fixed_key(spell, key)
 		for i in RANKS.size():
 			var text := _fmt(key, SpellLibrary.get_value(spell, key, RANKS[i])) if (i == 0 or not fixed) else "—"
 			grid.add_child(_label(text, 12, MenuTheme.TEXT_COLOR, false))
@@ -337,13 +336,7 @@ static func _roster() -> Control:
 		if id not in MonsterRoster.IMPLEMENTED:
 			continue
 		var d := MonsterRoster.get_data(id)
-		var note: String = MONSTER_NOTES.get(id, "")
-		if id == &"swarm":
-			note = note % MonsterRoster.get_count(id)
-		elif id == &"sapper":
-			note = note % _num(WaveUpgrades.SIEGE_TOWER_DAMAGE_MULT)
-		elif id == &"saboteur":
-			note = note % _num(float(d.get("silence_duration", 0.0)))
+		var note := monster_note(id)
 		var stats := "PV %s · Dégâts %s · Vitesse %s · Portée %s" % [_num(d.get("health", 0.0)),
 			_num(d.get("damage", 0.0)), _num(d.get("speed", 0.0)), _num(d.get("range", 0.0))]
 		if d.has("heal_amount"):
@@ -359,6 +352,17 @@ static func _roster() -> Control:
 				MonsterRoster.get_max_stock(id), _num(MonsterRoster.get_regen_time(id))], 12, MenuTheme.TEXT_MUTED],
 		]))
 	return list
+
+## Capacité spéciale d'un monstre envoyable, valeurs comprises (Grimoire, roue d'envoi).
+static func monster_note(id: StringName) -> String:
+	var note: String = MONSTER_NOTES.get(id, "")
+	if id == &"swarm":
+		note = note % MonsterRoster.get_count(id)
+	elif id == &"sapper":
+		note = note % _num(WaveUpgrades.SIEGE_TOWER_DAMAGE_MULT)
+	elif id == &"saboteur":
+		note = note % _num(float(MonsterRoster.get_data(id).get("silence_duration", 0.0)))
+	return note
 
 # --- Héros ---
 
@@ -413,7 +417,10 @@ static func _hero_card(a: HeroArchetype) -> PanelContainer:
 	if a.cleave_ratio > 0.0:
 		v.add_child(_label("Passif — Balayage : %d %% des dégâts aux monstres proches de la cible." %
 			roundi(a.cleave_ratio * 100.0), 12, MenuTheme.TEXT_COLOR))
-	if a.primary_spell_family != &"" and a.primary_family_bonus != 1.0:
-		v.add_child(_label("Bonus : sorts %s ×%s." % [a.primary_spell_family, _num(a.primary_family_bonus)],
+	if a.lifesteal > 0.0:
+		v.add_child(_label("Passif — Vol de vie : %d %% des dégâts d'auto-attaque rendus en PV." %
+			roundi(a.lifesteal * 100.0), 12, MenuTheme.TEXT_COLOR))
+	for family: StringName in a.family_bonuses:
+		v.add_child(_label("Bonus : sorts %s ×%s." % [family, _num(a.get_family_bonus(family))],
 			12, MenuTheme.TEXT_COLOR))
 	return card

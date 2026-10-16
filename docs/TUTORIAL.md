@@ -62,7 +62,8 @@ Légende : ⏸ = jeu en pause pendant l'étape ; **Montre** = ce qui est mis en 
 - Bulles :
   1. « Bienvenue, recrue ! Je suis Frère Reuf. Je vais t'apprendre à défendre ta ligne. »
   2. « Commence par choisir ton héros. Le **Tank** encaisse et tient face aux vagues, le
-     **Bruiser** est polyvalent, le **Distance** frappe fort mais reste fragile. »
+     **Bruiser** est polyvalent, le **Distance** frappe fort mais reste fragile, le **Moine**
+     renforce son équipe et ses tours. »
   3. « Le bouton **?** de chaque carte montre ses statistiques. Choisis celui qui te plaît ! »
 - **Attend** : héros confirmé.
 

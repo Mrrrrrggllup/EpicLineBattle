@@ -255,6 +255,10 @@ func get_team_passive_copies(spell_id: StringName) -> Array[SpellData]:
 				copies.append(spell)
 	return copies
 
+## Héros d'un joueur (pour le bonus de famille de son archétype), null s'il n'existe pas.
+func _hero_of(pid: int) -> Node:
+	return get_tree().get_first_node_in_group("hero_" + str(pid)) if is_inside_tree() else null
+
 ## Copie de plus haut rang (null si personne dans l'équipe ne l'a équipé).
 func get_best_team_passive(spell_id: StringName) -> SpellData:
 	var best: SpellData = null
@@ -264,12 +268,14 @@ func get_best_team_passive(spell_id: StringName) -> SpellData:
 	return best
 
 ## Valeur cumulée d'une clé : copies triées de la plus forte à la plus faible,
-## pondérées 1, 0.5, 0.25… (cf. SPELLBOOK.md "Passifs d'équipe — cumul").
-## Valeur pure, sans bonus de famille d'archétype.
+## pondérées 1, 0.5, 0.25… (cf. SPELLBOOK.md "Passifs d'équipe — cumul"). Chaque copie
+## prend le bonus de famille de l'archétype de celui qui l'a équipée (Moine).
 func get_stacked_passive_value(spell_id: StringName, key: String) -> float:
 	var values: Array[float] = []
-	for spell in get_team_passive_copies(spell_id):
-		values.append(SpellLibrary.get_value(spell, key))
+	for pid in player_ids:
+		for spell in GameManager.player(pid).spell_book.active_spells:
+			if spell != null and spell.id == spell_id:
+				values.append(SpellLibrary.get_value(spell, key, -1, _hero_of(pid)))
 	values.sort()
 	values.reverse()
 	var total := 0.0

@@ -79,6 +79,10 @@ static func _relative_mult(table: Dictionary, id: StringName, tier: int) -> floa
 	var effective := maxi(tier, unlock)
 	return float(table.get(effective, 1.0)) / float(table.get(unlock, 1.0))
 
+## Multiplicateur de PV / dégâts d'un monstre au palier donné (relatif à son déblocage).
+static func get_stat_mult(id: StringName, tier: int) -> float:
+	return _relative_mult(TIER_STAT_MULT, id, tier)
+
 ## Coût d'envoi au palier donné (l'income gagné, lui, suit le coût au palier de
 ## déblocage : cf. PlayerState.consume_monster_send).
 static func get_cost(id: StringName, tier: int = 1) -> int:

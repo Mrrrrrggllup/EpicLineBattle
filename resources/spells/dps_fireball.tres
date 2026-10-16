@@ -12,7 +12,8 @@ base_values = {
 "damage": 25.0,
 "speed": 400.0,
 "max_range": 600.0,
-"cooldown": 2.0
+"cooldown": 2.0,
+"target_max_health_ratio": 0.05
 }
 level = 1
 is_passive = false

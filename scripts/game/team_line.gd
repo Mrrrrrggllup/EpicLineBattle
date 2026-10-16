@@ -118,7 +118,9 @@ func receive_monster(monster_id: StringName, tier: int = 1, sender_team_id: int 
 		spawn_unit({
 			"kind": "monster", "id": monster_id, "tier": tier, "sender_team": sender_team_id,
 			"sender_player": sender_player_id,
-			"pos": spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-14.0, 14.0)),
+			# Étalés en hauteur comme les neutres : ils se traversent (pas de collision
+			# entre monstres, MONSTERS.md) et avancent en groupe plutôt qu'en file
+			"pos": spawn_point.position + Vector2(randf_range(-20.0, 20.0), randf_range(-50.0, 50.0)),
 		})
 
 # --- Apparition des unités (monstres de vague et envoyés) ---

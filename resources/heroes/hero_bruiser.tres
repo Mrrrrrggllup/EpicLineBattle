@@ -16,8 +16,11 @@ base_attack_damage = 6.0
 base_attack_speed = 1.0
 base_move_speed = 105.0
 base_attack_range = 60.0
-primary_spell_family = &"DPS"
-primary_family_bonus = 1.1
+lifesteal = 0.1
+family_bonuses = {
+&"DPS": 1.05,
+&"Tank": 1.05
+}
 sprite_scale = 4.0
 sprite_sheet = ExtResource("2")
 health_per_level = 4.0

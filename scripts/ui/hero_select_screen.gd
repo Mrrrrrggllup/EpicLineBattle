@@ -250,9 +250,12 @@ func _ignore_mouse(node: Node) -> void:
 ## Forces de la carte + bonus de famille (ex. « Sorts Tank renforcés (+20 %) »).
 func _strengths(a: HeroArchetype) -> PackedStringArray:
 	var list := a.strengths.duplicate()
-	if a.primary_spell_family != &"" and a.primary_family_bonus > 1.0:
-		list.append("Sorts %s renforcés (+%d %%)" % [a.primary_spell_family,
-			roundi((a.primary_family_bonus - 1.0) * 100.0)])
+	for family: StringName in a.family_bonuses:
+		if a.get_family_bonus(family) > 1.0:
+			list.append("Sorts %s renforcés (+%d %%)" % [family,
+				roundi((a.get_family_bonus(family) - 1.0) * 100.0)])
+	if a.lifesteal > 0.0:
+		list.append("Vol de vie : %d %% des dégâts de ses attaques" % roundi(a.lifesteal * 100.0))
 	return list
 
 func _stats_text(a: HeroArchetype) -> String:
@@ -268,8 +271,10 @@ func _stats_text(a: HeroArchetype) -> String:
 	]
 	if a.cleave_ratio > 0.0:
 		lines.append("Balayage : %d %% des dégâts autour de la cible" % roundi(a.cleave_ratio * 100.0))
-	if a.primary_spell_family != &"" and a.primary_family_bonus != 1.0:
-		lines.append("Sorts %s : ×%s" % [a.primary_spell_family, _num(a.primary_family_bonus)])
+	if a.lifesteal > 0.0:
+		lines.append("Vol de vie : %d %% des dégâts d'attaque" % roundi(a.lifesteal * 100.0))
+	for family: StringName in a.family_bonuses:
+		lines.append("Sorts %s : ×%s" % [family, _num(a.get_family_bonus(family))])
 	return "\n".join(lines)
 
 func _num(v: float) -> String:

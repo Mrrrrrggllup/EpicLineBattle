@@ -94,7 +94,7 @@ func _run() -> void:
 	# Étape 1 — Choisir un héros
 	await _say([
 		"Bienvenue, recrue ! Je suis %s. Je vais t'apprendre à défendre ta ligne." % GUIDE_NAME,
-		"Commence par choisir ton héros. Le [b]Tank[/b] encaisse et tient face aux vagues, le [b]Bruiser[/b] est polyvalent, le [b]Distance[/b] frappe fort mais reste fragile.",
+		"Commence par choisir ton héros. Le [b]Tank[/b] encaisse et tient face aux vagues, le [b]Bruiser[/b] est polyvalent, le [b]Distance[/b] frappe fort mais reste fragile, le [b]Moine[/b] renforce son équipe et ses tours.",
 		"Le bouton [b]?[/b] de chaque carte montre ses statistiques. Choisis celui qui te plaît !",
 	], &"low")
 	await _objective("Choisis ton héros.", func() -> bool: return _view.hero_select_screen == null, &"low")

@@ -11,6 +11,23 @@ const FIXED_KEYS: Array[String] = [
 	"attack_interval", "pulse_interval", "wall_radius", "attack_speed_multiplier",
 	"shot_interval", "base_health_bonus", "max_range", "gold_bonus_cap",
 ]
+## Clés qui gagnent +1 tous les N rangs (entiers, sans bonus de famille).
+const STEP_KEYS: Dictionary = {"chain_count": 2}
+## Clés fixes propres à un sort (SPELLBOOK.md « Valeurs fixes ») : ni rang ni bonus de
+## famille. Avant le 2026-10-16, seul le Grimoire les connaissait → affichées fixes mais
+## scalées en jeu (Puits de Feu qui grossissait de 15 % par rang…).
+const SPELL_FIXED_KEYS: Dictionary = {
+	&"dps_chain_lightning": ["chain_range", "damage_falloff"],
+	&"dps_fire_pit": ["radius", "duration"],
+	&"dps_fireball": ["target_max_health_ratio"],
+	&"dps_execute": ["missing_health_ratio"],
+	&"tank_stun_field": ["radius"],
+	&"tank_charge": ["charge_distance", "radius"],
+	&"tank_taunt": ["radius", "duration"],
+	&"heal_sanctuary": ["radius", "duration"],
+	&"heal_life_drain": ["radius"],
+	&"heal_retribution_shield": ["explosion_radius"],
+}
 
 ## Familles draftables, dans l'ordre d'affichage, et leur couleur (HUD, draft)
 const FAMILIES: Array[StringName] = [&"DPS", &"Tank", &"Heal", &"Assist", &"Fortify"]
@@ -72,14 +89,21 @@ func get_ultis(family: StringName = &"") -> Array[SpellData]:
 	return result
 
 func get_value(spell: SpellData, key: String, at_level: int = -1, hero = null) -> float:
-	if key in FIXED_KEYS:
-		return float(spell.base_values[key])
 	var level: int = spell.level if at_level < 0 else at_level
+	# Clés « à paliers » : +1 tous les N rangs, sans bonus de famille (rebonds de la
+	# Chaîne d'éclairs : 2 au rang 1, 3 au rang 3, 4 au rang 5…)
+	if STEP_KEYS.has(key):
+		return float(spell.base_values[key]) + floori((level - 1) / float(STEP_KEYS[key]))
+	if is_fixed_key(spell, key):
+		return float(spell.base_values[key])
 	var base: float = spell.base_values[key] * (1 + SCALING_PER_LEVEL * (level - 1))
-	if hero and hero.archetype and not hero.archetype.primary_spell_family.is_empty():
-		if hero.archetype.primary_spell_family == spell.family:
-			base *= hero.archetype.primary_family_bonus
+	if hero and hero.archetype:
+		base *= hero.archetype.get_family_bonus(spell.family)
 	return base
+
+## Clé jamais scalée (pour tous les sorts, ou pour ce sort-là).
+func is_fixed_key(spell: SpellData, key: String) -> bool:
+	return key in FIXED_KEYS or key in SPELL_FIXED_KEYS.get(spell.id, [])
 
 ## Remplace {value} dans spell.description par la valeur (au rang at_level,
 ## ou au rang actuel par défaut) de la première clé de base_values.

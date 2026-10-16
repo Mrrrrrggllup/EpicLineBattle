@@ -23,10 +23,20 @@ extends Resource
 ## la cible (0 = pas de balayage), dans un rayon de cleave_radius autour d'elle.
 @export var cleave_ratio: float = 0.0
 @export var cleave_radius: float = 0.0
+## Vol de vie (Bruiser) : part des dégâts d'auto-attaque rendue en PV (0 = aucun).
+@export var lifesteal: float = 0.0
+## Aura (Moine) : vitesse d'attaque en plus pour les héros alliés dans sa portée
+## d'attaque, lui compris (0 = pas d'aura).
+@export var aura_attack_speed: float = 0.0
+
+@export_group("Attaque à distance")
+## Projectile des héros à distance : couleur et rayon (px)
+@export var projectile_color: Color = Color(1.0, 0.9, 0.5)
+@export var projectile_radius: float = 3.5
 
 @export_group("Bonus de famille de spell")
-@export var primary_spell_family: StringName = &""
-@export var primary_family_bonus: float = 1.0
+## Famille de spell (&"DPS", &"Tank"…) → multiplicateur ; absente = ×1.0 (STATS.md).
+@export var family_bonuses: Dictionary = {}
 
 @export_group("Sprites")
 @export var sprite_idle: Texture2D
@@ -49,3 +59,27 @@ extends Resource
 @export var attack_speed_per_level: float = 0.02
 @export var move_speed_per_level: float = 0.5
 @export var attack_range_per_level: float = 1.0
+
+## Multiplicateur de l'archétype pour une famille de spell (1.0 = pas de bonus).
+func get_family_bonus(family: StringName) -> float:
+	return float(family_bonuses.get(family, 1.0))
+
+## Gains de stats à chaque niveau, pour l'interface : « PV +4 · Attaque +0.9 · … ».
+func level_gains_text() -> String:
+	var parts := PackedStringArray()
+	if health_per_level > 0.0:
+		parts.append("PV +%s" % _num(health_per_level))
+	if attack_damage_per_level > 0.0:
+		parts.append("Attaque +%s" % _num(attack_damage_per_level))
+	if attack_speed_per_level > 0.0:
+		parts.append("Vit. d'attaque +%s" % _num(attack_speed_per_level))
+	if armor_per_level > 0.0:
+		parts.append("Armure +%s %%" % _num(armor_per_level * 100.0))
+	if move_speed_per_level > 0.0:
+		parts.append("Déplacement +%s" % _num(move_speed_per_level))
+	if attack_range_per_level > 0.0:
+		parts.append("Portée +%s" % _num(attack_range_per_level))
+	return "  ·  ".join(parts)
+
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else str(snappedf(v, 0.01))

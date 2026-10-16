@@ -281,8 +281,8 @@ librement sur le terrain pour les intercepter.
     généré depuis les données (SpellLibrary, MonsterRoster, WaveUpgrades, constantes de
     wave_spawner.gd, HeroLibrary) : onglets + zone défilante (méta scroll). Sorts :
     une fiche par sort (icône, description au rang 1, valeurs aux rangs 1 / 3 / 5 ; fixes
-    = SpellLibrary.FIXED_KEYS + Grimoire.SPELL_FIXED_KEYS par sort, à tenir à jour
-    avec le SPELLBOOK). Bestiaire : vagues neutres + améliorations, monstres envoyables
+    = `SpellLibrary.is_fixed_key()` : FIXED_KEYS + SPELL_FIXED_KEYS par sort, à tenir à
+    jour avec le SPELLBOOK). Bestiaire : vagues neutres + améliorations, monstres envoyables
     (sprites animés AnimatedIcon). Héros : stats niveau 1 / par niveau. Le grand titre
     du menu est masqué sur les pages hautes (TALL_PAGES) ;
   - Options (`MenuWidgets.build_options`) → Contrôles (`MenuWidgets.build_controls`) ;
@@ -620,9 +620,18 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
     `base_attack_damage`, `base_attack_speed` (attaques/s), `base_move_speed`, `base_attack_range`.
   - Scaling par niveau : `health_per_level`, `armor_per_level`, `attack_damage_per_level`,
     `attack_speed_per_level`, `move_speed_per_level`, `attack_range_per_level`.
-  - Bonus de famille de spell : `primary_spell_family: StringName` (ex: `&"DPS"`, `&"Tank"`),
-    `primary_family_bonus: float` (multiplicateur, défaut 1.0). Appliqué par
-    `SpellLibrary.get_value()` quand `hero` est passé en paramètre.
+  - Bonus de famille de spell : `family_bonuses: Dictionary` (famille → multiplicateur,
+    ex. Bruiser `{DPS: 1.05, Tank: 1.05}`), lu par `get_family_bonus(family)` (1.0 si
+    absente). Appliqué par `SpellLibrary.get_value()` quand `hero` est passé en paramètre.
+  - Passifs : `cleave_ratio` / `cleave_radius` (Balayage, Tank), `lifesteal` (Bruiser),
+    `aura_attack_speed` (Moine : `Hero._aura_attack_speed_bonus()`, meilleur bonus des alliés
+    vivants dont la portée couvre le héros, ajouté dans `_current_attack_interval()` ;
+    cercle `_aura_ring` visible par tous).
+  - Attaque à distance : `projectile_color`, `projectile_radius` (`NetFx.projectile`).
+  - Passifs d'équipe : `TeamState.get_stacked_passive_value()` applique à chaque copie le
+    bonus de famille de l'archétype de son propriétaire (`_hero_of(pid)`).
+  - `level_gains_text()` : gains de stats d'un niveau (écran de level up, survol du
+    « Niv. » de la barre de sorts).
   - Sprites : `sprite_idle/run/attack/hurt/death: Texture2D` (strips horizontaux),
     `sprite_frame_width/height: int`, `sprite_scale: float` (défaut 1.0, appliqué
     à l'`AnimatedSprite2D` par `hero_visual.gd` — 0.7 pour le Distance).
@@ -664,10 +673,18 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
     d'une famille donnée.
   - `get_ultis(family := &"") -> Array[SpellData]` : ultis d'une famille (toutes si vide).
   - `get_value(spell, key, at_level := -1, hero = null) -> float` :
-    si `key` est dans `FIXED_KEYS` (dont `cooldown`) → `base_values[key]` brut.
-    Sinon `base_values[key] * (1 + 0.15 * (level - 1))`, puis multiplie par
-    `hero.archetype.primary_family_bonus` si `hero` fourni et que
-    `hero.archetype.primary_spell_family == spell.family`.
+    si `is_fixed_key(spell, key)` (`FIXED_KEYS` dont `cooldown`, ou `SPELL_FIXED_KEYS`
+    propres au sort) → `base_values[key]` brut. Sinon `base_values[key] * (1 + 0.15 *
+    (level - 1))`, puis multiplie par `hero.archetype.get_family_bonus(spell.family)` si
+    `hero` fourni. Clés à paliers (`STEP_KEYS`, ex. `chain_count`) : +1 tous les N rangs.
+  - `is_fixed_key(spell, key)` : `FIXED_KEYS` (tous les sorts) ou `SPELL_FIXED_KEYS`
+    (un sort) — utilisé par `get_value()` et le Grimoire.
+  - Level up : `SpellBook.can_reroll()` / `reroll_choices()` — 1 relance du tirage par
+    partie (`REROLLS_PER_MATCH`, remise à zéro par `reset()`), seulement pour un tirage
+    aléatoire ; bouton dans `LevelUpScreen`. `Grimoire.rank_changes(spell, de, à)` donne
+    les lignes « avant → après » (cartes d'amélioration, infobulle de la SpellBar).
+  - Roue d'envoi : encart du monstre sélectionné (`RadialWheel._info`,
+    `Grimoire.monster_note`, `MonsterRoster.get_stat_mult`).
     Rétrocompatible : `hero = null` → comportement identique à avant.
     Aucun spell ne calcule ses propres valeurs.
   - `format_description(spell, at_level := -1) -> String` : remplace

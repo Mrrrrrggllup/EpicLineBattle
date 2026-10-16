@@ -1,12 +1,22 @@
 class_name ChainLightning
 extends Node2D
 
+## Visuel selon le rang (SPELLBOOK.md) : trait 3 px + 0.5 / rang (≤ 6), éclat +10 % / rang (≤ ×1.5)
+const LINE_WIDTH: float = 3.0
+const LINE_WIDTH_PER_RANK: float = 0.5
+const LINE_WIDTH_MAX: float = 6.0
+const BURST_SCALE: float = 1.6
+const BURST_GROWTH_PER_RANK: float = 0.1
+const BURST_GROWTH_MAX: float = 1.5
+
 var _positions: PackedVector2Array = []
 var _alpha: float = 1.0
+var _width: float = LINE_WIDTH
 
 static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
 	var base_damage: float = SpellLibrary.get_value(spell, "damage", -1, caster) + float(caster.attack_damage) * 0.3
-	var chain_count := int(spell.base_values["chain_count"])
+	# +1 rebond tous les deux rangs (SpellLibrary.STEP_KEYS) : 2 au rang 1, 3 au rang 3…
+	var chain_count := int(SpellLibrary.get_value(spell, "chain_count"))
 	var chain_range: float = spell.base_values["chain_range"]
 	var falloff: float = spell.base_values["damage_falloff"]
 	var cast_range_val: float = spell.cast_range
@@ -33,16 +43,18 @@ static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
 	var positions := PackedVector2Array([caster.global_position])
 	for t in targets:
 		positions.append((t as Node2D).global_position)
-	NetFx.chain(parent, positions)  # visible par tous les PC (en ligne)
+	NetFx.chain(parent, positions, spell.level)  # visible par tous les PC (en ligne)
 
 ## Dessin seul de l'éclair (lanceur puis cibles), appelé par NetFx.
-static func spawn_visual(parent: Node, positions: PackedVector2Array) -> void:
+static func spawn_visual(parent: Node, positions: PackedVector2Array, rank: int = 1) -> void:
 	var node := ChainLightning.new()
 	node._positions = positions
+	node._width = minf(LINE_WIDTH + LINE_WIDTH_PER_RANK * (rank - 1), LINE_WIDTH_MAX)
 	parent.add_child(node)
 	# Éclat électrique sur chaque cible (le premier point est le lanceur)
+	var burst := BURST_SCALE * minf(1.0 + BURST_GROWTH_PER_RANK * (rank - 1), BURST_GROWTH_MAX)
 	for i in range(1, positions.size()):
-		SpriteFx.play(parent, &"lightning_burst", positions[i], 1.6)
+		SpriteFx.play(parent, &"lightning_burst", positions[i], burst)
 	node.queue_redraw()
 	var tween := node.create_tween()
 	tween.tween_property(node, "_alpha", 0.0, 0.3)
@@ -68,6 +80,6 @@ func _draw() -> void:
 		return
 	var col := Color(0.4, 0.7, 1.0, _alpha)
 	for i in _positions.size() - 1:
-		draw_line(_positions[i] - global_position, _positions[i + 1] - global_position, col, 3.0)
+		draw_line(_positions[i] - global_position, _positions[i + 1] - global_position, col, _width)
 		var dot_pos := _positions[i + 1] - global_position
-		draw_circle(dot_pos, 4.0, col)
+		draw_circle(dot_pos, _width + 1.0, col)
