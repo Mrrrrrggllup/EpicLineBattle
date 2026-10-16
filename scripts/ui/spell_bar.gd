@@ -344,7 +344,7 @@ func _update_tooltip() -> void:
 		var spell := spell_book.get_spell_in_slot(i)
 		if spell == null:
 			break
-		var key := "%d:%s:%d:%d" % [i, spell.id, spell.level, _pending_rank_up_level]
+		var key := "%d:%s:%d:%d:%s" % [i, spell.id, spell.level, _pending_rank_up_level, spell.evolution]
 		if key != _tooltip_key:
 			_tooltip_key = key
 			_tooltip_label.text = _tooltip_text(spell)
@@ -391,6 +391,11 @@ func _tooltip_text(spell: SpellData) -> String:
 		details.append("Portée %d" % int(spell.cast_range))
 	if not details.is_empty():
 		lines.append("[color=#999]%s[/color]" % "  ·  ".join(details))
+	var evo := SpellEvolutions.chosen(spell)
+	if not evo.is_empty():
+		lines.append("[color=#fc6]Évolution — %s :[/color] %s" % [evo["name"], evo["desc"]])
+	elif not SpellEvolutions.options(spell.id).is_empty() and spell.level < SpellEvolutions.RANK:
+		lines.append("[color=#999]Évolution au rang %d[/color]" % SpellEvolutions.RANK)
 	# Montée de rang en attente (« + ») : ce que le rang suivant apporte
 	if _pending_rank_up_level > 0 and not spell.is_ulti:
 		var changes := GRIMOIRE.rank_changes(spell, spell.level, spell.level + 1)

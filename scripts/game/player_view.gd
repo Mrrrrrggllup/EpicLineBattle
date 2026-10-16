@@ -88,6 +88,7 @@ func _ready() -> void:
 	EventBus.hero_leveled_up.connect(_on_hero_leveled_up)
 	EventBus.match_ended.connect(_on_match_ended)
 	level_up_screen.spell_chosen.connect(_on_spell_chosen)
+	level_up_screen.evolution_chosen.connect(_on_evolution_chosen)
 	spell_bar.spell_ranked_up.connect(_on_spell_ranked_up)
 
 	_build_enemy_view_overlay()
@@ -134,10 +135,18 @@ func _on_hero_leveled_up(pid: int, new_level: int) -> void:
 	_show_next_level_up()
 
 func _show_next_level_up() -> void:
-	if is_choice_active or pending_levels.is_empty():
+	if is_choice_active:
+		return
+	var sb := GameManager.player(player_id).spell_book
+	# Un sort vient d'atteindre le rang 5 : son évolution d'abord (SpellEvolutions)
+	var evolving := sb.spell_needing_evolution()
+	if evolving != null:
+		is_choice_active = true
+		level_up_screen.show_evolutions(evolving)
+		return
+	if pending_levels.is_empty():
 		return
 	is_choice_active = true
-	var sb := GameManager.player(player_id).spell_book
 	var level: int = pending_levels.pop_front()
 	if sb.is_ulti_level(level) or sb.has_free_active_slot():
 		var choices := sb.get_level_up_choices(level)
@@ -152,6 +161,11 @@ func _show_next_level_up() -> void:
 
 func _on_spell_chosen(level: int, spell: SpellData) -> void:
 	GameManager.player(player_id).spell_book.apply_choice(level, spell)
+	is_choice_active = false
+	_show_next_level_up()
+
+func _on_evolution_chosen(spell_id: StringName, evo_id: StringName) -> void:
+	GameManager.player(player_id).spell_book.apply_evolution(spell_id, evo_id)
 	is_choice_active = false
 	_show_next_level_up()
 

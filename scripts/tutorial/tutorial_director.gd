@@ -285,6 +285,7 @@ func _finish() -> void:
 	_highlight.visible = false
 	_skip_button.visible = false
 	_follow_sent = false
+	
 	_hold_sent = false
 	_only_grunt(false)
 	_view.camera_focus = null

@@ -36,9 +36,12 @@ static func cast(parent: Node, caster: Node2D, spell: SpellData) -> void:
 			break
 		targets.append(next)
 
+	var paralysis := SpellEvolutions.param(spell, "stun")  # évolution Paralysie
 	for i in targets.size():
 		var dmg := base_damage * pow(falloff, i)
 		(targets[i] as Node2D).take_damage(dmg, caster_pid)
+		if paralysis > 0.0 and is_instance_valid(targets[i]):
+			targets[i].status_manager.apply_status(&"stun", paralysis, 1.0, caster_pid)
 
 	var positions := PackedVector2Array([caster.global_position])
 	for t in targets:

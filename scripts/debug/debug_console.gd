@@ -162,6 +162,7 @@ func _execute(raw: String) -> void:
 		"spell": _cmd_spell(arg)
 		"ulti": _cmd_ulti(arg)
 		"rank": _cmd_rank(arg)
+		"evo": _cmd_evo(arg)
 		"spells": _cmd_spells()
 		"teammate": _cmd_teammate()
 		"vote": _cmd_vote(arg)
@@ -205,6 +206,7 @@ func _cmd_help(arg: String = "") -> void:
 	_print("  spell <id> [1-4] équipe un spell (slot libre ou slot donné)")
 	_print("  ulti <id>        équipe un ulti")
 	_print("  rank <1-4|r>     +1 rang au spell du slot (r = ulti)")
+	_print("  evo <1-4> <a|b>  évolution du rang 5 (monte le sort au rang 5 si besoin)")
 	_print("[b]Monstres envoyables[/b]  — Tab ouvre/ferme la roue, molette ou flèches = page")
 	_print("  stock            remplit tous les stocks de monstres")
 	_print("  tier=N           palier de monstres (1-3) sans payer")
@@ -381,6 +383,25 @@ func _cmd_rank(arg: String) -> void:
 	spell.level += 1
 	EventBus.spells_changed.emit(PLAYER_ID)
 	_ok("%s → rang %d." % [spell.name, spell.level])
+
+## Évolution du rang 5 (SpellEvolutions), sans passer par l'écran de choix.
+func _cmd_evo(arg: String) -> void:
+	var parts := arg.split(" ", false)
+	var sb := GameManager.player(PLAYER_ID).spell_book
+	var slot := int(parts[0]) - 1 if parts.size() == 2 else -1
+	if slot < 0 or slot >= SpellBook.ACTIVE_SLOT_COUNT or not parts[1] in ["a", "b"]:
+		_error("Usage : evo <1-4> <a|b>.")
+		return
+	var spell := sb.get_spell_in_slot(slot)
+	var options := SpellEvolutions.options(spell.id) if spell else []
+	if options.size() < 2:
+		_error("Slot vide ou sort sans évolution.")
+		return
+	spell.level = maxi(spell.level, SpellEvolutions.RANK)
+	spell.evolution = &""
+	var evo: Dictionary = options[0 if parts[1] == "a" else 1]
+	sb.apply_evolution(spell.id, evo["id"])
+	_ok("%s → rang %d, évolution %s." % [spell.name, spell.level, evo["name"]])
 
 ## Liste dynamique : lue depuis SpellLibrary (tous les .tres de resources/spells/),
 ## donc un nouveau spell apparaît ici sans toucher à la console.

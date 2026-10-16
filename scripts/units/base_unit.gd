@@ -115,6 +115,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if Network.is_simulation_authority():
+		_tick_burn(delta)
 		if Network.is_online():
 			net_status_flags = _compute_status_flags()
 	else:
@@ -197,6 +198,22 @@ func _play_attack_visual() -> void:
 
 func apply_knockback(direction: Vector2, force: float) -> void:
 	_knockback_velocity = direction.normalized() * force
+
+## Brûlure (Puits de Feu, évolution du rang 5) : dégâts / s du statut "burn" une fois
+## sorti du puits (dans le puits, ses propres ticks suffisent).
+var _burn_accum: float = 0.0
+
+func _tick_burn(delta: float) -> void:
+	if health <= 0.0 or not status_manager.has_status(&"burn"):
+		_burn_accum = 0.0
+		return
+	_burn_accum += delta
+	if _burn_accum < 1.0:
+		return
+	_burn_accum -= 1.0
+	if Time.get_ticks_msec() - int(get_meta(&"fire_pit_hit", 0)) < 1100:
+		return
+	take_damage(status_manager.get_status_value(&"burn"), status_manager.get_status_source(&"burn"))
 
 func _physics_process(delta: float) -> void:
 	_physics_move(delta)

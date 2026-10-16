@@ -255,6 +255,14 @@ func get_team_passive_copies(spell_id: StringName) -> Array[SpellData]:
 				copies.append(spell)
 	return copies
 
+## Un joueur de l'équipe a-t-il choisi cette évolution pour ce sort ? (passifs d'équipe :
+## l'évolution d'un joueur s'applique à toute l'équipe, SPELLBOOK.md « Évolutions »)
+func has_team_evolution(spell_id: StringName, evo_id: StringName) -> bool:
+	for pid in player_ids:
+		if GameManager.player(pid).spell_book.has_evolution(spell_id, evo_id):
+			return true
+	return false
+
 ## Héros d'un joueur (pour le bonus de famille de son archétype), null s'il n'existe pas.
 func _hero_of(pid: int) -> Node:
 	return get_tree().get_first_node_in_group("hero_" + str(pid)) if is_inside_tree() else null

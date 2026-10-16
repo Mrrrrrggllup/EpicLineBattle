@@ -15,6 +15,12 @@ var damage: float = 0.0
 ## + cette part des PV max de la cible à l'impact (SPELLBOOK.md)
 var max_health_ratio: float = 0.0
 var caster_player_id: int = -1
+## Évolutions (rang 5) : Éclatement (éclats sur les monstres proches), Perforante
+var burst_count: int = 0
+var burst_ratio: float = 0.0
+var burst_radius: float = 0.0
+var pierce: int = 1
+var _hit: Array = []
 
 var _travelled: float = 0.0
 
@@ -45,8 +51,26 @@ func _process(delta: float) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if is_queued_for_deletion():
 		return
-	if body.is_in_group("enemies") or body.is_in_group("player_units"):
+	if (body.is_in_group("enemies") or body.is_in_group("player_units")) and not body in _hit:
+		_hit.append(body)
 		var bonus := float(body.get("max_health")) * max_health_ratio if body.get("max_health") != null else 0.0
 		body.take_damage(damage + bonus, caster_player_id)
 		NetFx.sprite(get_parent(), &"explosion", global_position, 1.6)
-		queue_free()
+		if burst_count > 0:
+			_burst(body)
+		if _hit.size() >= pierce:
+			queue_free()
+
+## Éclatement : petites boules vers les monstres les plus proches de l'impact.
+func _burst(main: Node2D) -> void:
+	var near: Array[Node2D] = []
+	for n in get_parent().get_children():
+		if n == main or not (n is Node2D) or not (n.is_in_group("enemies") or n.is_in_group("player_units")):
+			continue
+		if float(n.get("health")) > 0.0 and global_position.distance_to(n.global_position) <= burst_radius:
+			near.append(n)
+	near.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
+	for t in near.slice(0, burst_count):
+		NetFx.projectile(get_parent(), global_position, t.global_position, Color(1.0, 0.55, 0.15), 0.15, 4.5)
+		t.take_damage(damage * burst_ratio, caster_player_id)

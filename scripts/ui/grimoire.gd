@@ -243,6 +243,11 @@ static func _spell_card(spell: SpellData) -> PanelContainer:
 			grid.add_child(_label(text, 12, MenuTheme.TEXT_COLOR, false))
 	if spell.cast_range > 0.0:
 		info.add_child(_label("Portée de lancement : %s" % _num(spell.cast_range), 12, MenuTheme.TEXT_MUTED))
+	var evolutions := SpellEvolutions.options(spell.id)
+	if not evolutions.is_empty():
+		info.add_child(_label("Évolutions au rang %d (une au choix) :" % SpellEvolutions.RANK, 12, MenuTheme.ACCENT_GOLD))
+		for evo: Dictionary in evolutions:
+			info.add_child(_label("• %s — %s" % [evo["name"], evo["desc"]], 12, MenuTheme.TEXT_COLOR))
 	return card
 
 # --- Bestiaire ---

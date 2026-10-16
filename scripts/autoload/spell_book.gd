@@ -119,6 +119,39 @@ func reroll_choices(level: int, current: Array[SpellData]) -> Array[SpellData]:
 		picks.append_array(_random_pick(rest, CHOICE_COUNT - picks.size()))
 	return picks
 
+# --- Évolutions du rang 5 (SpellEvolutions) ---
+
+## Sort équipé arrivé au rang d'évolution sans évolution choisie (null sinon).
+func spell_needing_evolution() -> SpellData:
+	for spell in active_spells:
+		if spell != null and spell.level >= SpellEvolutions.RANK and spell.evolution == &"" \
+				and not SpellEvolutions.options(spell.id).is_empty():
+			return spell
+	return null
+
+## Choix de l'évolution d'un sort équipé (définitif). Hors hôte : appliqué ici puis
+## demandé à l'hôte, qui fait foi (comme les autres choix du grimoire).
+func apply_evolution(spell_id: StringName, evo_id: StringName) -> void:
+	for spell in active_spells:
+		if spell != null and spell.id == spell_id and spell.evolution == &"":
+			spell.evolution = evo_id
+			EventBus.spells_changed.emit(player_id)
+			if not Network.is_simulation_authority():
+				_net_request_evolution.rpc_id(1, spell_id, evo_id)
+			return
+
+@rpc("any_peer", "reliable")
+func _net_request_evolution(spell_id: StringName, evo_id: StringName) -> void:
+	if Network.is_simulation_authority() and Network.sender_controls(player_id):
+		apply_evolution(spell_id, evo_id)
+
+## Ce joueur a-t-il ce sort équipé avec cette évolution ?
+func has_evolution(spell_id: StringName, evo_id: StringName) -> bool:
+	for spell in active_spells:
+		if spell != null and spell.id == spell_id and spell.evolution == evo_id:
+			return true
+	return false
+
 func apply_choice(level: int, spell: SpellData) -> void:
 	_do_apply_choice(level, spell)
 	EventBus.spells_changed.emit(player_id)
@@ -135,11 +168,11 @@ func _net_request_choice(level: int, spell_id: StringName) -> void:
 
 # --- Réseau : état du grimoire (hôte → autres PC, via PlayerState) ---
 
-## {"families": [...], "active": [[id, rang] ou null ×4], "ulti": [id, rang] ou null}
+## {"families": [...], "active": [[id, rang, évolution] ou null ×4], "ulti": [id, rang] ou null}
 func net_export() -> Dictionary:
 	var active: Array = []
 	for s in active_spells:
-		active.append([s.id, s.level] if s != null else null)
+		active.append([s.id, s.level, s.evolution] if s != null else null)
 	return {
 		"families": Array(chosen_families),
 		"active": active,
@@ -169,9 +202,14 @@ func net_import(data: Dictionary) -> void:
 			changed = true
 			if active_spells[i] != null:
 				EventBus.spell_equipped.emit(player_id, i, active_spells[i])
-		elif current.level != int(entry[1]):
-			current.level = int(entry[1])
-			changed = true
+		else:
+			if current.level != int(entry[1]):
+				current.level = int(entry[1])
+				changed = true
+			var evo := StringName(entry[2]) if entry.size() > 2 else &""
+			if current.evolution != evo:
+				current.evolution = evo
+				changed = true
 	var ulti = data["ulti"]
 	if ulti == null:
 		if ulti_spell != null:
@@ -193,6 +231,8 @@ func _net_spell(entry: Array) -> SpellData:
 		return null
 	var copy: SpellData = base.duplicate()
 	copy.level = int(entry[1])
+	if entry.size() > 2:
+		copy.evolution = StringName(entry[2])
 	return copy
 
 func _do_apply_choice(level: int, spell: SpellData) -> void:

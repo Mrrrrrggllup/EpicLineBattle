@@ -59,6 +59,8 @@ var attack_range: float = 150.0
 var tick_interval: float = 1.0
 var tower_color: Color = Color(0.8, 0.8, 0.8)
 var visual_scale: float = 1.0  # taille du dessin (Mortier = tour géante)
+## Maître bâtisseur, évolution Réparations : part des PV max regagnée par seconde (hôte)
+var regen_ratio: float = 0.0
 ## func(tower: Tower, targets: Array[Node2D]) -> void — appelée à chaque tick
 var on_tick: Callable
 
@@ -131,6 +133,9 @@ func _process(delta: float) -> void:
 	if _time_left <= 0.0:
 		remove()
 		return
+	if regen_ratio > 0.0 and health < max_health:
+		health = minf(health + max_health * regen_ratio * delta, max_health)
+		_health_bar.set_ratio(health / max_health)
 	queue_redraw()
 
 ## Bastion : vitesse d'action ×speed_mult, portée ×(1 + range_bonus), invulnérable,

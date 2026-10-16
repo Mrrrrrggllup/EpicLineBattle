@@ -1106,10 +1106,14 @@ T3 atteint avant la fin) ; difficulté jugée bonne.
         manette), seulement quand le tirage est aléatoire ; évite les sorts déjà proposés.
       - File d'attente au Nexus : les monstres envoyés se bloquaient entre eux → ils se
         traversent comme les neutres, apparition étalée en hauteur.
-- [ ] **Évolution des sorts mono-cible au rang 5** (à concevoir) : effet de zone en plus
-      (Boule de feu qui éclate en petites boules sur ~5 monstres autour, Exécution qui
-      touche les monstres proches quand elle tue) — piste : un **choix d'évolution** au
-      rang 5 pour tous les sorts.
+- [x] *(fait, à valider, 2026-10-16)* **Évolutions au rang 5** (SPELLBOOK.md « Évolutions ») :
+      les 19 sorts actifs et passifs (pas les ultis) proposent **2 évolutions** au rang 5,
+      choix définitif sur un écran dédié (avant le level up suivant, que le rang vienne
+      d'une carte ou d'un « + »). 38 évolutions ; celles des passifs d'équipe profitent à
+      toute l'équipe. Grimoire et infobulles les affichent ; console : `evo <1-4> <a|b>`.
+      Test automatique : les 38 lancées en jeu sans erreur, effets mesurés (brûlure,
+      paralysie, garnison, architecte, intérêts, rempart, surcharge…). À surveiller :
+      **Blizzard** (Tour de givre), Slow Field + Glaciation (rayon ~270 au rang 5).
 - [x] *(fait, à valider, 2026-10-16)* **Moine** (4e archétype, soutien à distance, STATS.md) :
       boules magiques violettes ; ×1.15 sur les sorts Assist et Fortify, y compris les
       passifs d'équipe (chaque copie × bonus de celui qui l'a équipée) et les ultis

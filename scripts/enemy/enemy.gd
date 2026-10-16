@@ -20,7 +20,11 @@ func _ready() -> void:
 func _on_death(_attacker_player_id: int) -> void:
 	var team := GameManager.team(team_id)
 	var reward_mult := team.get_kill_reward_multiplier()
-	var gold := roundi(gold_reward * reward_mult)
+	# Pillage (Tour de brèche, rang 5) : tué dans sa zone → plus d'or
+	var gold := roundi(gold_reward * reward_mult * (1.0 + status_manager.get_status_value(&"plunder")))
+	# Prime (Ruée vers l'Or, rang 5, toute l'équipe) : +N or par neutre tué
+	if team.has_team_evolution(&"assist_gold_rush", &"gold_bounty"):
+		gold += int(SpellEvolutions.def_param(&"gold_bounty", "gold"))
 	var xp := xp_reward * reward_mult
 	for hero in get_tree().get_nodes_in_group("heroes_team_%d" % team_id):
 		if not hero.is_dead and hero.global_position.distance_to(global_position) <= XP_SHARE_RADIUS:

@@ -12,3 +12,5 @@ class_name SpellData
 @export var is_ulti: bool = false
 @export var cast_range: float = 0.0
 @export var modifiers: Array[SpellModifier] = []
+## Évolution choisie au rang 5 (SpellEvolutions, docs/SPELLBOOK.md) ; vide = aucune.
+@export var evolution: StringName = &""

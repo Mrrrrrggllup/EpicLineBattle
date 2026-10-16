@@ -683,6 +683,16 @@ verticalement ; chaque joueur peut regarder la ligne adverse.
     partie (`REROLLS_PER_MATCH`, remise à zéro par `reset()`), seulement pour un tirage
     aléatoire ; bouton dans `LevelUpScreen`. `Grimoire.rank_changes(spell, de, à)` donne
     les lignes « avant → après » (cartes d'amélioration, infobulle de la SpellBar).
+  - **Évolutions du rang 5** : `SpellEvolutions` (`scripts/core/spell_evolutions.gd`,
+    données = SPELLBOOK.md) ; choix rangé dans `SpellData.evolution`. Valeurs (`mult` /
+    `add`) appliquées par `get_value()` après le rang ; effets (`params`) lus dans le code
+    du sort (`param`, `scaled`, `has`). `SpellBook.spell_needing_evolution()` →
+    `PlayerView._show_next_level_up()` ouvre `LevelUpScreen.show_evolutions()` en
+    priorité ; `SpellBook.apply_evolution()` (RPC vers l'hôte) ; `net_export` des sorts =
+    [id, rang, évolution]. Passifs d'équipe : `TeamState.has_team_evolution()`.
+    Statuts ajoutés : `burn` (Brûlure, `BaseUnit._tick_burn`), `plunder` (Pillage,
+    `Enemy._on_death`) ; tours : `Tower.regen_ratio` (Réparations), plusieurs tours par
+    type (`Hero._towers[spell_id]` = liste).
   - Roue d'envoi : encart du monstre sélectionné (`RadialWheel._info`,
     `Grimoire.monster_note`, `MonsterRoster.get_stat_mult`).
     Rétrocompatible : `hero = null` → comportement identique à avant.

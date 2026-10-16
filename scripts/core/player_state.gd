@@ -227,7 +227,15 @@ func _on_spells_changed(changed_pid: int) -> void:
 
 func _on_passive_income() -> void:
 	if Network.is_simulation_authority():  # en ligne : l'or vient de l'hôte
-		add_gold(get_income_per_tick())
+		add_gold(get_income_per_tick() + _interest())
+
+## Intérêts (Ruée vers l'Or, rang 5, toute l'équipe) : part de l'or possédé, plafonnée.
+func _interest() -> int:
+	var team := GameManager.team_of(player_id)
+	if team == null or not team.has_team_evolution(&"assist_gold_rush", &"gold_interest"):
+		return 0
+	return mini(floori(gold * SpellEvolutions.def_param(&"gold_interest", "rate")),
+		int(SpellEvolutions.def_param(&"gold_interest", "cap")))
 
 # --- Réseau : état du joueur (hôte → autres PC) ---
 

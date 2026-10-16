@@ -86,6 +86,11 @@ const HERO_STATUS_IDS: Array[StringName] = [&"slow", &"silence", &"shield", &"da
 var _shield_accumulated: float = 0.0
 var _shield_timer: Timer = null
 var _retribution_radius: float = 0.0
+var _retribution_stun: float = 0.0  # évolution Nova : étourdissement de l'explosion
+# Évolutions (rang 5) liées au temps
+var _taunt_spell: SpellData = null  # Riposte / Rempart actifs jusqu'à _taunt_until (ms)
+var _taunt_until: int = 0
+var _charge_second_until: int = 0  # Élan : 2e charge possible jusqu'à (ms), 0 = non
 var _attack_shape: CircleShape2D
 var _stun_label: Label
 var _frost_hit_count: int = 0
@@ -735,6 +740,7 @@ func _find_nearest_in_range(range: float) -> Node2D:
 
 func _cast_slow_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var slow_pct := SpellLibrary.get_value(spell, "slow_percent", -1, self)
+	var swamp := SpellEvolutions.param(spell, "vulnerability")  # évolution Marécage
 	var pid := player_id
 	ZoneFactory.spawn_persistent_zone(
 		get_parent(), cast_pos,
@@ -747,6 +753,8 @@ func _cast_slow_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> v
 		&"frost",
 		func(body: Node) -> void:
 			body.status_manager.apply_status(&"slow", 0.6, slow_pct, pid)
+			if swamp > 0.0:
+				body.status_manager.apply_status(&"vulnerable", 0.6, swamp, pid)
 	)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -764,12 +772,24 @@ func _cast_execute(spell: SpellData, slot_index: int) -> void:
 		if unit.health / unit.max_health < threshold:
 			dmg *= multiplier
 	NetFx.flash(target, Color(2.0, 0.1, 0.1, 1.0), 0.2)
-	_fx(&"skull_smoke", target.global_position + Vector2(0.0, -12.0), 2.0)
+	var target_pos := target.global_position
+	_fx(&"skull_smoke", target_pos + Vector2(0.0, -12.0), 2.0)
 	target.take_damage(dmg, player_id)
+	var killed := not is_instance_valid(target) or float(target.get("health")) <= 0.0
+	if killed and SpellEvolutions.has(spell, &"execute_harvest"):
+		var radius := SpellEvolutions.param(spell, "radius")
+		for body in get_lane_hostiles():
+			if body != target and target_pos.distance_to(body.global_position) <= radius:
+				body.take_damage(dmg * SpellEvolutions.param(spell, "ratio"), player_id)
+		_spawn_nova_fx(target_pos, radius, Color(0.9, 0.15, 0.15))
+	if killed and SpellEvolutions.has(spell, &"execute_chain"):
+		_start_cooldown(slot_index, SpellEvolutions.param(spell, "cooldown"))
+		return
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_fire_pit(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var dmg := SpellLibrary.get_value(spell, "damage_per_tick", -1, self)
+	var burn := SpellEvolutions.param(spell, "duration")  # évolution Brûlure
 	var pid := player_id
 	ZoneFactory.spawn_persistent_zone(
 		get_parent(), cast_pos,
@@ -782,6 +802,10 @@ func _cast_fire_pit(spell: SpellData, slot_index: int, cast_pos: Vector2) -> voi
 		&"fire",
 		func(body: Node) -> void:
 			body.take_damage(dmg, pid)
+			if burn > 0.0 and is_instance_valid(body):
+				# Brûle encore `burn` s après le dernier tick du puits (BaseUnit._tick_burn)
+				body.set_meta(&"fire_pit_hit", Time.get_ticks_msec())
+				body.status_manager.apply_status(&"burn", burn + 1.0, dmg, pid)
 	)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -800,6 +824,10 @@ func _cast_fireball(spell: SpellData, slot_index: int) -> void:
 	if fireball:
 		fireball.damage = SpellLibrary.get_value(spell, "damage", -1, self) + attack_damage * 0.3
 		fireball.max_health_ratio = SpellLibrary.get_value(spell, "target_max_health_ratio")
+		fireball.burst_count = int(SpellEvolutions.param(spell, "count"))
+		fireball.burst_ratio = SpellEvolutions.param(spell, "ratio")
+		fireball.burst_radius = SpellEvolutions.param(spell, "radius")
+		fireball.pierce = int(SpellEvolutions.param(spell, "pierce", 1.0))
 		fireball.caster_player_id = player_id
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -828,6 +856,7 @@ func take_damage(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	amount = maxf(amount * (1.0 - armor), 0.0)
+	amount = _apply_defensive_evolutions(amount)
 	GameManager.player(player_id).stats.record_damage_taken(amount)
 	# Ange Gardien : les PV ne descendent pas sous 1 tant que le statut est actif
 	var min_health := 1.0 if status_manager.has_status(&"guardian_angel") else 0.0
@@ -839,6 +868,50 @@ func take_damage(amount: float) -> void:
 	hero_took_damage.emit()
 	if health <= 0.0:
 		_die()
+
+## Évolutions défensives (rang 5) : Rempart / Riposte (Taunt actif), Dos au mur /
+## Épines (Peau de fer). Renvoie les dégâts réellement subis.
+func _apply_defensive_evolutions(amount: float) -> float:
+	if _taunt_spell != null and Time.get_ticks_msec() < _taunt_until:
+		amount *= 1.0 - SpellEvolutions.param(_taunt_spell, "reduction")
+		var riposte := SpellEvolutions.param(_taunt_spell, "reflect")
+		if riposte > 0.0:
+			_reflect_damage(amount * riposte, float(_taunt_spell.base_values["radius"]))
+	var skin := _equipped_spell(&"tank_iron_skin")
+	if skin != null:
+		var threshold := SpellEvolutions.param(skin, "threshold")
+		if threshold > 0.0 and health / max_health < threshold:
+			amount *= 1.0 - SpellLibrary.get_value(skin, "damage_reduction")
+		var thorns := SpellEvolutions.param(skin, "reflect")
+		if thorns > 0.0:
+			_reflect_damage(amount * thorns, SpellEvolutions.param(skin, "radius"))
+	return amount
+
+## Renvoie des dégâts au monstre le plus proche (Riposte, Épines).
+func _reflect_damage(amount: float, max_dist: float) -> void:
+	if amount <= 0.0:
+		return
+	var target := _nearest_hostile(global_position, max_dist)
+	if target != null:
+		target.take_damage(amount, player_id)
+
+## Monstre de la ligne le plus proche de `pos` dans `max_dist` (null sinon).
+func _nearest_hostile(pos: Vector2, max_dist: float) -> Node2D:
+	var best: Node2D = null
+	var best_dist := max_dist
+	for body in get_lane_hostiles():
+		var d := pos.distance_to(body.global_position)
+		if d <= best_dist:
+			best_dist = d
+			best = body
+	return best
+
+## Sort équipé par ce joueur (null sinon) — évolutions des passifs.
+func _equipped_spell(spell_id: StringName) -> SpellData:
+	for spell in GameManager.player(player_id).spell_book.active_spells:
+		if spell != null and spell.id == spell_id:
+			return spell
+	return null
 
 ## Teinte de statut sur self_modulate : modulate reste libre pour les flashs (coup reçu,
 ## soin…), qui sinon étaient effacés à l'image suivante. HeroVisual combine les deux.
@@ -969,16 +1042,24 @@ func _on_auto_attack_landed(hit_pos: Vector2) -> void:
 		_frost_hit_count = 0
 		return
 	_frost_hit_count += 1
-	if _frost_hit_count < int(frost.base_values["hits_required"]):
+	var hits_required := int(frost.base_values["hits_required"])
+	if team.has_team_evolution(&"assist_frost_strikes", &"frost_rhythm"):
+		hits_required += int(SpellEvolutions.options(&"assist_frost_strikes")[1]["add"]["hits_required"])
+	if _frost_hit_count < maxi(hits_required, 1):
 		return
 	_frost_hit_count = 0
 	var cap: float = frost.base_values["slow_cap"]
 	var slow_pct := minf(team.get_stacked_passive_value(&"assist_frost_strikes", "slow_percent"), cap)
 	var duration := SpellLibrary.get_value(frost, "slow_duration")
 	var radius := SpellLibrary.get_value(frost, "radius")
+	var freeze := SpellEvolutions.def_param(&"frost_freeze", "stun") \
+		if team.has_team_evolution(&"assist_frost_strikes", &"frost_freeze") else 0.0
 	for body in get_lane_hostiles():
 		if hit_pos.distance_to(body.global_position) <= radius:
+			var was_slowed: bool = body.status_manager.has_status(&"slow")
 			body.status_manager.apply_status(&"slow", duration, slow_pct, player_id)
+			if freeze > 0.0 and was_slowed:  # évolution Gel
+				body.status_manager.apply_status(&"stun", freeze, 1.0, player_id)
 	_spawn_nova_fx(hit_pos, radius, Color(0.5, 0.8, 1.0))
 	_fx(&"impact_frost", hit_pos, radius / 22.0)
 	_fx(&"frost_sparkle", hit_pos, 1.6)  # au sol (SpriteFx.GROUND)
@@ -1048,19 +1129,32 @@ func _on_respawn_timer_timeout() -> void:
 
 func _cast_stun_field(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var stun_dur := SpellLibrary.get_value(spell, "stun_duration", -1, self)
+	var radius: float = spell.base_values["radius"]
 	var pid := player_id
+	# Prison : la zone reste et étourdit chaque monstre qui y entre, une fois
+	var prison := SpellEvolutions.param(spell, "duration")
+	var stunned: Array = []
 	ZoneFactory.spawn_persistent_zone(
 		get_parent(), cast_pos,
-		spell.base_values["radius"],
-		0.1,
-		0.05,
+		radius,
+		prison if prison > 0.0 else 0.1,
+		0.1 if prison > 0.0 else 0.05,
 		[&"enemies", &"player_units"],
 		player_id,
 		Color(0.6, 0.2, 1.0, 0.4),
 		&"",  # zone instantanée : éclair joué au lancement
 		func(body: Node) -> void:
+			if body in stunned:
+				return
+			stunned.append(body)
 			body.status_manager.apply_status(&"stun", stun_dur, 1.0, pid)
 	)
+	# Onde de choc : dégâts à l'impact
+	var shock := SpellEvolutions.scaled(spell, "damage", self)
+	if shock > 0.0:
+		for body in get_lane_hostiles():
+			if cast_pos.distance_to(body.global_position) <= radius:
+				body.take_damage(shock + attack_damage * 0.3, player_id)
 	_fx(&"lightning_strike", cast_pos, float(spell.base_values["radius"]) / 22.0)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
@@ -1098,12 +1192,35 @@ func _cast_charge(spell: SpellData, slot_index: int) -> void:
 	tween.tween_callback(func() -> void:
 		armor = prev_armor
 		_fx(&"smoke", target_pos, 2.5)
+		var crash := SpellEvolutions.param(spell, "stun")  # évolution Fracas
 		for body in get_lane_hostiles():
 			if target_pos.distance_to(body.global_position) <= radius:
 				body.take_damage(dmg, player_id)
 				body.apply_knockback(charge_dir, kbf)
+				if crash > 0.0 and is_instance_valid(body):
+					body.status_manager.apply_status(&"stun", crash, 1.0, player_id)
 	)
-	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
+	_charge_cooldown(spell, slot_index)
+
+## Recharge de la Charge. Élan (rang 5) : une 2e charge possible pendant `window` s,
+## la vraie recharge part après la 2e charge ou à la fin de la fenêtre.
+func _charge_cooldown(spell: SpellData, slot_index: int) -> void:
+	var cooldown := SpellLibrary.get_value(spell, "cooldown")
+	var window := SpellEvolutions.param(spell, "window")
+	if window <= 0.0:
+		_start_cooldown(slot_index, cooldown)
+		return
+	if _charge_second_until > 0 and Time.get_ticks_msec() < _charge_second_until:
+		_charge_second_until = 0  # 2e charge : recharge complète
+		_start_cooldown(slot_index, cooldown)
+		return
+	_charge_second_until = Time.get_ticks_msec() + int(window * 1000.0)
+	_start_cooldown(slot_index, 0.3)
+	get_tree().create_timer(window).timeout.connect(func() -> void:
+		if _charge_second_until > 0 and Time.get_ticks_msec() >= _charge_second_until:
+			_charge_second_until = 0  # fenêtre passée sans 2e charge
+			_start_cooldown(slot_index, cooldown)
+	)
 
 ## Ruée (Charge) chez tous les PC : traînée visuelle partout ; seul le PC qui a
 ## l'autorité sur la position (le propriétaire) déplace le héros.
@@ -1135,12 +1252,27 @@ func _cast_taunt(spell: SpellData, slot_index: int) -> void:
 		if global_position.distance_to(body.global_position) <= radius:
 			body.status_manager.apply_status(&"taunt", duration, 1.0, player_id)
 			body.status_manager.apply_status(&"attack_debuff", duration, debuff, player_id)
+	_taunt_spell = spell
+	_taunt_until = Time.get_ticks_msec() + int(duration * 1000.0)
 	NetFx.flash(visual, Color(1.5, 1.2, 0.3, 1.0), 0.4)
 	NetFx.sprite_on(self, &"alert", Vector2(0.0, -106.0), 1.5)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_flash_heal(spell: SpellData, slot_index: int) -> void:
-	_heal(SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05)
+	var heal := SpellLibrary.get_value(spell, "heal_amount", -1, self) + max_health * 0.05
+	_heal(heal)
+	if SpellEvolutions.has(spell, &"flash_lingering"):
+		# Rémanence : soin en plus, réparti sur `duration` s (une fois par seconde)
+		var ticks := maxi(1, int(SpellEvolutions.param(spell, "duration")))
+		var per_tick := heal * SpellEvolutions.param(spell, "ratio") / ticks
+		for i in ticks:
+			get_tree().create_timer(float(i + 1)).timeout.connect(_heal.bind(per_tick))
+	if SpellEvolutions.has(spell, &"flash_share"):
+		var share_radius := SpellEvolutions.param(spell, "radius")
+		for ally in get_tree().get_nodes_in_group("heroes_team_" + str(team_id)):
+			if ally != self and not ally.is_dead and global_position.distance_to(ally.global_position) <= share_radius:
+				ally._heal(heal * SpellEvolutions.param(spell, "ratio"), player_id)
+				NetFx.flash(ally.visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
 	_fx_on(&"heal", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
@@ -1151,10 +1283,13 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 	var heal_per_tick := SpellLibrary.get_value(spell, "heal_per_tick", -1, self)
 	var pid := player_id
 	var ally_ids: Array[int] = GameManager.team_of(player_id).player_ids
+	var radius: float = spell.base_values["radius"]
+	var duration := SpellLibrary.get_value(spell, "duration")
+	var blessing := SpellEvolutions.param(spell, "attack_speed")  # évolution Bénédiction
 	ZoneFactory.spawn_persistent_zone(
 		get_parent(), cast_pos,
-		spell.base_values["radius"],
-		SpellLibrary.get_value(spell, "duration"),
+		radius,
+		duration,
 		1.0,
 		[&"hero"],
 		player_id,
@@ -1163,7 +1298,17 @@ func _cast_sanctuary(spell: SpellData, slot_index: int, cast_pos: Vector2) -> vo
 		func(body: Node) -> void:
 			if body.get("player_id") in ally_ids:
 				body._heal(heal_per_tick + body.max_health * 0.05, pid)
+				if blessing > 0.0:
+					body.status_manager.apply_status(&"attack_speed_buff", 1.1, blessing, pid)
 	)
+	# Consécration : les monstres dans la zone subissent plus de dégâts (zone invisible,
+	# le sanctuaire est déjà dessiné)
+	var consecration := SpellEvolutions.param(spell, "vulnerability")
+	if consecration > 0.0:
+		ZoneFactory.spawn_persistent_zone(get_parent(), cast_pos, radius, duration, 0.5,
+			[&"enemies", &"player_units"], player_id, Color(1.0, 1.0, 0.6, 0.0), &"",
+			func(body: Node) -> void:
+				body.status_manager.apply_status(&"vulnerable", 0.6, consecration, pid))
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
 
 func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
@@ -1185,7 +1330,13 @@ func _cast_life_drain(spell: SpellData, slot_index: int) -> void:
 	for body in targets:
 		NetFx.flash(body, Color(0.8, 0.2, 1.0, 1.0), 0.3)
 		body.take_damage(dmg_per, player_id)
-	_heal(SpellLibrary.get_value(spell, "heal_per_target", -1, self) * targets.size() + max_health * 0.05)
+	var heal := SpellLibrary.get_value(spell, "heal_per_target", -1, self) * targets.size() + max_health * 0.05
+	var missing := max_health - health
+	_heal(heal)
+	# Surplus : le soin au-delà des PV max devient un bouclier
+	var surplus_duration := SpellEvolutions.param(spell, "shield_duration")
+	if surplus_duration > 0.0 and heal > missing:
+		status_manager.apply_status(&"shield", surplus_duration, heal - missing, player_id)
 	NetFx.flash(visual, Color(0.3, 1.0, 0.3, 1.0), 0.3)
 	_fx_on(&"absorb", 1.4)
 	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
@@ -1200,6 +1351,7 @@ func _cast_retribution_shield(spell: SpellData, slot_index: int) -> void:
 		_trigger_retribution_explosion()
 	var shield_val := SpellLibrary.get_value(spell, "shield_amount", -1, self)
 	_retribution_radius = spell.base_values["explosion_radius"]
+	_retribution_stun = SpellEvolutions.param(spell, "stun")
 	_shield_accumulated = 0.0
 	status_manager.apply_status(&"shield", 4.0, shield_val, player_id)
 	_fx_on(&"shield_electric", 0.4)
@@ -1230,6 +1382,8 @@ func _trigger_retribution_explosion() -> void:
 		var dmg_per := _shield_accumulated / targets.size()
 		for body in targets:
 			body.take_damage(dmg_per, player_id)
+			if _retribution_stun > 0.0 and is_instance_valid(body):  # évolution Nova
+				body.status_manager.apply_status(&"stun", _retribution_stun, 1.0, player_id)
 	_spawn_nova_fx(global_position, _retribution_radius, Color(1.0, 0.9, 0.2))
 	_fx(&"explosion", global_position, _retribution_radius / 20.0)
 	_shield_accumulated = 0.0
@@ -1522,26 +1676,25 @@ func _cast_gold_fever(spell: SpellData, slot_index: int) -> void:
 
 func _cast_archer_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var dmg := SpellLibrary.get_value(spell, "damage", -1, self)
+	var shots := int(SpellEvolutions.param(spell, "targets", 1.0))
 	var pid := player_id
 	_place_tower(spell, slot_index, cast_pos, Color(0.9, 0.75, 0.3),
 		SpellLibrary.get_value(spell, "attack_interval"),
 		func(tower: Tower, targets: Array[Node2D]) -> void:
-			var nearest: Node2D = null
-			var nearest_dist := INF
-			for t in targets:
-				var d := tower.global_position.distance_to(t.global_position)
-				if d < nearest_dist:
-					nearest_dist = d
-					nearest = t
-			if nearest == null:
-				return
-			tower.spawn_shot_fx(nearest.global_position)
-			nearest.take_damage(dmg, pid)
+			# Les plus proches d'abord ; Salve (rang 5) : plusieurs cibles par tir
+			var sorted := targets.duplicate()
+			sorted.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+				return tower.global_position.distance_squared_to(a.global_position) \
+					< tower.global_position.distance_squared_to(b.global_position))
+			for t in sorted.slice(0, shots):
+				tower.spawn_shot_fx(t.global_position)
+				t.take_damage(dmg, pid)
 	)
 
 func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var slow_pct := SpellLibrary.get_value(spell, "slow_percent", -1, self)
 	var slow_dur := SpellLibrary.get_value(spell, "slow_duration", -1, self)
+	var pulse_damage := SpellEvolutions.scaled(spell, "pulse_damage", self)  # Blizzard
 	var pid := player_id
 	_place_tower(spell, slot_index, cast_pos, Color(0.5, 0.8, 1.0),
 		SpellLibrary.get_value(spell, "pulse_interval"),
@@ -1551,6 +1704,8 @@ func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> 
 			for i in targets.size():
 				var t := targets[i]
 				t.status_manager.apply_status(&"slow", slow_dur, slow_pct, pid)
+				if pulse_damage > 0.0:
+					t.take_damage(pulse_damage, pid)
 				if i < 4:  # gerbe de givre sous les premières cibles (lisible sans surcharger)
 					_fx(&"frost_sparkle", t.global_position + Vector2(0.0, 8.0), 1.2)
 			_spawn_nova_fx(tower.global_position, tower.attack_range, Color(0.5, 0.8, 1.0))
@@ -1559,21 +1714,26 @@ func _cast_frost_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> 
 
 func _cast_breach_tower(spell: SpellData, slot_index: int, cast_pos: Vector2) -> void:
 	var vuln := SpellLibrary.get_value(spell, "vulnerability", -1, self)
+	var plunder := SpellEvolutions.param(spell, "gold_bonus")  # évolution Pillage
 	var pid := player_id
 	# Tick 0.5s, statut 0.6s : "vulnerable" tant que l'ennemi reste dans la zone
 	_place_tower(spell, slot_index, cast_pos, Color(0.8, 0.3, 0.9), 0.5,
 		func(_tower: Tower, targets: Array[Node2D]) -> void:
 			for t in targets:
 				t.status_manager.apply_status(&"vulnerable", 0.6, vuln, pid)
+				if plunder > 0.0:  # or bonus si le monstre meurt dans la zone (Enemy)
+					t.status_manager.apply_status(&"plunder", 0.6, plunder, pid)
 	)
 
 ## Pose une tour. 1 tour par type : l'ancienne du même type est retirée.
 ## Maître Bâtisseur (passif personnel) : +PV et +durée.
 func _place_tower(spell: SpellData, slot_index: int, cast_pos: Vector2, color: Color,
 		tick_interval: float, on_tick: Callable, visual_scale: float = 1.0) -> void:
-	var old = _towers.get(spell.id)  # non typé : peut être une instance libérée
-	if is_instance_valid(old):
-		old.remove()
+	# 1 tour par type (Garnison, rang 5 : 2) : la plus ancienne en trop est retirée
+	var placed: Array = _towers.get(spell.id, []).filter(func(t) -> bool: return is_instance_valid(t))
+	var max_towers := int(SpellEvolutions.param(spell, "max_towers", 1.0))
+	while placed.size() >= max_towers:
+		placed.pop_front().remove()
 	var bonus := _master_builder_bonus()
 	# Apparition répliquée (TeamLine) ; le comportement n'est branché que chez l'hôte
 	var tower: Tower = get_parent().spawn_unit({
@@ -1586,8 +1746,13 @@ func _place_tower(spell: SpellData, slot_index: int, cast_pos: Vector2, color: C
 	if tower == null:
 		return
 	tower.on_tick = on_tick
-	_towers[spell.id] = tower
-	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown"))
+	placed.append(tower)
+	_towers[spell.id] = placed
+	# Maître bâtisseur (rang 5) : Réparations (régénération) / Architecte (recharge)
+	var builder := _equipped_spell(&"fortify_master_builder")
+	tower.regen_ratio = SpellEvolutions.param(builder, "regen") if builder else 0.0
+	var cooldown_mult := SpellEvolutions.param(builder, "cooldown_mult", 1.0) if builder else 1.0
+	_start_cooldown(slot_index, SpellLibrary.get_value(spell, "cooldown") * cooldown_mult)
 
 # --- Ultis Fortify ---
 

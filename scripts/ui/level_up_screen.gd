@@ -3,8 +3,12 @@ extends CanvasLayer
 ## Choix d'un sort au level up (habillage Kenney, cartes construites en code) : icône,
 ## nom à la couleur de sa famille + liseré, rang, description dans un encart.
 ## Souris : clic sur une carte. Manette : croix ← / →, A pour choisir.
+## Sert aussi au choix de l'évolution d'un sort au rang 5 (show_evolutions).
 
 signal spell_chosen(level: int, spell: SpellData)
+signal evolution_chosen(spell_id: StringName, evo_id: StringName)
+
+const EVOLUTION_COLOR := Color(1.0, 0.78, 0.3)
 
 const CARD_COUNT: int = 4
 const GRIMOIRE = preload("res://scripts/ui/grimoire.gd")
@@ -37,6 +41,9 @@ var _style_hover: StyleBoxTexture
 var _style_highlight: StyleBoxTexture
 var _gains_label: Label  # gains de stats du héros à ce niveau, sous le titre
 var _reroll_button: Button  # relance du tirage (SpellBook.REROLLS_PER_MATCH par partie)
+## Choix d'évolution en cours (null = level up normal) et ses deux options
+var _evolution_spell: SpellData = null
+var _evolution_options: Array = []
 
 func _ready() -> void:
 	visible = false
@@ -157,6 +164,7 @@ func _ignore_mouse(node: Node) -> void:
 		_ignore_mouse(child)
 
 func show_choices(level: int, choices: Array[SpellData]) -> void:
+	_evolution_spell = null
 	current_level = level
 	current_choices = choices
 	title_label.text = "Ultime débloqué  ·  Niveau %d" % level if spell_book.is_ulti_level(level) \
@@ -174,6 +182,42 @@ func show_choices(level: int, choices: Array[SpellData]) -> void:
 			visible_cards.append(_cards[i])
 		else:
 			_cards[i].visible = false
+	_open(visible_cards)
+
+## Évolution du rang 5 : deux cartes, choix définitif (SpellEvolutions).
+func show_evolutions(spell: SpellData) -> void:
+	_evolution_spell = spell
+	_evolution_options = SpellEvolutions.options(spell.id)
+	current_choices = []
+	title_label.text = "Évolution : %s" % spell.name
+	_reroll_button.visible = false
+	_gains_label.text = "Rang %d atteint ! Choisis son évolution (définitif)." % spell.level
+	_gains_label.visible = true
+	var visible_cards: Array = []
+	for i in _cards.size():
+		if i < _evolution_options.size():
+			_cards[i].visible = true
+			_fill_evolution_card(i, spell, _evolution_options[i])
+			visible_cards.append(_cards[i])
+		else:
+			_cards[i].visible = false
+	_open(visible_cards)
+
+func _fill_evolution_card(i: int, spell: SpellData, evo: Dictionary) -> void:
+	var parts := _card_parts[i]
+	var color: Color = SpellLibrary.FAMILY_COLORS.get(spell.family, MenuTheme.TEXT_COLOR)
+	(parts["icon"] as TextureRect).texture = SpellLibrary.get_icon(spell)
+	var name_lbl := parts["name"] as Label
+	name_lbl.text = evo["name"]
+	name_lbl.add_theme_color_override("font_color", EVOLUTION_COLOR)
+	name_lbl.add_theme_color_override("font_outline_color", color.darkened(0.7))
+	(parts["bar"] as ColorRect).color = EVOLUTION_COLOR
+	(parts["rank"] as Label).text = "Évolution · %s" % spell.name
+	(parts["desc"] as Label).text = evo["desc"]
+	(parts["changes"] as Label).visible = false
+
+## Affiche l'écran (choix de sort ou d'évolution) : pause en solo, manette prête.
+func _open(visible_cards: Array) -> void:
 	vbox.visible = true
 	hide_button.text = "[ Masquer ]"
 	visible = true
@@ -202,6 +246,8 @@ func _fill_card(i: int, spell: SpellData) -> void:
 	var changes := parts["changes"] as Label
 	if equipped != null:
 		rank.text = "Amélioration : rang %d → %d" % [equipped.level, equipped.level + 1]
+		if equipped.level + 1 == SpellEvolutions.RANK and not SpellEvolutions.options(equipped.id).is_empty():
+			rank.text += "  ·  Évolution !"
 		desc.text = SpellLibrary.format_description(equipped, equipped.level + 1)
 		changes.text = "\n".join(GRIMOIRE.rank_changes(equipped, equipped.level, equipped.level + 1))
 	else:
@@ -271,6 +317,17 @@ func _on_hide_button_pressed() -> void:
 	hide_button.text = "[ Choix ]" if not vbox.visible else "[ Masquer ]"
 
 func _on_card_pressed(index: int) -> void:
+	if _evolution_spell != null:
+		if index < 0 or index >= _evolution_options.size():
+			return
+		var spell_id := _evolution_spell.id
+		_evolution_spell = null
+		_gamepad_cards.clear()
+		visible = false
+		if pause_game:
+			get_tree().paused = false
+		evolution_chosen.emit(spell_id, _evolution_options[index]["id"])
+		return
 	if index < 0 or index >= current_choices.size():
 		return
 	var spell := current_choices[index]

@@ -377,6 +377,71 @@ Règles communes des tours :
 
 ---
 
+## Évolutions (rang 5)
+
+Décidé le 2026-10-16 (retours de test : sorts mono-cible frustrants en fin de partie,
+passifs peu amusants). Quand un sort (actif ou passif, **pas les ultis**) atteint le
+**rang 5**, un écran propose **2 évolutions** ; le choix est définitif et s'ajoute au sort
+(il garde ses valeurs et son scaling). Données : `scripts/core/spell_evolutions.gd`
+(`SpellEvolutions.DATA`, à tenir à jour avec ce tableau), choix enregistré dans
+`SpellData.evolution` et synchronisé en ligne avec le grimoire.
+
+- **Valeurs** (`mult` / `add`) : appliquées par `SpellLibrary.get_value()` après le rang
+  (et avant le bonus de famille), y compris sur les clés fixes.
+- **Effets** (`params`) : codés dans le sort. Les valeurs « dégâts » des effets suivent
+  le rang et le bonus de famille comme les dégâts du sort (`SpellEvolutions.scaled`).
+- **Passifs d'équipe** (Frappes Givrantes, Ruée vers l'Or) : l'évolution choisie par un
+  joueur s'applique à **toute l'équipe** ; deux évolutions différentes (deux joueurs) se
+  cumulent.
+
+### DPS
+
+| Sort | Évolution A | Évolution B |
+|---|---|---|
+| Boule de feu | **Éclatement** (`fireball_burst`) : à l'impact, éclats sur les **5** monstres les plus proches (≤ 120 px) pour **30 %** des dégâts | **Perforante** (`fireball_pierce`) : traverse jusqu'à **3** monstres |
+| Exécution | **Moisson** (`execute_harvest`) : si elle tue, **50 %** des dégâts aux monstres à ≤ 100 px | **Enchaînement** (`execute_chain`) : si elle tue, recharge réduite à **0.5 s** |
+| Chain Lightning | **Surcharge** (`chain_overload`) : `chain_count` **+2** | **Paralysie** (`chain_paralysis`) : chaque cible est étourdie **0.5 s** |
+| Puits de Feu | **Brasier** (`firepit_blaze`) : `radius` **×1.4** | **Brûlure** (`firepit_burn`) : les monstres continuent de brûler **3 s** après être sortis (mêmes dégâts / s) |
+
+### Tank
+
+| Sort | Évolution A | Évolution B |
+|---|---|---|
+| Champ de Stun | **Onde de choc** (`stun_shock`) : **20** dégâts à l'impact (+30 % de l'attaque) | **Prison** (`stun_prison`) : la zone reste **3 s** et étourdit les monstres qui y entrent (une fois chacun) |
+| Charge | **Fracas** (`charge_crash`) : étourdit les monstres touchés **0.75 s** | **Élan** (`charge_momentum`) : une 2e charge est possible dans les **3 s** (la recharge part après) |
+| Taunt | **Riposte** (`taunt_riposte`) : pendant la provocation, **30 %** des dégâts subis renvoyés au monstre le plus proche | **Rempart** (`taunt_rampart`) : pendant la provocation, **−30 %** de dégâts subis |
+| Peau de fer *(passif)* | **Épines** (`ironskin_thorns`) : **20 %** des dégâts subis renvoyés au monstre le plus proche (≤ 90 px) | **Dos au mur** (`ironskin_last_stand`) : sous **30 %** de PV, la réduction de dégâts compte double |
+
+### Heal
+
+| Sort | Évolution A | Évolution B |
+|---|---|---|
+| Soin rapide | **Rémanence** (`flash_lingering`) : + **50 %** du soin rendu en plus sur **4 s** | **Partage** (`flash_share`) : soigne aussi les héros alliés à ≤ 200 px de **50 %** |
+| Sanctuaire | **Consécration** (`sanctuary_consecration`) : les monstres dans la zone subissent **+20 %** de dégâts | **Bénédiction** (`sanctuary_blessing`) : les héros alliés dans la zone gagnent **+20 %** de vitesse d'attaque |
+| Vol de Vie | **Sangsue** (`drain_leech`) : `max_targets` **+4** (10 cibles) | **Surplus** (`drain_surplus`) : le soin au-delà des PV max devient un bouclier (**6 s**) |
+| Bouclier de Rétribution | **Cuirasse** (`retribution_armor`) : `shield_amount` **×1.5** | **Nova** (`retribution_nova`) : l'explosion étourdit aussi **1 s** |
+
+### Assist
+
+| Sort | Évolution A | Évolution B |
+|---|---|---|
+| Frappes Givrantes *(passif d'équipe)* | **Gel** (`frost_freeze`) : l'onde étourdit **0.5 s** les monstres déjà ralentis | **Rythme** (`frost_rhythm`) : `hits_required` **−2** (toutes les 3 attaques) |
+| Ruée vers l'Or *(passif d'équipe)* | **Prime** (`gold_bounty`) : **+1 or** par monstre neutre tué par l'équipe | **Intérêts** (`gold_interest`) : toutes les 20 s, chaque joueur gagne **2 %** de son or (**20** max) |
+| Slow Field | **Marécage** (`slow_swamp`) : les monstres dans la zone subissent **+15 %** de dégâts | **Glaciation** (`slow_glaciation`) : `radius` **×1.4**, `duration` **+3 s** |
+
+### Fortify
+
+| Sort | Évolution A | Évolution B |
+|---|---|---|
+| Tour d'archers | **Garnison** (`archer_garrison`) : **2** tours de ce type en même temps | **Salve** (`archer_volley`) : tire sur **3** cibles |
+| Tour de givre | **Garnison** (`frost_tower_garrison`) : **2** tours de ce type en même temps | **Blizzard** (`frost_tower_blizzard`) : `slow_percent` **×1.5** et **5** dégâts par impulsion — ⚠️ **à surveiller** (peut être trop fort) |
+| Tour de brèche | **Brèche béante** (`breach_gaping`) : `vulnerability` **+0.15** | **Pillage** (`breach_plunder`) : les monstres neutres tués dans sa zone rapportent **+50 %** d'or |
+| Maître bâtisseur *(passif)* | **Réparations** (`builder_repairs`) : vos tours regagnent **2 %** de leurs PV max par seconde | **Architecte** (`builder_architect`) : recharge de vos tours **×0.7** |
+
+Notes : « +X % de dégâts subis » (Marécage, Consécration, Brèche) = statut `vulnerable`,
+non cumulable (le plus fort gagne). Les étourdissements sont réduits par la résistance
+des Élites, comme les autres.
+
 ## Ultis (3 par famille)
 
 Règles générales :

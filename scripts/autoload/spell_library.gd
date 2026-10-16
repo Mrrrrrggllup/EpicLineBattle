@@ -93,10 +93,13 @@ func get_value(spell: SpellData, key: String, at_level: int = -1, hero = null) -
 	# Clés « à paliers » : +1 tous les N rangs, sans bonus de famille (rebonds de la
 	# Chaîne d'éclairs : 2 au rang 1, 3 au rang 3, 4 au rang 5…)
 	if STEP_KEYS.has(key):
-		return float(spell.base_values[key]) + floori((level - 1) / float(STEP_KEYS[key]))
+		return SpellEvolutions.apply(spell, key,
+			float(spell.base_values[key]) + floori((level - 1) / float(STEP_KEYS[key])))
 	if is_fixed_key(spell, key):
-		return float(spell.base_values[key])
+		return SpellEvolutions.apply(spell, key, float(spell.base_values[key]))
 	var base: float = spell.base_values[key] * (1 + SCALING_PER_LEVEL * (level - 1))
+	# Évolution du rang 5 (mult / add), avant le bonus de famille
+	base = SpellEvolutions.apply(spell, key, base)
 	if hero and hero.archetype:
 		base *= hero.archetype.get_family_bonus(spell.family)
 	return base
